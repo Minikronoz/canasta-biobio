@@ -1,0 +1,32 @@
+{
+  "name": "canasta-biobio",
+  "version": "1.0.0",
+  "description": "Comparador de canastas de supermercado por comuna y sucursal en la Región del Biobío, Chile.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "tsx watch src/server.ts",
+    "check": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Minikronoz/canasta-biobio.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Minikronoz/canasta-biobio/issues"
+  },
+  "homepage": "https://github.com/Minikronoz/canasta-biobio#readme",
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "type": "module"
+}
