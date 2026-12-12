@@ -16,12 +16,22 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
         const opcion = pagina.getByText(nombreLocal, { exact: true }).filter({visible:true});
         for (let paso=0; paso<3; paso++){
-          if ((await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
+          if (paso===0 || (await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
           try {
             await opcion.waitFor({ timeout: 8000 });
             break;
           } catch(error){
-            if(paso===2)throw error;
+            if(paso===2){
+              const estado=await pagina.evaluate(()=>{
+                const lineas=document.body.innerText.split("\n");
+                return {
+                  locales:lineas.filter(l=>/^(Jumbo|Santa Isabel) .+/.test(l)).length,
+                  avisos:lineas.filter(l=>/selecciona tu (región|comuna)|sin resultados|no (pudimos|encontramos|hay locales)|intenta nuevamente|verifica que|cargando locales|elige tu (región|comuna)|ocurrió un error/i.test(l)).slice(-3).map(l=>l.slice(0,90))
+                };
+              });
+              console.warn("Selector de retiro",JSON.stringify(estado),"pestaña activa:",await retiro.getAttribute("aria-selected"));
+              throw error;
+            }
           }
         }
         await opcion.click();
