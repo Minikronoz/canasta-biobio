@@ -28,11 +28,11 @@ jobs:
   precios:
     if: github.event_name != 'schedule' || vars.PRECIOS_DIARIOS == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 54
     strategy:
       fail-fast: false
       matrix:
-        tienda: ${{ fromJSON(inputs.solo_retiro && '["jumbo","santaisabel"]' || '["jumbo","santaisabel","unimarc"]') }}
+        tienda: ${{ fromJSON(inputs.solo_retiro && '["jumbo","santaisabel"]' || '["jumbo","santaisabel","unimarc","acuenta"]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -51,6 +51,7 @@ jobs:
             jumbo) npm run jumbo:importar -- --hualpen --prueba ;;
             santaisabel) npm run santaisabel:importar -- --prueba ;;
             unimarc) npm run unimarc:importar -- --prueba ;;
+            acuenta) npm run web:probar -- acuenta ;;
           esac
       - name: Autorizar temporalmente la IP de este servidor
         if: github.event_name != 'push' && github.ref == 'refs/heads/main'
@@ -97,9 +98,23 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
           test -n "$MONGODB_URI" || { echo "::error::Falta el secreto MONGODB_URI"; exit 1; }
-          case "${{ matrix.tienda }}" in
-            jumbo) npm run jumbo:importar -- --hualpen todas ;;
-            santaisabel) npm run santaisabel:importar -- todas ;;
-            unimarc) npm run unimarc:importar ;;
-          esac
-
+          importar() {
+            case "${{ matrix.tienda }}" in
+              jumbo) npm run jumbo:importar -- --hualpen todas "--categoria=$1" ;;
+              santaisabel) npm run santaisabel:importar -- todas "--categoria=$1" ;;
+              unimarc) npm run unimarc:importar -- "--categoria=$1" ;;
+              acuenta) npm run web:probar -- acuenta --guardar ;;
+            esac
+          }
+          categorias=(despensa lacteos carnes bebidas limpieza congelados)
+          if [[ "${{ matrix.tienda }}" == acuenta ]]; then categorias=(despensa); fi
+          fallos=0
+          for categoria in "${categorias[@]}"; do
+            echo "::group::$categoria"
+            if ! importar "$categoria" && ! importar "$categoria"; then
+              echo "::error::Falló $categoria"
+              fallos=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$fallos"

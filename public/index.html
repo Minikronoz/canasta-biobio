@@ -1,15 +1,20 @@
 <!doctype html>
-<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/canasta.js"></script><script defer src="/comparar.js"></script></head>
-<body><header><div class="wrap brand"><span class="mark" aria-hidden="true">▤</span> Canasta Biobío <a class="directorio-link" href="/sucursales.html">Sucursales</a></div></header>
-<main class="wrap"><h1>Comparar despensa</h1><p>Precios de retiro en Jumbo Hualpén y Santa Isabel Collao y precios de lista de Unimarc.cl sin sucursal seleccionada.</p>
-<p><a href="/referencia.html"><u>Comparar la canasta de básicos por fecha →</u></a></p>
-<button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi canasta <span id="cantidad-canasta">0</span></button>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/canasta.js"></script><script defer src="/comparar.js"></script></head>
+<body class="inicio">
+<header><div class="wrap brand"><img src="/icon.svg" width="39" height="39" alt=""><a href="/">Canasta Biobío</a>
+<a class="directorio-link" href="/sucursales.html">Sucursales</a>
+<button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi canasta <span id="cantidad-canasta">0</span></button></div></header>
+<main class="wrap">
+<div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara tu compra</h1>
+<p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
+<a href="/referencia.html">Ver la canasta de 15 básicos ↗</a></div><img src="/mercado.svg" alt=""></div>
+<div id="aviso" role="status"></div><div id="bajas" hidden role="status"></div>
 <dialog id="canasta" aria-labelledby="titulo-canasta">
   <div class="canasta-cabecera"><h2 id="titulo-canasta">Mi canasta</h2><button id="cerrar-canasta" aria-label="Cerrar mi canasta" autofocus>×</button></div>
   <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p><ul id="lineas-canasta"></ul><h3 id="titulo-totales" hidden>Comparar totales</h3><div id="totales-canasta"></div></div>
 </dialog>
-<form id="filtros"><label>Producto<input type="search" id="buscar" placeholder="Ej. azúcar Iansa"></label>
-<label>Marca<input type="search" id="marca" list="marcas" autocomplete="off" placeholder="Escribe una marca"></label><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
+<form id="filtros"><div class="busqueda"><div class="buscador"><input type="search" aria-label="Producto" role="combobox" aria-autocomplete="list" aria-controls="sugerencias" aria-expanded="false" autocomplete="off" id="buscar" maxlength="120" placeholder="Busca arroz, aceite, leche…"><ul role="listbox" aria-label="Sugerencias de búsqueda" id="sugerencias" hidden></ul></div>
+<button id="favoritos" type="button" aria-pressed="false">♥ Favoritos</button></div><div id="categorias" aria-label="Categorías"></div><details class="filtros"><summary>Filtros y tiendas</summary><div class="campos"><label>Marca<input type="search" id="marca" maxlength="100" list="marcas" autocomplete="off" placeholder="Escribe una marca"></label><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
 <label>Formato<select id="formato"><option value="">Todos los formatos</option></select></label>
-<label>Orden<select id="orden"><option value="comparables">Comparables primero</option><option value="ahorro">Mayor diferencia de precio</option><option value="menor">Menor precio primero</option><option value="mayor">Mayor precio primero</option><option value="nombre">Nombre A–Z</option></select></label><fieldset id="tiendas"><legend>Tiendas</legend></fieldset></form><datalist id="marcas"></datalist>
+<fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Sucursales</a><button type="button" id="limpiar">Restablecer</button></div></details><label>Orden<select id="orden"><option value="comparables">Comparables primero</option><option value="ahorro">Mayor diferencia de precio</option><option value="menor">Menor precio primero</option><option value="mayor">Mayor precio primero</option><option value="nombre">Nombre A–Z</option></select></label></form><datalist id="marcas"></datalist>
 <p role="status" id="estado">Cargando precios…</p><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main><dialog id="historial" aria-labelledby="titulo-historial"><form method="dialog"><button aria-label="Cerrar historial">Cerrar</button></form><h2 id="titulo-historial"></h2><p id="resumen-historial" aria-live="polite"></p><div class="grafico"><canvas id="serie" aria-label="Evolución del precio observado en pesos chilenos" role="img"></canvas></div></dialog></body></html>

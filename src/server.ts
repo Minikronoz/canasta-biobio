@@ -1,3 +1,6 @@
+import {porDia,fechaLocal,diaChile} from "./dia.js";
+import {agrupar, consultar, tiendas, type Oferta} from "./catalogo.js";
+import {readFileSync,readdirSync} from "node:fs";
 import { obtenerReferencia } from "./referencia.js";
 import { calcularPrecioLitro } from "./precio-litro.js";
 import express from "express";
@@ -36,7 +39,7 @@ app.get("/api/:origen/actualizacion", async (req, res) => {
     if (!cliente) throw new Error("Falta la conexión");
     const ultima = await cliente.db("canasta_biobio").collection("observaciones").findOne(
       { alcance: "sucursal", sucursalId },
-      { sort: { observadoEn: -1 }, projection: { observadoEn: 1 } },
+      { sort: { dia:-1, observadoEn: -1 }, projection: { observadoEn: fechaLocal } },
     );
     res.json({ observadoEn: ultima?.["observadoEn"] ?? null });
   } catch (error) {
@@ -53,56 +56,111 @@ app.get("/api/referencia", async (_req, res) => {
     res.status(503).json({ error: "No se pudo cargar la canasta de referencia." });
   }
 });
-app.get("/api/productos", async (req, res) => {
-  const origen = req.query["origen"] ?? "hualpen";
-  const sucursalId = typeof origen === "string" ? sucursales.get(origen) : undefined;
-  const cadenaWeb = origen === "web" ? "jumbo" : origen === "unimarc-web" ? "unimarc" : null;
-  if (!sucursalId && !cadenaWeb) {
-    res.status(400).json({ error: "Origen desconocido" });
-    return;
-  }
-  try {
-    if (!cliente) throw new Error("Falta la conexión");
-    const filtro = cadenaWeb ? { alcance: "web", sucursalId: null } : { alcance: "sucursal", sucursalId };
-    const productos = await cliente.db("canasta_biobio").collection("observaciones").aggregate([
+const fuentes = tiendas.map(t=>t[0]);
+const web = (origen:string) => origen==="web"?"jumbo":origen.replace(/-web$/,"");
+async function cargar(){
+  if (!cliente) throw new Error("Falta la conexión");
+  const lotes = await Promise.all(["hualpen","collao","web"].map(async origen=>{
+    const sucursalId=sucursales.get(origen);
+    const filtro=sucursalId?{alcance:"sucursal",sucursalId}:{alcance:"web",sucursalId:null};
+    return await cliente.db("canasta_biobio").collection("observaciones").aggregate<Oferta & {cadena:string;precioLitroPublicado:number|null}>([
       { $match: filtro },
-      { $sort: { productoId: 1, observadoEn: -1, _id: -1 } },
+      { $sort: { productoId: 1, dia:-1, observadoEn: -1, _id: -1 } },
       { $group: { _id: "$productoId", obs: { $first: "$$ROOT" } } },
+      { $set: { "obs.dia":{$ifNull:["$obs.dia",{$dateToString:{date:"$obs.observadoEn",format:"%Y-%m-%d",timezone:"America/Santiago"}}]} } },
       { $lookup: { from: "productos", localField: "_id", foreignField: "_id", as: "producto" } },
       { $unwind: "$producto" },
-      ...(cadenaWeb ? [{ $match: { "producto.cadena": cadenaWeb } }] : []),
-      { $project: { _id: 0, id: { $toString: "$_id" }, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
-        precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.observadoEn" } },
+
+      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", categoria:{$ifNull:["$obs.categoria","despensa"]}, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
+        precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
       { $sort: { nombre: 1, url: 1 } },
     ]).toArray();
-    res.json(productos.map(p => ({
-      ...p,
-      disponibilidad: origen === "unimarc-web" && p["disponibilidad"] === "disponible" ? "publicado" : p["disponibilidad"],
-      precioLitro: p["precioLitroPublicado"] ?? calcularPrecioLitro(p["nombre"], p["precio"]),
-    })));
-  } catch (error) {
-    registrarError(error);
-    res.status(503).json({ error: "El catálogo no está disponible en este momento." });
+  }));
+  const porOrigen=new Map<string,Oferta[]>();
+  for(const [i,lote] of lotes.entries()){
+    for(const p of lote){
+      const origen=i===2?(p["cadena"]==="jumbo"?"web":p["cadena"]+"-web"):fuentes[i]!;
+      const fila={...p, disponibilidad:i===2 && p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
+        precioLitro:p["precioLitroPublicado"]??calcularPrecioLitro(p["nombre"],p["precio"])};
+      if(!porOrigen.has(origen))porOrigen.set(origen,[]);
+      porOrigen.get(origen)!.push(fila);
+    }
   }
+  const muestra=process.env["MUESTRA_LOCAL"]==="1" && !process.env["RENDER"];
+  if(muestra){
+    for(const file of readdirSync(".muestras").filter(f=>f.endsWith(".json"))) for(const fila of JSON.parse(readFileSync(".muestras/"+file,"utf8"))){
+      if(!porOrigen.has(fila.origen))porOrigen.set(fila.origen,[]);
+      const lista=porOrigen.get(fila.origen)!;
+      if(!lista.some(p=>p.url===fila.url))lista.push({...fila,observadoEn:diaChile(new Date(fila.observadoEn)),precioLitro:calcularPrecioLitro(fila.nombre,fila.precio)});
+    }
+  }
+  const grupos=agrupar(fuentes.map(o=>porOrigen.get(o)??[]));
+  return {porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
+    categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
+}
+let cache:ReturnType<typeof cargar>|undefined, vence=0;
+function datos(){
+  if(!cache || Date.now()>vence){
+    vence=Date.now()+300_000;
+    cache=cargar().catch(e=>{cache=undefined;throw e});
+  }
+  return cache;
+}
+app.get("/api/productos",async(req,res)=>{
+  const origen=req.query["origen"]??"hualpen";
+  if(typeof origen!=="string" || (origen!=="web" && !tiendas.some(([o])=>o===origen)))return res.sendStatus(400);
+  try{return res.json((await datos()).porOrigen.get(origen)??[])}
+  catch(e){registrarError(e);return res.sendStatus(503)}
+});
+app.get("/api/catalogo",async(req,res)=>{
+  const q=new URLSearchParams(req.url.split("?")[1]);
+  if((q.get("buscar")?.length??0)>120 || (q.get("marca")?.length??0)>100 ||
+    (q.get("ids") && !/^[a-f0-9]{24}(,[a-f0-9]{24}){0,99}$/.test(q.get("ids")!)))return res.sendStatus(400);
+  try{
+    const {grupos,activas,categorias,muestra}=await datos();
+    if(q.get("modo")==="listas"){
+      const ids=new Set(q.get("ids")?.split(","));
+      return res.json(grupos.filter(g=>g.ofertas.some(p=>p && ids.has(p.id))).map(g=>g.ofertas));
+    }
+    if(!q.has("tiendas"))q.set("tiendas",activas.map(t=>t[0]).join(","));
+    const {filas,...meta}=consultar(grupos,q);
+    // La canasta compara todas las tiendas aunque el catálogo muestre solo algunas.
+    return res.json({...meta,tiendas,activas,categorias,muestra,filas:filas.map(({ofertas,completas,diferencia})=>({
+      completas,diferencia,visibles:ofertas.map(Boolean)
+    }))});
+  }catch(e){registrarError(e);return res.sendStatus(503)}
+});
+app.get("/api/estado/precios",async(_req,res)=>{
+  try{
+    const ultima=await cliente?.db("canasta_biobio").collection("observaciones").findOne(
+      {precioCLP:{$gt:0},disponibilidad:"disponible"},{sort:{dia:-1,observadoEn:-1},projection:{observadoEn:fechaLocal},maxTimeMS:4000});
+    const fecha=ultima?.["observadoEn"];
+    const ok=typeof fecha==="string" && fecha>=diaChile(new Date(Date.now()-86400000)) && fecha<=diaChile(new Date());
+    res.status(ok?200:503).json({ok,ultima:fecha??null});
+  }catch(e){registrarError(e);res.status(503).json({ok:false})}
 });
 app.get("/api/historial/:origen/:id", async (req, res) => {
   const sucursalId = sucursales.get(req.params.origen);
-  const webUnimarc = req.params.origen === "unimarc-web";
-  if ((!sucursalId && !webUnimarc) || !/^[a-f0-9]{24}$/i.test(req.params.id)) {
+  const esWeb = tiendas.some(([o])=>o===req.params.origen && o.endsWith("-web"));
+  if ((!sucursalId && !esWeb) || !/^[a-f0-9]{24}$/i.test(req.params.id)) {
     res.status(400).json({error: "Producto o sucursal inválidos"});
     return;
   }
   try {
     if (!cliente) throw new Error("Falta la conexión");
     const productoId = new ObjectId(req.params.id);
-    if (webUnimarc && !await cliente.db("canasta_biobio").collection("productos").findOne({ _id: productoId, cadena: "unimarc" }, { projection: { _id: 1 } })) {
+    if (esWeb && !await cliente.db("canasta_biobio").collection("productos").findOne({ _id: productoId, cadena: web(req.params.origen) }, { projection: { _id: 1 } })) {
       res.json([]);
       return;
     }
     const puntos = await cliente.db("canasta_biobio").collection("observaciones")
-      .find({ productoId, sucursalId: webUnimarc ? null : sucursalId, alcance: webUnimarc ? "web" : "sucursal", precioCLP: {$gt: 0} },
-        { projection: {_id: 0, observadoEn: 1, precioCLP: 1} })
-      .sort({ observadoEn: 1, _id: 1 }).toArray();
+      .aggregate([
+        {$match:{productoId,sucursalId:esWeb?null:sucursalId,alcance:esWeb?"web":"sucursal"}},
+        ...porDia,
+        {$match:{precio:{$gt:0},estado:"disponible"}},
+        {$sort:{"_id.dia":1}},
+        {$project:{_id:0,observadoEn:"$_id.dia",precioCLP:"$precio"}}
+      ]).toArray();
     res.json(puntos);
   } catch (error) {
     registrarError(error);
@@ -115,4 +173,4 @@ app.get("/catalogo.html", (req, res, next) => {
   res.sendFile(fileURLToPath(new URL("../public/index.html", import.meta.url)));
 });
 app.use(express.static(fileURLToPath(new URL("../public/", import.meta.url))));
-app.listen(port, () => console.log(`Canasta Biobío disponible en http://localhost:${port}`));
+app.listen(port, process.env["MUESTRA_LOCAL"]==="1" ? "127.0.0.1" : "0.0.0.0", () => console.log(`Canasta Biobío disponible en http://localhost:${port}`));

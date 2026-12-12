@@ -1,3 +1,4 @@
+import {categoriaDe, ruta, muestra} from "./categorias.js";
 import { leerRetiro } from "./leer-retiro.js";
 import { load } from "cheerio/slim";
 import { guardarDespensa } from "./guardar-despensa.js";
@@ -7,7 +8,8 @@ import { z } from "zod";
 const santaIsabel = process.argv[2] === "--collao";
 const cadena = santaIsabel ? "santa-isabel" : "jumbo";
 const dominio = santaIsabel ? "https://www.santaisabel.cl" : "https://www.jumbo.cl";
-const fuente = dominio + "/despensa";
+const categoria=categoriaDe(process.argv);
+const fuente = dominio+"/"+ruta(cadena,categoria);
 const nombreLocal = santaIsabel ? "Santa Isabel Collao" : "Jumbo Hualpén";
 const precioCLP = z.union([z.number(), z.string().regex(/^\d+$/)])
   .transform(Number).pipe(z.number().int().positive());
@@ -92,9 +94,9 @@ function leerPagina(html: string, regional: boolean) {
 
 async function importar() {
   const uri = process.env["MONGODB_URI"];
-  const prueba = process.argv.at(-1) === "--prueba";
+  const prueba = process.argv.includes("--prueba") || process.argv.includes("--muestra");
   if (!prueba && !uri) throw new Error("Falta MONGODB_URI en .env.");
-  const args = process.argv.slice(2, prueba ? -1 : undefined);
+  const args = process.argv.slice(2).filter(a=>!a.startsWith("--categoria=") && a!=="--prueba" && a!=="--muestra");
   const regional = args[0] === "--hualpen" || santaIsabel;
   const destino = args[1] ?? "1";
   if ((!regional && args.length) || args.length > 2 || (destino !== "todas" && destino !== "ultima" && !/^[1-9]\d*$/.test(destino))) {
@@ -118,11 +120,12 @@ async function importar() {
   }
   const items = [...unicos.values()];
   if (prueba) {
+    muestra(santaIsabel?"collao":regional?"hualpen":"web",categoria,items);
     if (!items.some(item => item.offers?.price)) throw new Error("Sin precios en " + nombreLocal);
     console.log(nombreLocal, "| Con precio:", items.filter(item => item.offers?.price).length);
     return;
   }
-  await guardarDespensa(uri!, cadena, contexto, items, tarjetas);
+  await guardarDespensa(uri!, cadena, contexto, items, tarjetas, categoria);
 }
 
 importar().catch((error: unknown) => {

@@ -16,7 +16,7 @@ async function auditar() {
       const url = p["url"];
       const cadena = p["cadena"];
       const dominio = cadena === "jumbo" ? "https://www.jumbo.cl/"
-        : cadena === "santa-isabel" ? "https://www.santaisabel.cl/" : cadena === "unimarc" ? "https://www.unimarc.cl/" : null;
+        : cadena === "santa-isabel" ? "https://www.santaisabel.cl/" : ({unimarc:"https://www.unimarc.cl/",acuenta:"https://www.acuenta.cl/",lider:"https://super.lider.cl/",tottus:"https://www.tottus.cl/"} as Record<string,string>)[cadena];
       if (!dominio || typeof p["nombre"] !== "string" || !p["nombre"].trim() ||
           typeof url !== "string" || !url.startsWith(dominio) || urls.has(url)) errores++;
       urls.add(url);
@@ -27,12 +27,12 @@ async function auditar() {
       const clave = JSON.stringify([id,o["ejecucionId"],o["alcance"],o["sucursalId"]]);
       const precio = o["precioCLP"];
       const cadena = productos.get(id);
-      const contexto = (o["alcance"] === "web" && o["sucursalId"] === null && (cadena === "jumbo" || cadena === "unimarc")) ||
+      const contexto = (o["alcance"] === "web" && o["sucursalId"] === null && ["jumbo","unimarc","lider","tottus","acuenta"].includes(cadena??"")) ||
         (o["alcance"] === "sucursal" &&
           ((cadena === "jumbo" && o["sucursalId"] === "jumbo-hualpen") ||
             (cadena === "santa-isabel" && o["sucursalId"] === "santa-isabel-collao")));
       if (!productos.has(id) || claves.has(clave) || !o["ejecucionId"] || !contexto ||
-          !(o["observadoEn"] instanceof Date) || o["moneda"] !== "CLP" ||
+          (!(o["observadoEn"] instanceof Date) && !/^\d{4}-\d{2}-\d{2}$/.test(o["dia"]??"")) || o["moneda"] !== "CLP" ||
           (precio !== null && (!Number.isSafeInteger(precio) || precio <= 0)) ||
           !["disponible","agotado","desconocida"].includes(o["disponibilidad"])) errores++;
       observaciones++;

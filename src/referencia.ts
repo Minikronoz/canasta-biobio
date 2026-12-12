@@ -1,3 +1,4 @@
+import {porDia} from "./dia.js";
 import type { Db } from "mongodb";
 
 const basicos = [
@@ -36,8 +37,7 @@ export async function obtenerReferencia(db: Db) {
     });
     const observaciones = await db.collection("observaciones").aggregate([
       { $match: { productoId: { $in: items.flatMap(p => p ? [p._id] : []) }, sucursalId: tienda.sucursalId, alcance: tienda.sucursalId ? "sucursal" : "web" } },
-      { $sort: { observadoEn: 1, _id: 1 } },
-      { $group: { _id: { id: "$productoId", dia: { $dateToString: { date: "$observadoEn", format: "%Y-%m-%d", timezone: "America/Santiago" } } }, precio: { $last: "$precioCLP" }, estado: { $last: "$disponibilidad" } } },
+      ...porDia,
     ]).toArray();
     const precios = observaciones.map(o => {
       fechas.add(o._id.dia);

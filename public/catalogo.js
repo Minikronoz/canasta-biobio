@@ -1,6 +1,6 @@
 const el = id => document.getElementById(id);
 const clp = new Intl.NumberFormat("es-CL", {style:"currency",currency:"CLP"});
-const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"short",timeStyle:"short",timeZone:"America/Santiago"});
+const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"medium",timeZone:"UTC"});
 const estados = {publicado:"Precio web · Stock local sin confirmar",disponible:"Disponible",agotado:"Agotado",desconocida:"Sin confirmar"};
 const normalizar = texto => texto.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 let productos = [], pagina = 1, carga = 0, mensaje = "";

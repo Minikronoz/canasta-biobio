@@ -1,0 +1,112 @@
+export const tiendas = [
+ ["hualpen","Jumbo Hualpén"],["collao","Santa Isabel Collao"],["unimarc-web","Unimarc"],
+ ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"]
+] as const;
+export type Oferta = {id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string};
+type Grupo = {ofertas:(Oferta|null)[]; formato:string; busqueda:string};
+const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const conPrecio = (p:Oferta|null):p is Oferta => !!p && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
+export function agrupar(catalogos:Oferta[][]) {
+  const grupos = new Map<string,Oferta[][]>();
+  catalogos.forEach((productos, tienda) => {
+    for (const p of productos) {
+      const clave = JSON.stringify([texto(p.marca), texto(p.nombre)]);
+      if (!grupos.has(clave)) grupos.set(clave,catalogos.map(()=>[]));
+      grupos.get(clave)![tienda]!.push(p);
+    }
+  });
+  const filas:Grupo[] = [];
+  function fila(ofertas:Grupo["ofertas"]) {
+    const producto = ofertas.find(Boolean)!;
+    filas.push({ofertas, formato: formatoProducto(producto.nombre), busqueda:texto(producto.nombre+" "+(producto.marca??""))});
+  }
+  for (const grupo of grupos.values()) {
+    const productos = grupo.flat();
+    const primero = productos[0]!;
+    const mismaRuta = productos.every(p=>new URL(p.url).pathname===new URL(primero.url).pathname);
+    if (grupo.every(lista=>lista.length<=1) && primero.marca && (mismaRuta || /\d/.test(primero.nombre))) {
+      fila(grupo.map(lista=>lista[0]??null));
+    } else {
+      grupo.forEach((lista,i)=>lista.forEach(p=>fila(grupo.map((_,j)=>i===j?p:null))));
+    }
+  }
+  return filas;
+}
+// Expresa el contenido total en ml, g o unidades para comparar formatos equivalentes.
+function formatoProducto(nombre:string) {
+  const cantidades = [...texto(nombre).matchAll(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(mililitros?|ml|cc|cl|litros?|lts?|l|kilogramos?|kilos?|kgs?|gramos?|grs?|g|unidades|unidad|unds?|uds?|un)\b/g)];
+  if (cantidades.length !== 1) return "";
+  const [medida, pack, valor, unidad] = cantidades[0]!;
+  const resto = nombre.slice(cantidades[0]!.index + medida.length);
+  const posterior = resto.match(/^\s*[x×]\s*(\d+)\b/i);
+  if (pack && posterior) return "";
+  const cantidad = Number(valor!.replace(",", ".")) * Number(pack ?? posterior?.[1] ?? 1);
+  const base = /^(ml|mililitro|cc|cl|l)/.test(unidad!) ? "ml" : unidad!.startsWith("u") ? "un" : "g";
+  const escala = /^(l|k)/.test(unidad!) ? 1000 : unidad === "cl" ? 10 : 1;
+  return cantidad > 0 ? base + ":" + Math.round(cantidad * escala * 1000) / 1000 : "";
+}
+
+
+export function consultar(catalogo:Grupo[], q:URLSearchParams) {
+  const seleccion = new Set((q.get("tiendas") ?? tiendas.map(t=>t[0]).join(",")).split(","));
+  const categoria=q.get("categoria");
+  const palabras=texto(q.get("buscar")).split(/\s+/);
+  const marcas = new Map<string,string>();
+  const ids = q.has("ids") ? new Set(q.get("ids")!.split(",")) : null;
+  const filas=[];
+  for(const grupo of catalogo){
+    if(ids && !grupo.ofertas.some(p=>p && ids.has(p.id)))continue;
+    if(!palabras.every(p=>grupo.busqueda.includes(p)))continue;
+    const ofertas=grupo.ofertas.map((p,i)=>seleccion.has(tiendas[i]![0])?p:null);
+    const producto=ofertas.find(Boolean);
+    if(!producto || (categoria && !ofertas.some(p=>p?.categoria===categoria)))continue;
+    const precios=ofertas.filter(conPrecio).map(p=>p.precio!);
+    if(q.get("cobertura")==="ambos" && precios.length!==seleccion.size)continue;
+    const precio=precios.length?Math.min(...precios):null;
+    const diferencia=precios.length>=2?Math.max(...precios)-precio!:null;
+    if(producto.marca)marcas.set(texto(producto.marca),producto.marca.trim());
+    filas.push({producto,ofertas,precio,diferencia,formato:grupo.formato,completas:grupo.ofertas});
+  }
+  const marca=texto(q.get("marca"));
+  const filtradas=filas.filter(f=>marcas.has(marca)?texto(f.producto.marca)===marca:texto(f.producto.marca).includes(marca));
+  const formatos=[...new Set(filtradas.map(f=>f.formato).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
+  const formato=q.get("formato");
+  const resultados=formato && formatos.includes(formato)?filtradas.filter(f=>f.formato===formato):filtradas;
+  const orden=q.get("orden");
+  resultados.sort((a,b)=>{
+    if(orden==="menor" || orden==="mayor"){
+      if(a.precio!==b.precio)return a.precio===null?1:b.precio===null?-1:(a.precio-b.precio)*(orden==="menor"?1:-1);
+    }else if(orden!=="nombre"){
+      const prioridad=Number(b.diferencia!==null)-Number(a.diferencia!==null);
+      if(prioridad)return prioridad;
+      if(orden==="ahorro" && a.diferencia!==b.diferencia)return b.diferencia!-a.diferencia!;
+    }
+    return a.producto.nombre.localeCompare(b.producto.nombre,"es");
+  });
+  const paginas=Math.ceil(resultados.length/24);
+  const pagina=Math.max(1,Math.min(paginas,Math.trunc(Number(q.get("pagina")))||1));
+  const sugerencias=sugerir(resultados.map(f=>f.producto.nombre),q.get("buscar")??"");
+  return {sugerencias,total:resultados.length,paginas,pagina,marcas:[...marcas.values()].sort((a,b)=>a.localeCompare(b,"es")),formatos,
+    filas:resultados.slice((pagina-1)*24,pagina*24)};
+}
+
+export function sugerir(nombres:string[],consulta:string){
+  const inicio=texto(consulta).replace(/\s+/g," ");
+  if(inicio.length<2)return [];
+  const opciones=new Map<string,{nombre:string;cantidad:number}>();
+  for(const nombre of nombres){
+    const palabras=nombre.trim().split(/\s+/);
+    const desde=palabras.findIndex((_,i)=>texto(palabras.slice(i).join(" ")).startsWith(inicio));
+    if(desde<0)continue;
+    const base=inicio.split(" ").length;
+    for(let n=base;n<=base+2 && desde+n<=palabras.length;n++){
+      const frase=palabras.slice(desde,desde+n).join(" ").replace(/[,;:]$/,"");
+      const clave=texto(frase);
+      if(!clave.startsWith(inicio)||clave===inicio||/\b(de|con|en|sin|para|y|al|del|la|el)$/.test(clave))continue;
+      const opcion=opciones.get(clave)??{nombre:frase[0]!.toUpperCase()+frase.slice(1),cantidad:0};
+      opcion.cantidad++;
+      opciones.set(clave,opcion);
+    }
+  }
+  return [...opciones.values()].sort((a,b)=>b.cantidad-a.cantidad||a.nombre.localeCompare(b.nombre,"es")).slice(0,6).map(o=>o.nombre);
+}

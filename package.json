@@ -4,7 +4,7 @@
   "description": "Comparador de canastas de supermercado por comuna y sucursal en la Región del Biobío, Chile.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node --import tsx --test pruebas/catalogo.test.mjs",
     "dev": "tsx watch src/server.ts",
     "check": "tsc --noEmit",
     "db:init": "node --env-file-if-exists=.env --import tsx src/inicializar-db.ts",
@@ -14,7 +14,8 @@
     "unimarc:inspeccionar": "tsx src/inspeccionar-unimarc.ts",
     "unimarc:importar": "node --env-file-if-exists=.env --import tsx src/importar-unimarc.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "web:probar": "node --import tsx src/importar-web.ts"
   },
   "repository": {
     "type": "git",

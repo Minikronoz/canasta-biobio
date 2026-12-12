@@ -1,52 +1,9 @@
 const el = id => document.getElementById(id);
-const origenes = ["hualpen","collao","unimarc-web"];
-const tiendas = ["Jumbo Hualpén", "Santa Isabel Collao", "Unimarc · Web general"];
+let origenes=[], tiendas=[], pagina=1;
 const moneda = new Intl.NumberFormat("es-CL", {style:"currency", currency:"CLP"});
-const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"short",timeStyle:"short",timeZone:"America/Santiago"});
-const texto = s => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"medium",timeZone:"UTC"});
+
 const disponible = p => (p?.disponibilidad === "disponible" || p?.disponibilidad === "publicado") && Number.isFinite(p.precio);
-let catalogo = [], pagina = 1;
-
-function agrupar(catalogos) {
-  const grupos = new Map();
-  catalogos.forEach((productos, tienda) => {
-    for (const p of productos) {
-      const clave = JSON.stringify([texto(p.marca), texto(p.nombre)]);
-      if (!grupos.has(clave)) grupos.set(clave,catalogos.map(()=>[]));
-      grupos.get(clave)[tienda].push(p);
-    }
-  });
-  const filas = [];
-  function fila(ofertas) {
-    const producto = ofertas.find(Boolean);
-    filas.push({ofertas, formato: formatoProducto(producto.nombre), busqueda:texto(producto.nombre+" "+(producto.marca??""))});
-  }
-  for (const grupo of grupos.values()) {
-    const productos = grupo.flat();
-    const primero = productos[0];
-    const mismaRuta = productos.every(p=>new URL(p.url).pathname===new URL(primero.url).pathname);
-    if (grupo.every(lista=>lista.length<=1) && primero.marca && (mismaRuta || /\d/.test(primero.nombre))) {
-      fila(grupo.map(lista=>lista[0]));
-    } else {
-      grupo.forEach((lista,i)=>lista.forEach(p=>fila(grupo.map((_,j)=>i===j?p:null))));
-    }
-  }
-  return filas;
-}
-// Expresa el contenido total en ml, g o unidades para comparar formatos equivalentes.
-function formatoProducto(nombre) {
-  const cantidades = [...texto(nombre).matchAll(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(mililitros?|ml|cc|cl|litros?|lts?|l|kilogramos?|kilos?|kgs?|gramos?|grs?|g|unidades|unidad|unds?|uds?|un)\b/g)];
-  if (cantidades.length !== 1) return "";
-  const [medida, pack, valor, unidad] = cantidades[0];
-  const resto = nombre.slice(cantidades[0].index + medida.length);
-  const posterior = resto.match(/^\s*[x×]\s*(\d+)\b/i);
-  if (pack && posterior) return "";
-  const cantidad = Number(valor.replace(",", ".")) * Number(pack ?? posterior?.[1] ?? 1);
-  const base = /^(ml|mililitro|cc|cl|l)/.test(unidad) ? "ml" : unidad.startsWith("u") ? "un" : "g";
-  const escala = /^(l|k)/.test(unidad) ? 1000 : unidad === "cl" ? 10 : 1;
-  return cantidad > 0 ? base + ":" + Math.round(cantidad * escala * 1000) / 1000 : "";
-}
-
 function etiquetaFormato(clave) {
   const [unidad, valor] = clave.split(":");
   const mayor = unidad !== "un" && Number(valor) >= 1000;
@@ -60,16 +17,32 @@ function nodo(tag, contenido) {
   if(contenido!=null) n.textContent=contenido;
   return n;
 }
-function tarjeta({producto,ofertas,diferencia}) {
+function tarjeta({visibles,diferencia,completas}) {
+  const ofertas=completas.map((p,i)=>visibles[i]?p:null);
+  const producto=ofertas.find(Boolean);
   const ficha=nodo("article"), foto=nodo("div"), datos=nodo("div");
   foto.className="foto"; datos.className="datos";
   if(producto.imagen){const img=nodo("img"); img.src=producto.imagen; img.alt=""; img.loading="lazy"; foto.append(img);}
-  datos.append(nodo("small",producto.marca),nodo("h2",producto.nombre));
+  datos.append(nodo("small",producto.marca || tiendas[ofertas.findIndex(p=>p?.id===producto.id)]),nodo("h2",producto.nombre));
   const presentes = ofertas.map((p,i)=>({p,i})).filter(o=>o.p);
   const comprables = presentes.filter(o=>disponible(o.p)).sort((a,b)=>a.p.precio-b.p.precio);
   const mejor = comprables[0];
   datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : "Sin oferta disponible"));
   if(mejor) datos.append(nodo("small",diferencia===0?"Mismo precio en "+comprables.length+" tiendas":tiendas[mejor.i] + (mejor.p.disponibilidad === "publicado" ? " · Stock local sin confirmar" : "")));
+  const id=completas.find(p=>p && favoritos.has(p.id))?.id ?? completas.find(Boolean).id;
+  const fav=nodo("button",favoritos.has(id)?"♥":"♡");
+  fav.className="corazon";
+  fav.setAttribute("aria-pressed",String(favoritos.has(id)));
+  fav.setAttribute("aria-label","Favorito: "+producto.nombre);
+  fav.onclick=()=>{
+    if(favoritos.has(id)) favoritos.delete(id);
+    else if(favoritos.size<100)favoritos.set(id,minimo(completas));else {el("aviso").textContent="Puedes guardar hasta 100 favoritos.";return}
+    guardarFavoritos();
+    mostrar();
+  };
+  foto.append(fav);
+  if(diferencia>0){const ahorro=nodo("span","Ahorra "+moneda.format(diferencia));ahorro.className="ahorro";foto.append(ahorro)}
+  if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
   const detalle=nodo("details");
   detalle.append(nodo("summary","Ver ofertas ("+presentes.length+")"));
   presentes.forEach(({p,i})=>{
@@ -85,103 +58,178 @@ function tarjeta({producto,ofertas,diferencia}) {
   const historial=nodo("button","Historial de precio");
   historial.onclick=()=>mostrarHistorial(producto.nombre,presentes.map(({p,i})=>({id:p.id,origen:origenes[i],nombre:tiendas[i]})));
   const agregar = nodo("button", "Agregar a mi canasta");
-  agregar.onclick = () => agregarACanasta(producto);
-  datos.append(historial, agregar);
+  agregar.onclick = () => {agregarACanasta(producto);el("canasta").showModal()};
+  historial.textContent="Historial";
+  historial.disabled=presentes.every(({p})=>p.muestra);
+  if(historial.disabled)historial.title="Muestra sin historial";
+  agregar.textContent="+ Canasta";
+  agregar.setAttribute("aria-label","Agregar a mi canasta: "+producto.nombre);
+  const acciones=nodo("div"); acciones.className="acciones";acciones.append(historial,agregar);
+  datos.append(acciones);
   ficha.append(foto,datos); return ficha;
 }
-let candidatas = [];
-let marcas = new Map();
-
-function actualizarMarcas() {
-  const palabras = texto(el("buscar").value).split(/\s+/);
-  const ambos = el("cobertura").value === "ambos";
-  const seleccion = [...el("tiendas").querySelectorAll("input")].map(c => c.checked);
-  const totalElegidas = seleccion.filter(Boolean).length;
-  candidatas = [];
-  for (const fila of catalogo) {
-    if (!palabras.every(p => fila.busqueda.includes(p))) continue;
-    const ofertas = fila.ofertas.map((p,i) => seleccion[i] ? p : null);
-    const producto = ofertas.find(Boolean);
-    if (!producto) continue;
-    const precios = ofertas.filter(disponible).map(p => p.precio);
-    if (ambos && precios.length !== totalElegidas) continue;
-    const precio = precios.length ? Math.min(...precios) : null;
-    const diferencia = precios.length >= 2 ? Math.max(...precios) - precio : null;
-    candidatas.push({producto, ofertas, precio, diferencia, formato: fila.formato});
-  }
-  marcas.clear();
-  for (const {producto} of candidatas) {
-    const clave = texto(producto.marca);
-    if (clave) marcas.set(clave, producto.marca.trim());
-  }
-  const nombres = [...marcas.values()].sort((a,b) => a.localeCompare(b,"es"));
-  el("marcas").replaceChildren(...nombres.map(nombre => new Option(nombre,nombre)));
-  const consulta = texto(el("marca").value);
-  if (consulta && ![...marcas.keys()].some(m => m.includes(consulta))) el("marca").value = "";
+const claveFav="biobio.favoritos.1";
+const favoritos=new Map();
+const categorias={despensa:"Despensa",lacteos:"Lácteos",carnes:"Carnes",bebidas:"Bebidas",limpieza:"Limpieza",congelados:"Congelados"};
+let soloFav=false, turno=0, timer, categoria="";
+function minimo(ofertas){
+  const precios=ofertas.filter(disponible).map(p=>p.precio);
+  return precios.length?Math.min(...precios):null;
 }
-
-function mostrar() {
-  const consulta = texto(el("marca").value);
-  const exacta = marcas.has(consulta);
-  let filas = candidatas.filter(({producto}) => {
-    const marca = texto(producto.marca);
-    return exacta ? marca === consulta : marca.includes(consulta);
-  });
-  const selector = el("formato");
-  const anterior = selector.value;
-  const formatos = [...new Set(filas.map(f => f.formato).filter(Boolean))].sort((a,b) => {
-    const [ua,va] = a.split(":"), [ub,vb] = b.split(":");
-    return ua.localeCompare(ub) || Number(va) - Number(vb);
-  });
-  selector.replaceChildren(new Option("Todos los formatos",""), ...formatos.map(f => new Option(etiquetaFormato(f),f)));
-  if (formatos.includes(anterior)) {
-    selector.value = anterior;
-    filas = filas.filter(f => f.formato === anterior);
-  }
-  const orden=el("orden").value;
-  filas.sort((a,b)=>{
-    if (orden === "menor" || orden === "mayor") {
-      if ((a.precio === null) !== (b.precio === null)) return a.precio === null ? 1 : -1;
-      if (a.precio !== b.precio) return orden === "menor" ? a.precio - b.precio : b.precio - a.precio;
-    } else if(orden!=="nombre"){
-      const prioridad=Number(b.diferencia!==null)-Number(a.diferencia!==null);
-      if(prioridad)return prioridad;
-      if(orden==="ahorro" && a.diferencia!==b.diferencia)return b.diferencia-a.diferencia;
-    }
-    return a.producto.nombre.localeCompare(b.producto.nombre,"es");
-  });
-  const paginas=Math.ceil(filas.length/24);
-  el("estado").textContent=filas.length?filas.length.toLocaleString("es-CL")+" productos":"Sin resultados para esta búsqueda.";
-  el("lista").replaceChildren(...filas.slice((pagina-1)*24,pagina*24).map(tarjeta));
-  el("pagina").textContent=paginas?pagina+" de "+paginas:"";
-  el("anterior").disabled=pagina<=1; el("siguiente").disabled=pagina>=paginas;
+function guardarFavoritos(){
+  try{localStorage.setItem(claveFav,JSON.stringify([...favoritos]))}
+  catch{el("aviso").textContent="Los favoritos solo se conservarán en esta pestaña."}
 }
-async function iniciar(){
-  try{
-    const datos=await Promise.all(origenes.map(async origen=>{
-      const r=await fetch("/api/productos?origen="+origen);
-      if(!r.ok)throw new Error();
-      return r.json();
-    }));
-    tiendas.forEach(nombre => {
-      const etiqueta = nodo("label"), casilla = nodo("input");
-      casilla.type = "checkbox";
-      casilla.checked = true;
-      etiqueta.append(casilla, nombre);
-      el("tiendas").append(etiqueta);
-    });
-    catalogo=agrupar(datos);
-    iniciarCanasta(catalogo);
-    actualizarMarcas();
-    el("filtros").oninput = evento => {
-      if (evento.target.id === "buscar" || evento.target.id === "cobertura" || evento.target.closest("#tiendas")) actualizarMarcas();
-      pagina = 1;
-      mostrar();
+function registrar(ofertas){
+  for(const p of ofertas)if(p)ofertasPorId.set(p.id,ofertas);
+}
+function alertas(){
+  el("favoritos").textContent="♥ Favoritos · "+favoritos.size;
+  el("favoritos").setAttribute("aria-pressed",String(soloFav));
+  const cambios=[];
+  for(const [id,antes] of favoritos){
+    const grupo=ofertasPorId.get(id);
+    if(!grupo)continue;
+    const actual=minimo(grupo);
+    if(actual!==null && antes!==null && actual<antes)
+      cambios.push(grupo.find(Boolean).nombre+" bajó "+moneda.format(antes-actual)+" desde que lo guardaste.");
+    if(antes===null && actual!==null){favoritos.set(id,actual);guardarFavoritos()}
+  }
+  el("bajas").replaceChildren(...cambios.map(x=>nodo("p",x)));
+  el("bajas").hidden=!cambios.length;
+}
+async function pedir(q){
+  const r=await fetch("/api/catalogo?"+q);
+  if(!r.ok)throw Error();
+  return r.json();
+}
+function preparar(d){
+  origenes=d.tiendas.map(t=>t[0]);
+  tiendas=d.tiendas.map(([o,n])=>n+(o.endsWith("-web")?" · Web":""));
+  for(const [o] of d.activas){
+    const label=nodo("label"),check=nodo("input");
+    check.type="checkbox";check.defaultChecked=true;check.value=o;
+    label.append(check,tiendas[origenes.indexOf(o)]);
+    el("tiendas").append(label);
+  }
+  for(const [k,v] of Object.entries({"":"Todo",...categorias})){
+    if(k&&!d.categorias.includes(k))continue;
+    const btn=nodo("button",v);
+    btn.setAttribute("aria-pressed",String(!k));
+    btn.onclick=()=>{
+      categoria=k;
+      for(const otro of el("categorias").children)otro.setAttribute("aria-pressed",String(otro===btn));
+      el("marca").value=el("formato").value="";
+      pagina=1;mostrar();
     };
-    el("anterior").onclick=()=>{pagina--;mostrar();};
-    el("siguiente").onclick=()=>{pagina++;mostrar();};
-    mostrar();
-  }catch{el("estado").textContent="No se pudieron cargar los precios. Recarga la página para volver a intentar.";}
+    el("categorias").append(btn);
+  }
+  if(d.muestra)el("aviso").textContent="Vista previa · Muestras locales y precios de Atlas";
+  iniciarCanasta([]);
 }
+const campo=el("buscar"), listaSugerencias=el("sugerencias");
+let opcion=-1, permitirLista=false;
+function cerrarLista(){
+  permitirLista=false;
+  listaSugerencias.hidden=true;
+  campo.setAttribute("aria-expanded","false");
+  campo.removeAttribute("aria-activedescendant");
+  opcion=-1;
+}
+function elegir(nombre){
+  cerrarLista();
+  campo.value=nombre;
+  campo.focus();
+  clearTimeout(timer);
+  pagina=1;
+  mostrar();
+}
+function sugerencias(nombres){
+  if(!permitirLista||document.activeElement!==campo||!nombres.length){cerrarLista();return}
+  listaSugerencias.replaceChildren(...nombres.map((nombre,i)=>{
+    const li=nodo("li",nombre);
+    li.id="sugerencia-"+i;
+    li.setAttribute("role","option");
+    li.setAttribute("aria-selected","false");
+    li.onpointerdown=e=>e.preventDefault();
+    li.onclick=()=>elegir(nombre);
+    return li;
+  }));
+  opcion=-1;
+  listaSugerencias.hidden=false;
+  campo.setAttribute("aria-expanded","true");
+}
+campo.onblur=cerrarLista;
+campo.onkeydown=e=>{
+  if(listaSugerencias.hidden)return;
+  const items=listaSugerencias.children;
+  if(e.key==="Escape"){e.preventDefault();cerrarLista()}
+  if(e.key==="Enter"&&opcion>=0){e.preventDefault();elegir(items[opcion].textContent)}
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    e.preventDefault();
+    const paso=e.key==="ArrowDown"?1:-1;
+    opcion=opcion<0?(paso>0?0:items.length-1):(opcion+paso+items.length)%items.length;
+    Array.from(items).forEach((item,i)=>item.setAttribute("aria-selected",String(i===opcion)));
+    campo.setAttribute("aria-activedescendant",items[opcion].id);
+    items[opcion].scrollIntoView({block:"nearest"});
+  }
+};
+async function mostrar(){
+  const actual=++turno;
+  const q=new URLSearchParams({pagina,categoria});
+  for(const id of ["buscar","marca","formato","orden","cobertura"])q.set(id,el(id).value);
+  if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
+  if(soloFav)q.set("ids",[...favoritos.keys()].join(","));
+  el("estado").textContent="Buscando precios…";
+  try{
+    const d=await pedir(q);
+    if(actual!==turno)return;
+    if(!tiendas.length){
+      preparar(d);
+      const ids=[...new Set([...favoritos.keys(),...lineasCanasta.map(l=>l.id)])].filter(id=>/^[0-9a-f]{24}$/.test(id));
+      for(let i=0;i<ids.length;i+=100){
+        const listas=await pedir(new URLSearchParams({modo:"listas",ids:ids.slice(i,i+100).join(",")}));
+        listas.forEach(registrar);
+      }
+      dibujarCanasta();
+      if(actual!==turno){alertas();return}
+    }
+    for(const f of d.filas)registrar(f.completas);
+    alertas();
+    sugerencias(d.sugerencias);
+    pagina=d.pagina;
+    el("marcas").replaceChildren(...d.marcas.map(m=>new Option(m,m)));
+    const formato=el("formato").value;
+    el("formato").replaceChildren(new Option("Todos los formatos",""),...d.formatos.map(f=>new Option(etiquetaFormato(f),f)));
+    if(d.formatos.includes(formato))el("formato").value=formato;
+    el("lista").replaceChildren(...d.filas.map(tarjeta));
+    el("estado").textContent=d.total?d.total.toLocaleString("es-CL")+" productos":
+      soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":"Sin resultados. Prueba con otros filtros.";
+    el("pagina").textContent=d.paginas?pagina+" de "+d.paginas:"";
+    el("anterior").disabled=pagina===1;
+    el("siguiente").disabled=pagina>=d.paginas;
+  }catch{
+    if(actual!==turno)return;
+    el("lista").replaceChildren();
+    el("estado").textContent="No se pudieron cargar los precios. Revisa tu conexión y vuelve a intentar.";
+  }
+}
+try{
+ for(const [id,p] of JSON.parse(localStorage.getItem(claveFav)??"[]"))
+   if(/^[0-9a-f]{24}$/.test(id)&&(p===null||Number.isSafeInteger(p)))favoritos.set(id,p);
+}catch{}
+el("favoritos").onclick=()=>{soloFav=!soloFav;pagina=1;mostrar()};
 el("filtros").onsubmit=e=>e.preventDefault();
-iniciar();
+el("filtros").oninput=e=>{
+  cerrarLista();
+  if(e.target===campo){el("marca").value="";permitirLista=true}
+  if(!["orden","formato"].includes(e.target.id))el("formato").value="";
+  clearTimeout(timer);turno++;pagina=1;
+  timer=setTimeout(mostrar,["buscar","marca"].includes(e.target.id)?220:0);
+};
+el("limpiar").onclick=()=>{el("filtros").reset();soloFav=false;el("categorias").firstChild?.click()};
+for(const [id,salto] of [["anterior",-1],["siguiente",1]])el(id).onclick=()=>{
+ pagina+=salto;mostrar();el("estado").scrollIntoView();
+};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+mostrar();

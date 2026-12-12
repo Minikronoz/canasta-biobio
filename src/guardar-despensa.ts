@@ -1,3 +1,4 @@
+import {diaChile,indiceDiario,opcionesDiarias} from "./dia.js";
 import { MongoClient, ObjectId } from "mongodb";
 
 interface Item {
@@ -12,13 +13,14 @@ interface Item {
   observadoEn: Date;
 }
 
-export async function guardarDespensa(uri: string, cadena: string, contexto: { alcance: string; sucursalId: string | null }, items: Item[], tarjetas: number) {
+export async function guardarDespensa(uri: string, cadena: string, contexto: { alcance: string; sucursalId: string | null }, items: Item[], tarjetas: number, categoria = "despensa") {
   const ejecucionId = new ObjectId();
   const cliente = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
   try {
     const db = cliente.db("canasta_biobio");
     const productos = db.collection("productos");
     const observaciones = db.collection("observaciones");
+    await observaciones.createIndex(indiceDiario,opcionesDiarias);
     await cliente.withSession(session => session.withTransaction(async () => {
       await productos.bulkWrite(items.map(item => ({
         updateOne: {
@@ -30,15 +32,17 @@ export async function guardarDespensa(uri: string, cadena: string, contexto: { a
       const docs = await productos.find({ cadena, url: { $in: items.map(i => i.url) } },
         { session, projection: { url: 1 } }).toArray();
       const ids = new Map(docs.map(doc => [doc["url"], doc._id]));
-      await observaciones.insertMany(items.map(item => {
+      await observaciones.bulkWrite(items.map(item => {
         const productoId = ids.get(item.url);
         if (!productoId) throw new Error("No se encontró el producto recién guardado.");
         const estado = item.offers?.availability?.split("/").pop();
-        return {
-          productoId, ejecucionId, observadoEn: item.observadoEn, fuente: item.fuente, pagina: item.pagina, ...contexto,
+        const filter={productoId,...contexto,dia:diaChile(item.observadoEn)};
+        const datos={
+          ejecucionId, categoria, fuente: item.fuente, pagina: item.pagina,
           precioLitroPublicado: item.precioLitroPublicado, precioCLP: item.offers?.price ?? null, moneda: "CLP",
           disponibilidad: estado === "InStock" ? "disponible" : estado === "OutOfStock" ? "agotado" : "desconocida",
         };
+        return {updateOne:{filter, update:{$set:datos}, upsert:true}};
       }), { session });
     }));
     const [resumen] = await observaciones.aggregate([

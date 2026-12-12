@@ -1,3 +1,4 @@
+import {indiceDiario,opcionesDiarias} from "./dia.js";
 import { MongoClient } from "mongodb";
 import process from "node:process";
 
@@ -13,6 +14,7 @@ async function inicializar() {
       { cadena: 1, url: 1 }, { unique: true },
     );
     const observaciones = db.collection("observaciones");
+    await observaciones.createIndex(indiceDiario,opcionesDiarias);
     await observaciones.createIndex(
       { productoId: 1, alcance: 1, sucursalId: 1, ejecucionId: 1 },
       { unique: true },

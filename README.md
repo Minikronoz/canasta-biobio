@@ -1,2 +1,86 @@
-# canasta-biobio
-Comparador de canastas de supermercado por comuna y sucursal en la Región del Biobío, Chile.
+# Canasta Biobío
+
+Compara una lista de compras en pesos chilenos. El catálogo agrupa productos por marca y nombre, permite elegir tiendas y muestra si falta algún artículo antes de recomendar un total.
+
+[Demo pública](https://canasta-biobio.onrender.com/) · [Informe de 15 básicos](https://canasta-biobio.onrender.com/referencia.html) · [Ejecuciones de precios](https://github.com/Minikronoz/canasta-biobio/actions)
+
+Las capturas corresponden a la vista previa con muestras locales. La demo pública refleja lo desplegado desde `main`.
+
+![Catálogo con comparador de precios y filtros](docs/catalogo.png)
+
+## Recorrido de la demo
+
+1. Escribe **Arr** y selecciona **Arroz** con un toque o con las flechas y Enter. Pulsa Escape para cerrar las sugerencias. Busca **arroz** y elige una marca sugerida. Selecciona dos tiendas en **Filtros y tiendas** y ordena por **Mayor diferencia de precio**.
+2. Abre **Ver ofertas** para consultar origen, stock y fecha. Añade artículos a **Mi canasta** y cambia las cantidades. Solo los totales completos participan en la comparación.
+3. Marca un corazón. Al volver a consultar el catálogo, **Favoritos** avisa si el mínimo entre todas las tiendas bajó desde el guardado. Se admiten 100 favoritos por navegador. Los avisos aparecen dentro de la web.
+4. En **Canasta de básicos**, selecciona dos fechas y una tienda. Filtra subidas o bajadas y ordena por magnitud en CLP.
+
+<img src="docs/movil.png" alt="Catálogo a 390 píxeles" width="275"> <img src="docs/informe.png" alt="Informe de los 15 básicos por fecha y tienda" width="610">
+
+## Cobertura
+
+| Origen | Alcance | Validación |
+| --- | --- | --- |
+| Jumbo Hualpén y Santa Isabel Collao | Retiro | Selección de local y contraste de fichas con el listado estructurado |
+| Unimarc | Web general | Tarjetas estabilizadas y disponibilidad visible |
+| aCuenta | Web general | 669 artículos de despensa en 14 páginas el 12 de diciembre de 2026. Marca por coincidencia del final del nombre con las marcas publicadas |
+| Líder y Tottus | Experimentales | Verificación humana durante la prueba. Lector JSON-LD probado con datos sintéticos. Sin precios reales validados |
+
+La prueba inicial incluyó una página de cada categoría nueva por cada una de las tres tiendas originales. En Jumbo y Santa Isabel, lácteos cubre leches y congelados cubre verduras congeladas. Carnes puede incluir pescados y bebidas puede incluir licores según la categoría de origen. Los precios web no garantizan disponibilidad en Biobío. Un mismo artículo puede quedar separado si las tiendas usan nombres distintos.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  A[GitHub Actions] --> B[Playwright y Cheerio]
+  B --> C[(MongoDB Atlas)]
+  C --> D[API Express en Render]
+  D --> E[Catálogo, canasta y Chart.js]
+  E --> F[Almacenamiento local del navegador]
+```
+
+Los importadores usan TypeScript y validan los datos antes de escribir en una transacción. La web usa credenciales de lectura. Cada observación guarda la fecha, el producto, el alcance, la categoría y la ejecución. Cada combinación de producto, alcance, sucursal y día de Santiago tiene una sola entrada nueva. Una nueva lectura del día sustituye el precio y la disponibilidad. Los gráficos omiten días cuya última lectura no tiene precio o stock. Las capturas antiguas se agrupan al consultar, sin borrar los originales. Las observaciones anteriores sin categoría se consideran despensa.
+
+El servidor conserva el catálogo agrupado durante cinco minutos. La búsqueda, los filtros y el orden se aplican antes de devolver 24 filas. La lista y los favoritos recuperan las ofertas completas por identificador, incluso al cambiar de página. La instalación como PWA requiere HTTPS o localhost. Sin conexión se muestra una página de ayuda para evitar presentar precios antiguos como vigentes.
+
+## Ejecutar en local
+
+Usa Node.js 22.18 o superior de la serie 22, npm y una cuenta de lectura sobre la base `canasta_biobio` con su IP permitida en Atlas. Crea un archivo local `.env` con `MONGODB_URI`. Chrome es necesario para los importadores.
+
+```sh
+npm ci
+npm test
+npm start
+```
+
+Abre [localhost:3000](http://localhost:3000). Para desarrollo con recarga usa `npm run dev`. Las pruebas compilan el servidor y comprueban agrupación, paginación, filtros, rutas y rechazo de ofertas inválidas sin consultar Atlas.
+
+### Muestras sin escritura en MongoDB
+
+```sh
+npm run web:probar -- acuenta --muestra --todas
+npm run jumbo:importar -- --hualpen --categoria=lacteos --muestra
+npm run santaisabel:importar -- --categoria=carnes --muestra
+npm run unimarc:importar -- --categoria=limpieza --muestra
+```
+
+Categorías disponibles en los tres importadores originales: `despensa`, `lacteos`, `carnes`, `bebidas`, `limpieza` y `congelados`. Conserva el argumento `--muestra` para generar archivos en `.muestras/` sin modificar Atlas. Para revisar fichas públicas guardadas en HTML, usa `npm run web:probar -- lider --html=ficha.html` o cambia el origen por `tottus`. Solo se aceptan productos del dominio correspondiente con precio CLP positivo y disponibilidad explícita.
+
+Inicia la vista previa desde PowerShell después de generar las muestras y compilar.
+
+```powershell
+$env:MUESTRA_LOCAL="1"
+$env:PORT="4173"
+npm start
+```
+
+El comando de producción para aCuenta es `node --env-file=.env --import tsx src/importar-web.ts acuenta --guardar`. Requiere permisos de escritura y de creación del índice diario en Atlas.
+
+La [vista previa](http://127.0.0.1:4173/) combina Atlas con las muestras. Los archivos locales están excluidos de Git y el servidor de Render ignora este modo.
+
+## Operación
+
+- `/api/catalogo?buscar=arroz&orden=menor&pagina=1` devuelve resultados, marcas y formatos.
+- `/api/estado` comprueba el servidor. `/api/estado/precios` responde 503 si Atlas falla o no hay ningún precio disponible de las fechas de hoy o ayer en Chile. Es un control global. Para revisar cada tienda consulta sus registros de importación.
+- `/api/referencia` alimenta el informe y `/api/historial/:origen/:id` las series por producto.
+- GitHub Actions mantiene la carga diaria de despensa de los tres orígenes originales. También se procesan las cinco secciones adicionales y la despensa web de aCuenta. Un fallo se reintenta una vez por categoría. Revisa las horas compartidas de los servicios gratuitos en Render antes de mantenerlos activos todo el día.

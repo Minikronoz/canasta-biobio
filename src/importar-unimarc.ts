@@ -1,10 +1,12 @@
+import {categoriaDe, ruta, muestra} from "./categorias.js";
 import { load } from "cheerio/slim";
 import { chromium } from "playwright";
 import process from "node:process";
 import { guardarDespensa } from "./guardar-despensa.js";
 
 
-const fuente = "https://www.unimarc.cl/category/despensa";
+const categoria=categoriaDe(process.argv);
+const fuente = "https://www.unimarc.cl/category/"+ruta("unimarc",categoria);
 
 const selector = 'section[id^="shelf__vertical--"]';
 
@@ -38,7 +40,7 @@ function leerTarjetas(html: string, pagina: number, urlPagina: string, esperadas
 }
 
 async function iniciar() {
-  const prueba = process.argv.includes("--prueba");
+  const prueba = process.argv.includes("--prueba") || process.argv.includes("--muestra");
   const uri = process.env["MONGODB_URI"];
   if (!prueba && !uri) throw new Error("Falta MONGODB_URI en .env.");
   const navegador = await chromium.launch({ channel: "chrome", headless: true });
@@ -87,12 +89,13 @@ async function iniciar() {
       console.log("Página", numero, "de", paginas, "| Productos distintos:", unicos.size);
     }
     if (prueba) {
+      muestra("unimarc-web",categoria,[...unicos.values()]);
       const conPrecio = [...unicos.values()].filter(item => item.offers.price).length;
       if (!conPrecio) throw new Error("Sin precios en Unimarc");
       console.log("Unimarc | Con precio:", conPrecio);
       return;
     }
-    await guardarDespensa(uri!, "unimarc", { alcance: "web", sucursalId: null }, [...unicos.values()], tarjetas);
+    await guardarDespensa(uri!, "unimarc", { alcance: "web", sucursalId: null }, [...unicos.values()], tarjetas, categoria);
   } finally {
     await navegador.close();
   }

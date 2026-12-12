@@ -103,11 +103,12 @@ function dibujarCanasta() {
       if (disponible(oferta)) total += oferta.precio * linea.cantidad;
       else faltantes.push(linea.nombre);
     }
-    return {tienda, total, faltantes, web: origenes[i] === "unimarc-web"};
+    return {tienda, total, faltantes, web: origenes[i].endsWith("-web")};
   });
-  const completos = resultados.filter(r => !r.faltantes.length);
+  const visibles = resultados.filter((_,i)=>[...el("tiendas").querySelectorAll("input")].some(c=>c.value===origenes[i]));
+  const completos = visibles.filter(r => !r.faltantes.length);
   const minimo = Math.min(...completos.map(r => r.total));
-  for (const {tienda,total,faltantes,web} of resultados) {
+  for (const {tienda,total,faltantes,web} of visibles) {
     const seccion = nodo("section");
     seccion.append(nodo("h3", tienda));
     const cubiertos = lineasCanasta.length - faltantes.length;
