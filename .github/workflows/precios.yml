@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   precios:
+    if: github.event_name != 'schedule' || vars.PRECIOS_DIARIOS == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -47,6 +48,25 @@ jobs:
             santaisabel) npm run santaisabel:importar -- --prueba ;;
             unimarc) npm run unimarc:importar -- --prueba ;;
           esac
+      - name: Verificar acceso de lectura a Atlas
+        if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' && !inputs.guardar
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { MongoClient } from 'mongodb';
+          const cliente = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
+          try {
+            const registro = await cliente.db('canasta_biobio').collection('observaciones').findOne({}, {projection: {_id: 1}});
+            if (!registro) throw new Error();
+            console.log('Lectura de observaciones verificada.');
+          } catch (error) {
+            console.error('No se pudo leer Atlas:', error.name);
+            process.exitCode = 1;
+          } finally {
+            await cliente.close();
+          }
+          NODE
       - name: Actualizar historial en Atlas
         if: github.event_name == 'schedule' || inputs.guardar
         env:
