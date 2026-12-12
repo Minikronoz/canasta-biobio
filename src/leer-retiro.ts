@@ -15,27 +15,21 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
         const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
         const opcion = pagina.getByText(nombreLocal, { exact: true }).filter({visible:true});
-        for (let paso=0; paso<3; paso++){
-          if (paso===0 || (await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
-          try {
-            await opcion.waitFor({ timeout: 8000 });
+        // El sitio puede marcar Retiro como activo mientras aún muestra Despacho.
+        const confirmar=pagina.getByRole("button",{name:"Confirmar local",exact:true});
+        for(let paso=0;paso<3;paso++){
+          if(paso>0)await pagina.getByRole("tab",{name:"Despacho",exact:true}).click();
+          await retiro.click();
+          try{
+            await confirmar.waitFor({timeout:5000});
+            await opcion.waitFor({timeout:10000});
             break;
-          } catch(error){
-            if(paso===2){
-              const estado=await pagina.evaluate(()=>{
-                const lineas=document.body.innerText.split("\n");
-                return {
-                  locales:lineas.filter(l=>/^(Jumbo|Santa Isabel) .+/.test(l)).length,
-                  avisos:lineas.filter(l=>/selecciona tu (región|comuna)|sin resultados|no (pudimos|encontramos|hay locales)|intenta nuevamente|verifica que|cargando locales|elige tu (región|comuna)|ocurrió un error/i.test(l)).slice(-3).map(l=>l.slice(0,90))
-                };
-              });
-              console.warn("Selector de retiro",JSON.stringify(estado),"pestaña activa:",await retiro.getAttribute("aria-selected"));
-              throw error;
-            }
+          }catch(error){
+            if(paso===2)throw error;
           }
         }
         await opcion.click();
-        await pagina.getByRole("button", { name: "Confirmar local" }).click();
+        await confirmar.click();
         const local = pagina.locator("header").getByText(nombreLocal, { exact: true }).filter({ visible: true });
         await local.waitFor();
         await pagina.reload({waitUntil:"domcontentloaded"});
