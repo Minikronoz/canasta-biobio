@@ -4,13 +4,20 @@ import express from "express";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
-import { ObjectId, MongoClient } from "mongodb";
+import { ObjectId, MongoClient, MongoServerSelectionError, MongoError } from "mongodb";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
+function registrarError(error: unknown) {
+  const causas = error instanceof MongoServerSelectionError && error.reason
+    ? [...error.reason.servers.values()].map(s => s.error?.cause?.name + "/" + (s.error?.cause as NodeJS.ErrnoException)?.code)
+    : [];
+  console.error("Consulta Atlas", error instanceof Error ? error.name : "Error", error instanceof MongoError ? error.code : "", causas);
+}
+
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
 const uri = process.env["MONGODB_URI"];
-const cliente = uri ? new MongoClient(uri, { serverSelectionTimeoutMS: 10000 }) : null;
+const cliente = uri ? new MongoClient(uri, { serverSelectionTimeoutMS: 15000, family: 4 }) : null;
 app.get("/api/estado", (_req, res) => {
   res.json({ proyecto: "Canasta Biobío", region: "Biobío", estado: "ok" });
 });
@@ -32,7 +39,8 @@ app.get("/api/:origen/actualizacion", async (req, res) => {
       { sort: { observadoEn: -1 }, projection: { observadoEn: 1 } },
     );
     res.json({ observadoEn: ultima?.["observadoEn"] ?? null });
-  } catch {
+  } catch (error) {
+    registrarError(error);
     res.status(503).json({ error: "Fecha no disponible" });
   }
 });
@@ -40,7 +48,8 @@ app.get("/api/referencia", async (_req, res) => {
   try {
     if (!cliente) throw new Error("Falta la conexión");
     res.json(await obtenerReferencia(cliente.db("canasta_biobio")));
-  } catch {
+  } catch (error) {
+    registrarError(error);
     res.status(503).json({ error: "No se pudo cargar la canasta de referencia." });
   }
 });
@@ -71,7 +80,8 @@ app.get("/api/productos", async (req, res) => {
       disponibilidad: origen === "unimarc-web" && p["disponibilidad"] === "disponible" ? "publicado" : p["disponibilidad"],
       precioLitro: p["precioLitroPublicado"] ?? calcularPrecioLitro(p["nombre"], p["precio"]),
     })));
-  } catch {
+  } catch (error) {
+    registrarError(error);
     res.status(503).json({ error: "El catálogo no está disponible en este momento." });
   }
 });
@@ -94,7 +104,8 @@ app.get("/api/historial/:origen/:id", async (req, res) => {
         { projection: {_id: 0, observadoEn: 1, precioCLP: 1} })
       .sort({ observadoEn: 1, _id: 1 }).toArray();
     res.json(puntos);
-  } catch {
+  } catch (error) {
+    registrarError(error);
     res.status(503).json({error: "Historial no disponible"});
   }
 });
