@@ -14,8 +14,15 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
       try {
         await pagina.goto(fuente, { waitUntil: "domcontentloaded" });
         await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
-        await retiro.click();
-        await opcion.waitFor({ timeout: 15000 });
+        for (let paso = 0; paso < 3; paso++) {
+          if ((await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
+          try {
+            await opcion.waitFor({ timeout: 8000 });
+            break;
+          } catch (error) {
+            if (paso === 2) throw error;
+          }
+        }
         break;
       } catch (error) {
         if (intento >= 3) throw error;

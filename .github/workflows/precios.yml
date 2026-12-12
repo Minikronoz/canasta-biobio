@@ -5,6 +5,10 @@ on:
     paths: ['.github/workflows/precios.yml']
   workflow_dispatch:
     inputs:
+      solo_retiro:
+        description: Ejecutar solo Jumbo Hualpén y Santa Isabel Collao
+        type: boolean
+        default: false
       guardar:
         description: Importar todas las páginas y guardar en Atlas
         type: boolean
@@ -28,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tienda: [jumbo, santaisabel, unimarc]
+        tienda: ${{ fromJSON(inputs.solo_retiro && '["jumbo","santaisabel"]' || '["jumbo","santaisabel","unimarc"]') }}
     steps:
       - uses: actions/checkout@v5
         with:
