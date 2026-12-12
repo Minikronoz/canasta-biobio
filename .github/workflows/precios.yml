@@ -2,7 +2,7 @@ name: Precios de Canasta Biobío
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml']
+    paths: ['.github/workflows/precios.yml', 'src/leer-retiro.ts', 'src/importar-*.ts']
   workflow_dispatch:
     inputs:
       solo_retiro:

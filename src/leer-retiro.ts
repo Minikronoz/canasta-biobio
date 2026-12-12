@@ -3,39 +3,50 @@ import { chromium } from "playwright";
 export async function* leerRetiro(fuente: string, nombreLocal: string, destino: number | "ultima" | "todas") {
   const navegador = await chromium.launch({ channel: "chrome" });
   try {
-    const pagina = await navegador.newPage({ locale: "es-CL", permissions: [] });
-    pagina.setDefaultTimeout(20000);
-    await pagina.addLocatorHandler(pagina.getByRole("button", { name: "Aceptar todas las cookies" }), async boton => {
-      await boton.click();
-    });
-    const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
-    const opcion = pagina.getByText(nombreLocal, { exact: true });
-    for (let intento = 1; ; intento++) {
+    async function seleccionar(){
+      const pagina = await navegador.newPage({ locale: "es-CL", timezoneId:"America/Santiago", permissions: [] });
+      pagina.setDefaultTimeout(25000);
       try {
-        await pagina.goto(fuente, { waitUntil: "domcontentloaded" });
+        await pagina.addLocatorHandler(pagina.getByRole("button", { name: "Aceptar todas las cookies" }), async boton => {
+          await boton.click();
+        });
+        await pagina.goto(fuente, { waitUntil: "load", timeout: 45000 });
+        await pagina.locator("[data-cnstrc-browse] [data-cnstrc-item-id]").first().waitFor();
         await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
-        for (let paso = 0; paso < 3; paso++) {
+        const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
+        const opcion = pagina.getByText(nombreLocal, { exact: true }).filter({visible:true});
+        for (let paso=0; paso<3; paso++){
           if ((await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
           try {
             await opcion.waitFor({ timeout: 8000 });
             break;
-          } catch (error) {
-            if (paso === 2) throw error;
+          } catch(error){
+            if(paso===2)throw error;
           }
         }
-        break;
-      } catch (error) {
-        if (intento >= 3) throw error;
-        console.warn("Reintentando selección de", nombreLocal);
+        await opcion.click();
+        await pagina.getByRole("button", { name: "Confirmar local" }).click();
+        const local = pagina.locator("header").getByText(nombreLocal, { exact: true }).filter({ visible: true });
+        await local.waitFor();
+        await pagina.reload({waitUntil:"domcontentloaded"});
+        await local.waitFor();
+        await pagina.locator("[data-cnstrc-browse] [data-cnstrc-item-id]").first().waitFor();
+        return {pagina,local};
+      } catch(error) {
+        await pagina.close();
+        throw error;
       }
     }
-    await opcion.click();
-    await pagina.getByRole("button", { name: "Confirmar local" }).click();
-    const local = pagina.locator("header").getByText(nombreLocal, { exact: true }).filter({ visible: true });
-    await local.waitFor();
-    await pagina.reload({ waitUntil: "domcontentloaded" });
-    await local.waitFor();
-    await pagina.locator('[data-cnstrc-browse] [data-cnstrc-item-id]').first().waitFor();
+    async function abrirRetiro(){
+      for(let intento=1;;intento++){
+        try{return await seleccionar()}
+        catch(error){
+          if(intento>=3)throw error;
+          console.warn("Reintentando selección de",nombreLocal);
+        }
+      }
+    }
+    const {pagina,local}=await abrirRetiro();
     const enlaces = await pagina.locator('a[aria-label^="Página "][href]').evaluateAll(nodos =>
       nodos.map(n => (n as HTMLAnchorElement).href));
     const paginas = new Map<number, string>([[1, fuente]]);
@@ -65,4 +76,3 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
     await navegador.close();
   }
 }
-
