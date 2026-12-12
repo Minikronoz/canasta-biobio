@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Despensa · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/catalogo.js"></script></head>
+<body><header><div class="wrap brand"><span class="mark" aria-hidden="true">▤</span> <a href="/">Canasta Biobío · Comparar precios</a></div></header>
+<main class="wrap"><h1>Despensa</h1><form id="filtros"><label>Catálogo<select id="origen"><option value="hualpen">Jumbo Hualpén · Retiro</option><option value="collao">Santa Isabel Collao · Retiro</option><option value="web">Jumbo · Web general</option><option value="unimarc-web">Unimarc · Web general</option></select></label>
+<label>Buscar producto o marca<input id="buscar" type="search" placeholder="Ej. arroz, aceite, Iansa"></label><label>Disponibilidad<select id="stock"><option value="">Todos los estados</option><option value="disponible">Disponibles</option><option value="publicado">Precio web sin stock local confirmado</option><option value="agotado">Agotados</option><option value="desconocida">Sin confirmar</option></select></label>
+<label>Orden<select id="orden"><option value="nombre">Nombre A–Z</option><option value="precio">Menor precio</option></select></label></form>
+<p id="estado" role="status"></p><section id="lista" aria-label="Productos"></section><nav aria-label="Paginación"><button id="anterior">Anterior</button><span id="pagina"></span><button id="siguiente">Siguiente</button></nav></main>
+<template id="tarjeta"><article><div class="foto"><img loading="lazy" alt=""></div><div class="datos"><small></small><h2><a target="_blank" rel="noopener"></a></h2><strong></strong><span class="stock"></span><time></time></div></article></template></body></html>
+

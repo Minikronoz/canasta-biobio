@@ -1,0 +1,126 @@
+const claveCanasta = "canasta-biobio.lista.v1";
+const ofertasPorId = new Map();
+let lineasCanasta = [];
+
+function iniciarCanasta(filas) {
+  const panel = el("canasta");
+  const abrir = el("abrir-canasta");
+  abrir.disabled = false;
+  abrir.onclick = () => panel.showModal();
+  el("cerrar-canasta").onclick = () => panel.close();
+  panel.addEventListener("click", evento => {
+    if (evento.target !== panel) return;
+    const rect = panel.getBoundingClientRect();
+    if (evento.clientX < rect.left || evento.clientX >= rect.right ||
+        evento.clientY < rect.top || evento.clientY >= rect.bottom) panel.close();
+  });
+  for (const {ofertas} of filas) {
+    for (const producto of ofertas.filter(Boolean)) ofertasPorId.set(producto.id, ofertas);
+  }
+  try {
+    const guardadas = JSON.parse(localStorage.getItem(claveCanasta) ?? "[]");
+    if (Array.isArray(guardadas)) {
+      lineasCanasta = guardadas.filter(l => l && typeof l.id === "string" && typeof l.nombre === "string"
+        && Number.isSafeInteger(l.cantidad) && l.cantidad > 0);
+    }
+  } catch {
+    el("aviso-canasta").textContent = "No se pudo leer la lista guardada.";
+  }
+  dibujarCanasta();
+}
+
+function guardarCanasta(mensaje) {
+  try {
+    localStorage.setItem(claveCanasta, JSON.stringify(lineasCanasta));
+  } catch {
+    mensaje += " La lista solo estará disponible en esta pestaña.";
+  }
+  el("aviso-canasta").textContent = mensaje;
+  dibujarCanasta();
+}
+
+function agregarACanasta(producto) {
+  const ofertas = ofertasPorId.get(producto.id);
+  const linea = lineasCanasta.find(l => ofertasPorId.get(l.id) === ofertas);
+  if (linea) linea.cantidad++;
+  else lineasCanasta.push({id: producto.id, nombre: producto.nombre, cantidad: 1});
+  guardarCanasta("Se agregó " + producto.nombre + ".");
+}
+
+function dibujarCanasta() {
+  const unidades = lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
+  el("cantidad-canasta").textContent = unidades;
+  const lista = el("lineas-canasta");
+  lista.replaceChildren();
+  for (const linea of lineasCanasta) {
+    const item = nodo("li"), cantidad = nodo("input"), quitar = nodo("button", "Quitar");
+    cantidad.type = "number";
+    cantidad.min = "1";
+    cantidad.value = linea.cantidad;
+    cantidad.setAttribute("aria-label", "Cantidad de " + linea.nombre);
+    cantidad.onchange = () => {
+      const valor = cantidad.valueAsNumber;
+      if (!Number.isSafeInteger(valor) || valor < 1) {
+        cantidad.value = linea.cantidad;
+        return;
+      }
+      linea.cantidad = valor;
+      guardarCanasta("Cantidad actualizada.");
+    };
+    quitar.setAttribute("aria-label", "Quitar " + linea.nombre);
+    quitar.onclick = () => {
+      lineasCanasta = lineasCanasta.filter(l => l !== linea);
+      guardarCanasta("Se quitó " + linea.nombre + ".");
+    };
+    const producto = nodo("div");
+    producto.className = "producto-canasta";
+    const ofertas = ofertasPorId.get(linea.id) ?? [];
+    const imagen = ofertas.find(p => p?.id === linea.id)?.imagen || ofertas.find(p => p?.imagen)?.imagen;
+    if (imagen) {
+      const foto = nodo("img");
+      foto.alt = "";
+      foto.loading = "lazy";
+      foto.onerror = () => foto.remove();
+      foto.src = imagen;
+      producto.append(foto);
+    }
+    producto.append(nodo("span", linea.nombre));
+    item.append(producto, cantidad, quitar);
+    lista.append(item);
+  }
+  const resumen = el("totales-canasta");
+  resumen.replaceChildren();
+  el("titulo-totales").hidden = !lineasCanasta.length;
+  if (!lineasCanasta.length) {
+    resumen.append(nodo("p", "Agrega productos desde el catálogo para comparar tu lista."));
+    return;
+  }
+  const resultados = tiendas.map((tienda, i) => {
+    let total = 0;
+    const faltantes = [];
+    for (const linea of lineasCanasta) {
+      const oferta = ofertasPorId.get(linea.id)?.[i];
+      if (disponible(oferta)) total += oferta.precio * linea.cantidad;
+      else faltantes.push(linea.nombre);
+    }
+    return {tienda, total, faltantes, web: origenes[i] === "unimarc-web"};
+  });
+  const completos = resultados.filter(r => !r.faltantes.length);
+  const minimo = Math.min(...completos.map(r => r.total));
+  for (const {tienda,total,faltantes,web} of resultados) {
+    const seccion = nodo("section");
+    seccion.append(nodo("h3", tienda));
+    const cubiertos = lineasCanasta.length - faltantes.length;
+    seccion.append(nodo("b", faltantes.length ? "Subtotal (" + cubiertos + " de " + lineasCanasta.length + ") · " + moneda.format(total) : "Total · " + moneda.format(total)));
+    if (faltantes.length) {
+      const detalle = nodo("details");
+      detalle.append(nodo("summary", "Ver faltantes (" + faltantes.length + ")"), nodo("p", faltantes.join(" · ")));
+      seccion.append(detalle);
+    } else if (completos.length > 1 && total === minimo) {
+      seccion.className = "mejor-total";
+      seccion.append(nodo("small", "Menor total completo"));
+    }
+    if (web && cubiertos) seccion.append(nodo("small", "Estimación web · Stock local sin confirmar"));
+    resumen.append(seccion);
+  }
+}

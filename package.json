@@ -12,7 +12,9 @@
     "db:auditar": "node --env-file-if-exists=.env --import tsx src/auditar-db.ts",
     "santaisabel:importar": "node --env-file-if-exists=.env --import tsx src/importar-despensa.ts --collao",
     "unimarc:inspeccionar": "tsx src/inspeccionar-unimarc.ts",
-    "unimarc:importar": "node --env-file-if-exists=.env --import tsx src/importar-unimarc.ts"
+    "unimarc:importar": "node --env-file-if-exists=.env --import tsx src/importar-unimarc.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
   },
   "repository": {
     "type": "git",

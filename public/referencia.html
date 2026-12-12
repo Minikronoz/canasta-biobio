@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Canasta de básicos · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/referencia.js"></script></head>
+<body><header><div class="wrap brand"><a href="/">Canasta Biobío</a><a class="directorio-link" href="/">Volver al catálogo</a></div></header>
+<main class="wrap referencia"><h1>Canasta de básicos</h1><p>Un envase de cada uno de los 15 básicos, con la misma marca y formato en las tres tiendas. Comparamos los últimos precios observados en cada fecha de Chile. Unimarc aporta precios web con stock local sin confirmar.</p>
+<p id="estado" role="status">Cargando observaciones…</p>
+<section id="informe" hidden><label>Fecha del informe <select id="dia"></select></label>
+<h2>Comparación por tienda</h2><p id="diferencia" aria-live="polite"></p><div id="resultados"></div>
+<h2>Cambios por producto</h2><div class="controles-precios"><label>Comparar desde <select id="desde"></select></label><label>Tienda <select id="tienda"></select></label>
+<label>Variación <select id="variacion"><option value="todos">Todos los productos</option><option value="cambios">Subieron o bajaron</option><option value="alza">Solo subieron</option><option value="baja">Solo bajaron</option></select></label>
+<label>Orden <select id="orden-cambio"><option value="magnitud">Mayor cambio primero</option><option value="lista">Orden de la canasta</option></select></label></div>
+<p id="sin-coincidencias" role="status" hidden></p><div class="tabla-precios"><table><thead><tr><th scope="col">Básico</th><th scope="col">Ficha de la tienda</th><th scope="col" id="col-desde">Anterior</th><th scope="col" id="col-hasta">Actual</th><th scope="col">Cambio</th></tr></thead><tbody id="detalle"></tbody></table></div>
+<h2>Evolución de la canasta completa</h2><div class="grafico"><canvas id="tendencia" role="img" aria-label="Totales por tienda en las fechas observadas. Consulta cada importe en el selector de fecha."></canvas></div></section></main></body></html>
