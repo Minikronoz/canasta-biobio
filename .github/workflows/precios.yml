@@ -48,6 +48,26 @@ jobs:
             santaisabel) npm run santaisabel:importar -- --prueba ;;
             unimarc) npm run unimarc:importar -- --prueba ;;
           esac
+      - name: Autorizar temporalmente la IP de este servidor
+        if: github.event_name != 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLIENT_ID: ${{ secrets.ATLAS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ATLAS_CLIENT_SECRET }}
+          PROJECT: ${{ secrets.ATLAS_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          ip=$(curl -4fsS --retry 2 --max-time 15 https://checkip.amazonaws.com)
+          [[ "$ip" == "$(curl -4fsS --retry 2 --max-time 15 https://api.ipify.org)" ]]
+          python -c 'import ipaddress,sys; assert ipaddress.IPv4Address(sys.argv[1]).is_global' "$ip"
+          [[ "$PROJECT" =~ ^[0-9a-f]{24}$ ]]
+          token=$(curl -4fsS --max-time 30 -u "$CLIENT_ID:$CLIENT_SECRET" \
+            -d grant_type=client_credentials https://cloud.mongodb.com/api/oauth/token | jq -er .access_token)
+          echo "::add-mask::$token"
+          body=$(jq -nc --arg ip "$ip" --arg fin "$(date -u -d '+59 minutes' +%FT%TZ)" \
+            '[{ipAddress:$ip,deleteAfterDate:$fin,comment:"Canasta Biobio GitHub Actions"}]')
+          curl -4fsS --max-time 30 -o /dev/null -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.atlas.2023-01-01+json' -H 'Content-Type: application/json' \
+            --data "$body" "https://cloud.mongodb.com/api/atlas/v2/groups/$PROJECT/accessList"
       - name: Verificar acceso de lectura a Atlas
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.guardar
         env:
@@ -55,7 +75,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { MongoClient } from 'mongodb';
-          const cliente = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
+          const cliente = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 60000 });
           try {
             const registro = await cliente.db('canasta_biobio').collection('observaciones').findOne({}, {projection: {_id: 1}});
             if (!registro) throw new Error();
@@ -68,7 +88,7 @@ jobs:
           }
           NODE
       - name: Actualizar historial en Atlas
-        if: github.event_name == 'schedule' || inputs.guardar
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.guardar)
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
