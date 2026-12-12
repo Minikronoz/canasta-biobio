@@ -8,17 +8,18 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
     await pagina.addLocatorHandler(pagina.getByRole("button", { name: "Aceptar todas las cookies" }), async boton => {
       await boton.click();
     });
-    await pagina.goto(fuente, { waitUntil: "domcontentloaded" });
-    await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
     const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
     const opcion = pagina.getByText(nombreLocal, { exact: true });
-    for (let intento = 0; intento < 3; intento++) {
-      if ((await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
+    for (let intento = 1; ; intento++) {
       try {
-        await opcion.waitFor({ timeout: 12000 });
+        await pagina.goto(fuente, { waitUntil: "domcontentloaded" });
+        await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
+        await retiro.click();
+        await opcion.waitFor({ timeout: 15000 });
         break;
       } catch (error) {
-        if (intento === 2) throw error;
+        if (intento >= 3) throw error;
+        console.warn("Reintentando selección de", nombreLocal);
       }
     }
     await opcion.click();
