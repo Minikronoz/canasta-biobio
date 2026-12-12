@@ -15,7 +15,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
     for (let intento = 0; intento < 3; intento++) {
       if ((await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
       try {
-        await opcion.waitFor({ timeout: 4000 });
+        await opcion.waitFor({ timeout: 12000 });
         break;
       } catch (error) {
         if (intento === 2) throw error;

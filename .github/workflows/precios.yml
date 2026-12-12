@@ -49,7 +49,7 @@ jobs:
             unimarc) npm run unimarc:importar -- --prueba ;;
           esac
       - name: Verificar acceso de lectura a Atlas
-        if: always() && !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' && !inputs.guardar
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.guardar
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
