@@ -1,0 +1,61 @@
+name: Precios de Canasta Biobío
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/precios.yml']
+  workflow_dispatch:
+    inputs:
+      guardar:
+        description: Importar todas las páginas y guardar en Atlas
+        type: boolean
+        default: false
+  schedule:
+    - cron: '0 9 * * *'
+      timezone: America/Santiago
+
+permissions:
+  contents: read
+
+concurrency:
+  group: precios-biobio
+  cancel-in-progress: false
+
+jobs:
+  precios:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        tienda: [jumbo, santaisabel, unimarc]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: google-chrome --version
+      - name: Comprobar primera página sin guardar
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.guardar)
+        run: |
+          case "${{ matrix.tienda }}" in
+            jumbo) npm run jumbo:importar -- --hualpen --prueba ;;
+            santaisabel) npm run santaisabel:importar -- --prueba ;;
+            unimarc) npm run unimarc:importar -- --prueba ;;
+          esac
+      - name: Actualizar historial en Atlas
+        if: github.event_name == 'schedule' || inputs.guardar
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          test -n "$MONGODB_URI" || { echo "::error::Falta el secreto MONGODB_URI"; exit 1; }
+          case "${{ matrix.tienda }}" in
+            jumbo) npm run jumbo:importar -- --hualpen todas ;;
+            santaisabel) npm run santaisabel:importar -- todas ;;
+            unimarc) npm run unimarc:importar ;;
+          esac
+

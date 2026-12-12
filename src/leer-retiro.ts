@@ -1,0 +1,60 @@
+import { chromium } from "playwright";
+
+export async function* leerRetiro(fuente: string, nombreLocal: string, destino: number | "ultima" | "todas") {
+  const navegador = await chromium.launch({ channel: "chrome" });
+  try {
+    const pagina = await navegador.newPage({ locale: "es-CL", permissions: [] });
+    pagina.setDefaultTimeout(20000);
+    await pagina.addLocatorHandler(pagina.getByRole("button", { name: "Aceptar todas las cookies" }), async boton => {
+      await boton.click();
+    });
+    await pagina.goto(fuente, { waitUntil: "domcontentloaded" });
+    await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
+    const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
+    const opcion = pagina.getByText(nombreLocal, { exact: true });
+    for (let intento = 0; intento < 3; intento++) {
+      if ((await retiro.getAttribute("aria-selected")) !== "true") await retiro.click();
+      try {
+        await opcion.waitFor({ timeout: 4000 });
+        break;
+      } catch (error) {
+        if (intento === 2) throw error;
+      }
+    }
+    await opcion.click();
+    await pagina.getByRole("button", { name: "Confirmar local" }).click();
+    const local = pagina.locator("header").getByText(nombreLocal, { exact: true }).filter({ visible: true });
+    await local.waitFor();
+    await pagina.reload({ waitUntil: "domcontentloaded" });
+    await local.waitFor();
+    await pagina.locator('[data-cnstrc-browse] [data-cnstrc-item-id]').first().waitFor();
+    const enlaces = await pagina.locator('a[aria-label^="Página "][href]').evaluateAll(nodos =>
+      nodos.map(n => (n as HTMLAnchorElement).href));
+    const paginas = new Map<number, string>([[1, fuente]]);
+    for (const enlace of enlaces) {
+      const url = new URL(enlace);
+      const numero = Number(url.searchParams.get("page"));
+      if (url.origin + url.pathname === fuente && Number.isSafeInteger(numero) && numero > 0) {
+        paginas.set(numero, enlace);
+      }
+    }
+    const ultima = Math.max(...paginas.keys());
+    if ((destino === "ultima" || destino === "todas") && paginas.size === 1) throw new Error("No se pudo verificar la paginación.");
+    const numeros = destino === "todas" ? Array.from({ length: ultima }, (_, i) => i + 1)
+      : [destino === "ultima" ? ultima : destino];
+    for (const numero of numeros) {
+      const url = paginas.get(numero);
+      if (!url) throw new Error("Página ausente de la paginación regional: " + numero);
+      if (numero !== 1) {
+        const respuesta = await pagina.goto(url, { waitUntil: "domcontentloaded" });
+        if (!respuesta?.ok()) throw new Error("Falló la descarga de la página " + numero);
+        await local.waitFor();
+      }
+      await pagina.locator(`[data-cnstrc-result-page="${numero}"] [data-cnstrc-item-id]`).first().waitFor();
+      yield { html: await pagina.content(), numero, url };
+    }
+  } finally {
+    await navegador.close();
+  }
+}
+
