@@ -79,12 +79,7 @@ function tarjeta({visibles,diferencia,completas}) {
   comparar.onclick=()=>abrirDetalle(producto,presentes);
   const agregar=nodo("button","+ Agregar");
   agregar.setAttribute("aria-label","Agregar a mi canasta: "+producto.nombre);
-  agregar.onclick=()=>{
-    agregarACanasta(producto);
-    clearTimeout(ocultarMensaje);
-    el("confirmacion").textContent=el("aviso-canasta").textContent;
-    ocultarMensaje=setTimeout(()=>el("confirmacion").textContent="",2500);
-  };
+  agregar.onclick=()=>agregarYConfirmar(producto);
   const acciones=nodo("div"); acciones.className="acciones";
   acciones.append(comparar,agregar);
   datos.append(acciones);
@@ -92,6 +87,14 @@ function tarjeta({visibles,diferencia,completas}) {
 }
 
 let ocultarMensaje;
+function agregarYConfirmar(producto){
+  agregarACanasta(producto);
+  const mensaje=el("aviso-canasta").textContent;
+  if(explorar.open){avisarExtra(mensaje);return}
+  clearTimeout(ocultarMensaje);
+  el("confirmacion").textContent=mensaje;
+  ocultarMensaje=setTimeout(()=>el("confirmacion").textContent="",2500);
+}
 function abrirDetalle(producto,presentes){
   el("nombre-detalle").textContent=producto.nombre;
   const detalle=el("precios-detalle");
@@ -237,7 +240,7 @@ function destacado({p,i,dia,referencia,diferencia,otra,alternativa}){
 function presentarPortada({bajadas,ahorros}){
   for(const [id,items] of [["rebajas",bajadas],["ahorros",ahorros]]){
     const lista=el(id).querySelector("div");
-    lista.replaceChildren(...items.map(destacado));
+    lista.replaceChildren(...items.map(filaExtra));
     if(!items.length)lista.append(nodo("p","Sin comparaciones disponibles por ahora."));
   }
   el("destacados").hidden=false;
@@ -268,17 +271,10 @@ function filaExtra(item){
   const agregar=nodo("button");
   agregar.type="button";
   agregar.className="agregar-extra";
-  function actualizar(){
-    const cantidad=lineasCanasta.find(l=>ofertasPorId.get(l.id)===completas)?.cantidad??0;
-    agregar.textContent=cantidad?"+ Agregar ("+cantidad+")":"+ Agregar";
-    agregar.setAttribute("aria-label","Agregar a mi canasta: "+p.nombre+". En canasta: "+cantidad);
-  }
-  actualizar();
-  agregar.onclick=()=>{
-    agregarACanasta(p);
-    actualizar();
-    avisarExtra(el("aviso-canasta").textContent);
-  };
+  agregar.dataset.producto=p.id;
+  agregar.dataset.nombre=p.nombre;
+  actualizarCantidadDestacada(agregar);
+  agregar.onclick=()=>agregarYConfirmar(p);
   acciones.append(botonFavorito(p,completas),agregar);
   fila.append(destacado(item),acciones);
   return fila;
