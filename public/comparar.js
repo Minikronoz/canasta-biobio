@@ -84,17 +84,32 @@ function tarjeta({visibles,diferencia,completas}) {
 }
 
 let ocultarMensaje;
-function controlCantidad(producto){
-  const control=nodo("div"), menos=nodo("button","−"), valor=nodo("span"), mas=nodo("button");
+function controlCantidad(producto, editable=false){
+  const control=nodo("div"), menos=nodo("button","−"), valor=nodo(editable?"input":"span"), mas=nodo("button");
   control.className="control-cantidad";
   control.dataset.producto=producto.id;
   control.dataset.nombre=producto.nombre;
   control.setAttribute("role","group");
   control.setAttribute("aria-label","Cantidad de "+producto.nombre);
   menos.type=mas.type="button";
+  if(editable){
+    valor.type="number";
+    valor.inputMode="numeric";
+    valor.min="1";
+    valor.setAttribute("aria-label","Cantidad de "+producto.nombre);
+    valor.onchange=()=>{
+      const cantidad=valor.valueAsNumber;
+      if(!Number.isSafeInteger(cantidad) || cantidad<1){
+        actualizarControl(control);
+        return;
+      }
+      cambiarCantidad(producto,cantidad-producto.cantidad);
+    };
+    valor.onkeydown=e=>{if(e.key==="Enter")valor.blur()};
+  }
   menos.onclick=()=>{
     ajustarYConfirmar(producto,-1);
-    if(menos.hidden)mas.focus({preventScroll:true});
+    if(!editable && menos.hidden)mas.focus({preventScroll:true});
   };
   mas.onclick=()=>ajustarYConfirmar(producto,1);
   control.append(menos,valor,mas);
@@ -103,6 +118,7 @@ function controlCantidad(producto){
 }
 function ajustarYConfirmar(producto,cambio){
   cambiarCantidad(producto,cambio);
+  if(el("canasta").open)return;
   const mensaje=el("aviso-canasta").textContent;
   if(explorar.open){avisarExtra(mensaje);return}
   clearTimeout(ocultarMensaje);

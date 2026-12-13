@@ -26,8 +26,13 @@ main:has(#abrir-canasta) { padding-bottom: 60px; }
 .canasta-cuerpo { padding: 4px 24px 28px; overflow-y: auto; overscroll-behavior: contain; }
 #aviso-canasta { color: #52685c; font-size: 13px; }
 #lineas-canasta { list-style: none; padding: 0; margin: 0; }
-#lineas-canasta li { display: grid; grid-template-columns: minmax(0,1fr) 4em auto; gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid #dae2d8; font-size: 14px; }
-#lineas-canasta button { padding: 8px; } #lineas-canasta input { padding: 8px 4px; text-align: center; }
+#lineas-canasta li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid #dae2d8; font-size: 14px; }
+#lineas-canasta .producto-canasta { grid-column: 1/-1; font-weight: 600; }
+#lineas-canasta .control-cantidad { width: 152px; }
+#lineas-canasta input { width: 100%; background: transparent; border: 0; padding: 0 3px; font-size: 16px; text-align: center; appearance: textfield; }
+#lineas-canasta input::-webkit-inner-spin-button, #lineas-canasta input::-webkit-outer-spin-button { appearance: none; }
+.quitar-linea { padding: 8px; border: 0; color: #52685c; text-decoration: underline; }
+@media(min-width:370px){#lineas-canasta .control-cantidad{margin-left:calc(clamp(32px,9vw,46px) + 8px)}}
 #titulo-totales { margin: 26px 0 12px; font-size: 16px; }
 #totales-canasta { display: grid; gap: 8px; }
 #totales-canasta section { background: #f5f6f2; padding: 14px; border-radius: 10px; display: grid; gap: 5px; }
