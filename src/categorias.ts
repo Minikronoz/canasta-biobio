@@ -4,6 +4,8 @@ import process from "node:process";
 const rutas = {
   despensa:["despensa","despensa"],
   lacteos:["lacteos-huevos-y-congelados/leches","lacteos-huevos-y-refrigerados"],
+  quesos:["quesos-y-fiambres/quesos","quesos-y-fiambres/quesos"],
+  cecinas:["quesos-y-fiambres/fiambres","quesos-y-fiambres/fiambres-y-embutidos"],
   carnes:["carnes-y-pescados","carnes"],
   bebidas:["licores-bebidas-y-aguas","bebidas-y-licores"],
   limpieza:["limpieza","limpieza"],

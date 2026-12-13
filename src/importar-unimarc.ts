@@ -56,8 +56,8 @@ async function iniciar() {
       if (numero === 1) {
         const contador = await pagina.getByText(/^\([\d.]+ resultados\)$/i).first().innerText();
         total = Number(contador.replace(/\D/g, ""));
-        if (!total) throw new Error("No se pudo identificar el total de Despensa.");
-        paginas = prueba ? 1 : Math.ceil(total / 50);
+        if (!total) throw new Error("No se pudo identificar el total de la categoría.");
+        paginas = prueba && !process.argv.includes("--todas") ? 1 : Math.ceil(total / 50);
       }
       await pagina.waitForLoadState("load", {timeout: 45000});
       let esperadas = Math.min(50, total - (numero - 1) * 50);

@@ -224,3 +224,30 @@ test("Amplía los tres destacados sin repetir productos entre páginas",()=>{
   assert.equal(pag(2).items.length,3);
   assert.equal(new Set([...pag(1).items,...pag(2).items].map(x=>x.p.id)).size,15);
 });
+
+test("Cervezas conserva Bebidas y distingue packs por volumen y cantidad",()=>{
+  const bebida=(nombre,precio)=>({...producto(nombre,precio,"Sol",nombre),url:"https://example.org/cerveza",categoria:"bebidas"});
+  const g=agrupar([[bebida("Pack 6 un. Cerveza Sol Lager 4.5° 330 cc",3960),
+    bebida("Cerveza Sol 500 ml",1200),bebida("Infusión sabor cerveza 1 L",500),
+    bebida("Pack Cerveza Sol botella 12 un de 330 cc",9900),
+    bebida("Cerveza Sol 4x330 cc",3960),bebida("Pack cerveza 350 cc",1500)]]);
+  const r=consultar(g,new URLSearchParams("categoria=cervezas&orden=litro"));
+  assert.equal(r.total,5);
+  assert.equal(consultar(g,new URLSearchParams("categoria=bebidas")).total,6);
+  assert.deepEqual(r.filas.map(f=>f.producto.precioLitro),[2000,2400,2500,3000,null]);
+  assert.equal(r.filas[0].formato,"envase:6:330");
+  assert.equal(consultar(g,new URLSearchParams("categoria=cervezas&formato=envase:12:330")).total,1);
+});
+test("Los listados de quesos y cecinas usan rutas propias de cada cadena",()=>{
+  assert.equal(ruta("unimarc","cecinas"),"quesos-y-fiambres/fiambres-y-embutidos");
+  assert.equal(ruta("jumbo","cecinas"),"quesos-y-fiambres/fiambres");
+  assert.equal(ruta("santa-isabel","quesos"),"quesos-y-fiambres/quesos");
+});
+
+test("Un precio de referencia equivocado no altera el orden de los packs",()=>{
+  const p={...producto("a",4990,"Sol","Pack 6 un. Cerveza Sol 330 cc"),categoria:"bebidas",precioLitro:1260,precioLitroPublicado:1260};
+  const grupos=agrupar([[p,{...p,id:"b",nombre:p.nombre+" + 2 vasos 580 ml"}]]);
+  assert.equal(grupos[0].ofertas[0].precioLitro,2520);
+  assert.equal(grupos[0].ofertas[0].precioLitroPublicado,null);
+  assert.equal(grupos[1].ofertas[0].precioLitro,null);
+});

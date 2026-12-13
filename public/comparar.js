@@ -5,7 +5,8 @@ const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"medium",timeZone:"UTC
 
 const disponible = p => (p?.disponibilidad === "disponible" || p?.disponibilidad === "publicado") && Number.isFinite(p.precio);
 function etiquetaFormato(clave) {
-  const [unidad, valor] = clave.split(":");
+  const [unidad, valor, ml] = clave.split(":");
+  if(unidad==="envase")return (valor==="1"?"Individual":valor+" ×")+" "+ml+" ml";
   const mayor = unidad !== "un" && Number(valor) >= 1000;
   const cantidad = Number(valor) / (mayor ? 1000 : 1);
   const etiqueta = mayor ? (unidad === "ml" ? "L" : "kg") : unidad === "un" ? (cantidad === 1 ? "unidad" : "unidades") : unidad;
@@ -68,6 +69,12 @@ function tarjeta({visibles,diferencia,completas}) {
     const tienda=iguales.length>1?"Mismo precio en "+iguales.length+" ofertas":tiendas[mejor.i];
     const web=iguales.every(o=>o.p.disponibilidad==="publicado");
     datos.append(nodo("small",tienda+(web?" · Stock local sin confirmar":"")));
+  }
+  const porLitro=comprables.filter(o=>o.p.precioLitro>0).sort((a,b)=>a.p.precioLitro-b.p.precioLitro)[0];
+  if(porLitro && (el("orden").value==="litro" || porLitro.p.categoria==="cervezas")){
+    const referencia=nodo("small",moneda.format(porLitro.p.precioLitro)+" / litro"+(porLitro.i!==mejor.i?" · "+tiendas[porLitro.i]:""));
+    referencia.className="precio-litro";
+    datos.append(referencia);
   }
   const fav=botonFavorito(producto,completas);
   foto.append(fav);
@@ -148,7 +155,7 @@ function abrirDetalle(producto,presentes){
 }
 const claveFav="biobio.favoritos.1";
 const favoritos=new Map();
-const categorias={despensa:"Despensa",lacteos:"Lácteos",carnes:"Carnes",bebidas:"Bebidas",limpieza:"Limpieza",congelados:"Congelados"};
+const categorias={despensa:"Despensa",cervezas:"Cervezas",lacteos:"Lácteos",quesos:"Quesos",cecinas:"Cecinas",carnes:"Carnes",bebidas:"Bebidas",limpieza:"Limpieza",congelados:"Congelados"};
 let soloFav=false, turno=0, timer, categoria="";
 function minimo(ofertas){
   const precios=ofertas.filter(disponible).map(p=>p.precio);
@@ -226,6 +233,9 @@ const iconos={
   despensa:"M6 3h12v4H6zM7 7l-2 4v8q0 2 2 2h10q2 0 2-2v-8l-2-4M5 12h14M5 17h14",
   lacteos:"M5 9l4-5h9l-4 5H5v12h14V9l-3-3M14 9v12M9 4V2h9v2",
   carnes:"M4 9c-5 6 2 14 8 10l8-7c5-6-4-13-10-8ZM10 11a2 2 0 1 0 0 .1M4 16q4 2 8-2l8-7",
+  cervezas:"M4 7h12v14H4zM16 9h3q3 0 3 3v2q0 3-3 3h-3M8 11v6m4-6v6M4 7C0 3 6 1 8 4c1-4 7-3 7 0 4-1 4 4 1 3",
+  quesos:"M3 11 16 4q5 2 5 7v9H3zM3 11h18M8 15h1m6 2h1",
+  cecinas:"M4 12 13 3q8-2 8 8l-9 9M4 12c-5 5 3 13 8 8s-3-13-8-8ZM7 15h1m1 3h1",
   bebidas:"M8 3h8v3H8zM9 6v3l-3 4v7q0 1 1 1h10q1 0 1-1v-7l-3-4V6M6 14h12M6 18h12",
   limpieza:"M4 4h11v4H9L4 6ZM10 8v4l-3 5v4h11v-6l-5-4V8M18 4l2-1m-2 4 2 1M5 7l-2 4",
   congelados:"M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2"

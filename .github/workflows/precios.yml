@@ -119,7 +119,7 @@ jobs:
               acuenta) npm run web:probar -- acuenta --guardar ;;
             esac
           }
-          categorias=(despensa lacteos carnes bebidas limpieza congelados)
+          categorias=(despensa lacteos carnes bebidas limpieza congelados quesos cecinas)
           if [[ "${{ matrix.tienda }}" == acuenta ]]; then categorias=(despensa); fi
           fallos=0
           for categoria in "${categorias[@]}"; do
