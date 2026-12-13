@@ -1,7 +1,7 @@
 import {rateLimit} from "express-rate-limit";
 import { verificarPerfil } from "./permisos.js";
 import {porDia,fechaLocal,diaChile} from "./dia.js";
-import {agrupar, consultar, tiendas, type Oferta} from "./catalogo.js";
+import {agrupar, consultar, destacados, tiendas, type Oferta} from "./catalogo.js";
 import {readFileSync,readdirSync} from "node:fs";
 import { obtenerReferencia } from "./referencia.js";
 import { calcularPrecioLitro } from "./precio-litro.js";
@@ -100,23 +100,37 @@ const fuentes = tiendas.map(t=>t[0]);
 const web = (origen:string) => origen==="web"?"jumbo":origen.replace(/-web$/,"");
 async function cargar(){
   if (!cliente) throw new Error("Falta la conexión");
+  const inicio=new Date(diaChile(new Date()));
+  inicio.setUTCDate(inicio.getUTCDate()-13);
+  const desde=inicio.toISOString().slice(0,10);
   const lotes = await Promise.all(["hualpen","collao","web"].map(async origen=>{
     const sucursalId=sucursales.get(origen);
     const filtro=sucursalId?{alcance:"sucursal",sucursalId}:{alcance:"web",sucursalId:null};
     return await cliente.db("canasta_biobio").collection("observaciones").aggregate<Oferta & {cadena:string;precioLitroPublicado:number|null}>([
       { $match: filtro },
-      // Seleccionar un registro por producto sin ordenar todo el historial en memoria.
+      // Consolidar primero los días chilenos con más de una lectura anterior al índice diario.
       { $project: { productoId:1, fecha:fechaLocal, dia:1, observadoEn:1, categoria:1,
           precioCLP:1, precioLitroPublicado:1, disponibilidad:1 } },
-      { $group: { _id: "$productoId", obs: { $top: {
+      // Para productos sin lecturas recientes basta conservar el último registro antiguo.
+      { $group: { _id: {producto:"$productoId",dia:{$cond:[{$gte:["$fecha",desde]},"$fecha",null]}}, obs: { $top: {
           sortBy:{fecha:-1,dia:-1,observadoEn:-1,_id:-1},
           output:{dia:"$fecha",categoria:"$categoria",precioCLP:"$precioCLP",
             precioLitroPublicado:"$precioLitroPublicado",disponibilidad:"$disponibilidad"}
       } } } },
+      // Primera lectura con stock de los últimos 14 días y última lectura, incluso si se agotó.
+      { $set: { valida: { $and: [
+        {$gte:["$_id.dia",desde]}, {$eq:["$obs.disponibilidad","disponible"]}, {$gt:["$obs.precioCLP",0]}
+      ] } } },
+      { $group: { _id:"$_id.producto",
+        obs:{$top:{sortBy:{"_id.dia":-1},output:"$obs"}},
+        previo:{$top:{sortBy:{valida:-1,"_id.dia":1},output:{$cond:["$valida","$obs",null]}}}
+      } },
       { $lookup: { from: "productos", localField: "_id", foreignField: "_id", as: "producto" } },
       { $unwind: "$producto" },
 
       { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", categoria:{$ifNull:["$obs.categoria","despensa"]}, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
+        anterior: {$cond:[{$eq:["$previo.disponibilidad","disponible"]},
+          {dia:"$previo.dia",precio:"$previo.precioCLP"},null]},
         precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
 
     ]).toArray();
@@ -142,7 +156,7 @@ async function cargar(){
     }
   }
   const grupos=agrupar(fuentes.map(o=>porOrigen.get(o)??[]));
-  return {porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
+  return {portada:destacados(grupos),porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
     categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
 }
 let cache:ReturnType<typeof cargar>|undefined, vence=0;
@@ -164,7 +178,7 @@ app.get("/api/catalogo",async(req,res)=>{
   if((q.get("buscar")?.length??0)>120 || (q.get("marca")?.length??0)>100 ||
     (q.get("ids") && !/^[a-f0-9]{24}(,[a-f0-9]{24}){0,99}$/.test(q.get("ids")!)))return res.sendStatus(400);
   try{
-    const {grupos,activas,categorias,muestra}=await datos();
+    const {grupos,activas,categorias,muestra,portada}=await datos();
     if(q.get("modo")==="listas"){
       const ids=new Set(q.get("ids")?.split(","));
       return res.json(grupos.filter(g=>g.ofertas.some(p=>p && ids.has(p.id))).map(g=>g.ofertas));
@@ -172,7 +186,7 @@ app.get("/api/catalogo",async(req,res)=>{
     if(!q.has("tiendas"))q.set("tiendas",activas.map(t=>t[0]).join(","));
     const {filas,...meta}=consultar(grupos,q);
     // La canasta compara todas las tiendas aunque el catálogo muestre solo algunas.
-    return res.json({...meta,tiendas,activas,categorias,muestra,filas:filas.map(({ofertas,completas,diferencia})=>({
+    return res.json({...meta,portada:q.get("portada")==="1"?portada:undefined,tiendas,activas,categorias,muestra,filas:filas.map(({ofertas,completas,diferencia})=>({
       completas,diferencia,visibles:ofertas.map(Boolean)
     }))});
   }catch(e){registrarError(e);return res.sendStatus(503)}

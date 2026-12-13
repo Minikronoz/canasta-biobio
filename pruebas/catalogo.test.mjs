@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {agrupar,consultar,tiendas} from "../src/catalogo.ts";
+import {agrupar,consultar,destacados,tiendas} from "../src/catalogo.ts";
 import {categoriaDe,ruta} from "../src/categorias.ts";
 import {spawnSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from "node:fs";
@@ -183,4 +183,22 @@ test("La API limita por cliente, conserva el monitoreo y distingue consultas cos
     assert.equal((await pedir("/api/estado")).status,200);
     assert.equal((await pedir(consulta,"192.0.2.2")).status,400);
   }finally{servidor.kill();await once(servidor,"exit");rmdirSync(cwd)}
+});
+
+const lectura=(id,precio,antes,extra={})=>({...producto(id,precio),observadoEn:"2026-12-12",
+  anterior:{dia:"2026-12-11",precio:antes},...extra});
+test("Distingue el mayor descenso por producto del ahorro entre cadenas",()=>{
+  const d=destacados(agrupar([[lectura("a",1000,1100)],[lectura("b",1200,1900)]]));
+  assert.deepEqual(d.bajadas.map(x=>[x.i,x.diferencia]),[[1,700]]);
+  assert.deepEqual(d.ahorros.map(x=>[x.i,x.otra,x.diferencia]),[[0,1,200]]);
+});
+test("Descarta agotados, muestras, fechas incompatibles y canales de una misma cadena",()=>{
+  const d=destacados(agrupar([[lectura("a",1000,1000)],[lectura("b",800,1800,{disponibilidad:"agotado"})],
+    [lectura("c",300,600,{observadoEn:"2026-12-11"})],[lectura("d",100,200,{muestra:true})],
+    [],[],[lectura("e",800,700,{disponibilidad:"publicado"})]]));
+  assert.deepEqual(d,{bajadas:[],ahorros:[]});
+});
+test("Ordena las tres mayores bajadas en pesos sin inventar historial",()=>{
+  const d=destacados(agrupar([[null,300,800,500,700].map((n,i)=>lectura(String(i),100,n,{nombre:"Pan "+i+" kg"}))]));
+  assert.deepEqual(d.bajadas.map(b=>b.diferencia),[700,600,400]);
 });

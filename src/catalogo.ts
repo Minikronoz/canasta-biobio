@@ -3,7 +3,7 @@ export const tiendas = [
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
  ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"]
 ] as const;
-export type Oferta = {id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string};
+export type Oferta = {id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const conPrecio = (p:Oferta|null):p is Oferta => !!p && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
@@ -110,4 +110,39 @@ export function sugerir(nombres:string[],consulta:string){
     }
   }
   return [...opciones.values()].sort((a,b)=>b.cantidad-a.cantidad||a.nombre.localeCompare(b.nombre,"es")).slice(0,6).map(o=>o.nombre);
+}
+
+
+// Cada producto participa a lo sumo una vez por lista. Los índices identifican
+// el canal exacto, incluso cuando una cadena ofrece retiro y precio web.
+export function destacados(grupos:Grupo[]) {
+  type Cambio = {p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
+  const bajadas:Cambio[]=[], ahorros:Cambio[]=[];
+  const cadena=(i:number)=>{
+    const origen=tiendas[i]![0];
+    return origen==="hualpen"?"jumbo":origen==="collao"?"santa-isabel":origen.replace(/-web$/,"");
+  };
+  for(const {ofertas} of grupos){
+    let baja:Cambio|undefined, ahorro:Cambio|undefined;
+    for(const [i,p] of ofertas.entries()){
+      if(!conPrecio(p)||p.muestra||!p.observadoEn)continue;
+      const antes=p.anterior;
+      if(antes && antes.dia<p.observadoEn && Number.isSafeInteger(antes.precio)){
+        const diferencia=antes.precio-p.precio!;
+        if(diferencia>(baja?.diferencia??0))
+          baja={p,i,dia:antes.dia,referencia:antes.precio,diferencia};
+      }
+      for(const [j,otra] of ofertas.entries()){
+        if(!conPrecio(otra)||otra.muestra||otra.observadoEn!==p.observadoEn||cadena(i)===cadena(j))continue;
+        const diferencia=otra.precio!-p.precio!;
+        if(diferencia>(ahorro?.diferencia??0))
+          ahorro={p,i,otra:j,alternativa:otra,dia:otra.observadoEn,referencia:otra.precio!,diferencia};
+      }
+    }
+    if(baja)bajadas.push(baja);
+    if(ahorro)ahorros.push(ahorro);
+  }
+  const mejores=(lista:Cambio[])=>lista.sort((a,b)=>b.diferencia-a.diferencia ||
+    b.p.observadoEn.localeCompare(a.p.observadoEn) || a.p.nombre.localeCompare(b.p.nombre,"es")).slice(0,3);
+  return {bajadas:mejores(bajadas),ahorros:mejores(ahorros)};
 }
