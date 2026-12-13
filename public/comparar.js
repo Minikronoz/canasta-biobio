@@ -100,6 +100,7 @@ function alertas(){
 }
 async function pedir(q){
   const r=await fetch("/api/catalogo?"+q);
+  if(r.status===429)throw new Error("limite",{cause:Number(r.headers.get("Retry-After"))||60});
   if(!r.ok)throw Error();
   return r.json();
 }
@@ -208,10 +209,10 @@ async function mostrar(){
     el("pagina").textContent=d.paginas?pagina+" de "+d.paginas:"";
     el("anterior").disabled=pagina===1;
     el("siguiente").disabled=pagina>=d.paginas;
-  }catch{
+  }catch(error){
     if(actual!==turno)return;
     el("lista").replaceChildren();
-    el("estado").textContent="No se pudieron cargar los precios. Revisa tu conexión y vuelve a intentar.";
+    el("estado").textContent=error?.message==="limite" ? "Demasiadas consultas. Vuelve a intentar en "+error.cause+" segundos." : "No se pudieron cargar los precios. Revisa tu conexión y vuelve a intentar.";
   }
 }
 try{

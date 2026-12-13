@@ -157,3 +157,30 @@ test("Cada servicio requiere su propia identidad y un único rol limitado",()=>{
   assert.ok(!perfilValido(info("canasta_render_lectura","readWrite"),"render"));
   assert.ok(!perfilValido(undefined,"render"));
 });
+
+test("La API limita por cliente, conserva el monitoreo y distingue consultas costosas",async()=>{
+  const {spawn}=await import("node:child_process");
+  const {once}=await import("node:events");
+  const cwd=mkdtempSync(join(tmpdir(),"canasta-limites-"));
+  const servidor=spawn(process.execPath,[resolve("dist/server.js")],{cwd,env:{...process.env,PORT:"0",MONGODB_URI:"",RENDER:"true"}});
+  try{
+    const [linea]=await once(servidor.stdout,"data",{signal:AbortSignal.timeout(10000)});
+    const port=String(linea).match(/localhost:(\d+)/)?.[1];
+    const pedir=async(path,ip="192.0.2.1")=>{
+      const r=await fetch("http://127.0.0.1:"+port+path,{headers:{"X-Forwarded-For":ip}});
+      await r.text();
+      return r;
+    };
+    const lista="/api/productos?origen=invalido";
+    for(let i=0;i<15;i++)assert.equal((await pedir(lista)).status,400);
+    const espera=await pedir("/api/referencia");
+    assert.equal(espera.status,429);
+    assert.ok(Number(espera.headers.get("retry-after"))>0);
+    assert.equal((await pedir(lista,"192.0.2.2")).status,400);
+    const consulta="/api/catalogo?ids=invalido";
+    for(let i=16;i<120;i++)assert.equal((await pedir(consulta)).status,400);
+    assert.equal((await pedir(consulta)).status,429);
+    assert.equal((await pedir("/api/estado")).status,200);
+    assert.equal((await pedir(consulta,"192.0.2.2")).status,400);
+  }finally{servidor.kill();await once(servidor,"exit");rmdirSync(cwd)}
+});

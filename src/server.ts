@@ -1,3 +1,4 @@
+import {rateLimit} from "express-rate-limit";
 import { verificarPerfil } from "./permisos.js";
 import {porDia,fechaLocal,diaChile} from "./dia.js";
 import {agrupar, consultar, tiendas, type Oferta} from "./catalogo.js";
@@ -49,6 +50,20 @@ if (cliente) {
 app.get("/api/estado", (_req, res) => {
   res.json({ proyecto: "Canasta Biobío", region: "Biobío", estado: "ok" });
 });
+// Render añade la IP del cliente al final de X-Forwarded-For.
+if(process.env.RENDER==="true")app.set("trust proxy",1);
+function limitar(limit:number) {
+  return rateLimit({
+    windowMs:60_000, limit, standardHeaders:"draft-7", legacyHeaders:false,
+    handler:(_req,res)=>{
+      res.set("Cache-Control","no-store");
+      res.status(429).json({error:"Demasiadas solicitudes. Espera antes de volver a intentar."});
+    }
+  });
+}
+// /api/estado ya respondió arriba y no consume cuota.
+app.use("/api",limitar(120));
+app.use(["/api/productos","/api/referencia"],limitar(15));
 const sucursales = new Map([
   ["hualpen", "jumbo-hualpen"],
   ["collao", "santa-isabel-collao"],
