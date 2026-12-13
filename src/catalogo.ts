@@ -115,7 +115,7 @@ export function sugerir(nombres:string[],consulta:string){
 
 // Cada producto participa a lo sumo una vez por lista. Los índices identifican
 // el canal exacto, incluso cuando una cadena ofrece retiro y precio web.
-export function destacados(grupos:Grupo[]) {
+function clasificar(grupos:Grupo[], categoria="", origen="") {
   type Cambio = {p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
   const bajadas:Cambio[]=[], ahorros:Cambio[]=[];
   const cadena=(i:number)=>{
@@ -126,6 +126,9 @@ export function destacados(grupos:Grupo[]) {
     let baja:Cambio|undefined, ahorro:Cambio|undefined;
     for(const [i,p] of ofertas.entries()){
       if(!conPrecio(p)||p.muestra||!p.observadoEn)continue;
+      // Filtrar antes de elegir el ganador conserva ofertas que no lideran el ranking general.
+      if(categoria && p.categoria!==categoria)continue;
+      if(origen && tiendas[i]![0]!==origen)continue;
       const antes=p.anterior;
       if(antes && antes.dia<p.observadoEn && Number.isSafeInteger(antes.precio)){
         const diferencia=antes.precio-p.precio!;
@@ -143,6 +146,17 @@ export function destacados(grupos:Grupo[]) {
     if(ahorro)ahorros.push(ahorro);
   }
   const mejores=(lista:Cambio[])=>lista.sort((a,b)=>b.diferencia-a.diferencia ||
-    b.p.observadoEn.localeCompare(a.p.observadoEn) || a.p.nombre.localeCompare(b.p.nombre,"es")).slice(0,3);
+    b.p.observadoEn.localeCompare(a.p.observadoEn) || a.p.nombre.localeCompare(b.p.nombre,"es") || a.p.id.localeCompare(b.p.id));
   return {bajadas:mejores(bajadas),ahorros:mejores(ahorros)};
+}
+
+export function destacados(grupos:Grupo[]) {
+  const {bajadas,ahorros}=clasificar(grupos);
+  return {bajadas:bajadas.slice(0,3),ahorros:ahorros.slice(0,3)};
+}
+
+export function paginaDestacada(grupos:Grupo[],tipo:"bajadas"|"ahorros",categoria:string,origen:string,pagina:number){
+  const lista=clasificar(grupos,categoria,origen)[tipo];
+  const inicio=(pagina-1)*12;
+  return {total:lista.length,items:lista.slice(inicio,inicio+12)};
 }

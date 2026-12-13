@@ -189,6 +189,7 @@ function destacado({p,i,dia,referencia,diferencia,otra,alternativa}){
   boton.type="button";
   boton.setAttribute("aria-haspopup","dialog");
   const imagen=nodo("img");
+  imagen.loading="lazy";
   imagen.alt="";
   if(p.imagen)imagen.src=p.imagen;
   imagen.onerror=()=>{imagen.hidden=true};
@@ -223,10 +224,73 @@ for(const boton of selectores)boton.onclick=()=>{
   }
 };
 
+const explorar=el("explorar"), categoriaExtra=el("categoria-extra"), tiendaExtra=el("tienda-extra");
+const listaExtra=el("lista-extra"), cargarExtra=el("cargar-extra");
+let peticionExtra, paginaExtra=1;
+async function cargarDestacados(reiniciar){
+  peticionExtra?.abort();
+  const consulta=new AbortController();
+  peticionExtra=consulta;
+  if(reiniciar){
+    paginaExtra=1;
+    listaExtra.replaceChildren();
+    explorar.scrollTop=0;
+  }
+  const params=new URLSearchParams({tipo:explorar.dataset.tipo,categoria:categoriaExtra.value,
+    origen:tiendaExtra.value,pagina:paginaExtra});
+  const estado=el("cuenta-extra");
+  estado.textContent="Buscando…";
+  cargarExtra.disabled=true;
+  cargarExtra.hidden=reiniciar;
+  try{
+    const respuesta=await fetch("/api/destacados?"+params,{signal:consulta.signal});
+    if(!respuesta.ok)throw Error();
+    const {items,total}=await respuesta.json();
+    if(consulta.signal.aborted)return;
+    const botones=items.map(destacado);
+    listaExtra.append(...botones);
+    const cantidad=listaExtra.childElementCount;
+    estado.textContent=total?cantidad+" de "+total.toLocaleString("es-CL"):"Sin resultados";
+    if(!total)listaExtra.append(nodo("p","Prueba con otra categoría o supermercado."));
+    cargarExtra.hidden=cantidad>=total;
+    cargarExtra.textContent="Cargar más";
+    paginaExtra++;
+    if(!reiniciar)botones[0]?.focus();
+  }catch{
+    if(consulta.signal.aborted)return;
+    estado.textContent="No se pudo cargar la lista.";
+    cargarExtra.hidden=false;
+    cargarExtra.textContent="Reintentar";
+  }finally{
+    if(!consulta.signal.aborted)cargarExtra.disabled=false;
+  }
+}
+function limpiarDestacados(){
+  categoriaExtra.value=tiendaExtra.value="";
+  cargarDestacados(true);
+}
+for(const boton of document.querySelectorAll(".ver-mas")){
+  boton.onclick=()=>{
+    explorar.dataset.tipo=boton.dataset.tipo;
+    el("titulo-explorar").textContent=boton.parentElement.querySelector("h2").textContent;
+    el("criterio").textContent=boton.dataset.tipo==="bajadas"?
+      "Bajadas en los últimos 14 días, de mayor a menor en pesos.":
+      "Elige dónde comprar más barato. Comparamos el mismo producto y día con otra cadena.";
+    explorar.showModal();
+    limpiarDestacados();
+  };
+}
+el("cerrar-explorar").onclick=()=>explorar.close();
+explorar.onclose=()=>peticionExtra?.abort();
+el("limpiar-extra").onclick=limpiarDestacados;
+categoriaExtra.onchange=tiendaExtra.onchange=()=>cargarDestacados(true);
+cargarExtra.onclick=()=>cargarDestacados(false);
+
 function preparar(d){
   origenes=d.tiendas.map(t=>t[0]);
   tiendas=d.tiendas.map(([o,n])=>n+(o.endsWith("-web")?" · Web":""));
   for(const [o] of d.activas){
+    tiendaExtra.add(new Option(tiendas[origenes.indexOf(o)],o));
     const label=nodo("label"),check=nodo("input");
     check.type="checkbox";check.defaultChecked=true;check.value=o;
     label.append(check,tiendas[origenes.indexOf(o)]);
@@ -234,6 +298,7 @@ function preparar(d){
   }
   for(const [k,v] of Object.entries({"":"Todo",...categorias})){
     if(k&&!d.categorias.includes(k))continue;
+    if(k)categoriaExtra.add(new Option(v,k));
     const btn=nodo("button",v);
     btn.prepend(iconoCategoria(k));
     btn.type="button";

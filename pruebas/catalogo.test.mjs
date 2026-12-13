@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {agrupar,consultar,destacados,tiendas} from "../src/catalogo.ts";
+import {agrupar,consultar,destacados,paginaDestacada,tiendas} from "../src/catalogo.ts";
 import {categoriaDe,ruta} from "../src/categorias.ts";
 import {spawnSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from "node:fs";
@@ -201,4 +201,21 @@ test("Descarta agotados, muestras, fechas incompatibles y canales de una misma c
 test("Ordena las tres mayores bajadas en pesos sin inventar historial",()=>{
   const d=destacados(agrupar([[null,300,800,500,700].map((n,i)=>lectura(String(i),100,n,{nombre:"Pan "+i+" kg"}))]));
   assert.deepEqual(d.bajadas.map(b=>b.diferencia),[700,600,400]);
+});
+
+test("Selecciona el mayor cambio de la tienda elegida antes de limitar resultados",()=>{
+  const g=agrupar([[lectura("a",900,1500)],[lectura("b",1100,1200)],[lectura("c",1300,1400)]]);
+  const lista=tipo=>paginaDestacada(g,tipo,"despensa","collao",1).items;
+  assert.deepEqual(lista("bajadas").map(x=>[x.i,x.diferencia]),[[1,100]]);
+  assert.deepEqual(lista("ahorros").map(x=>[x.i,x.otra,x.diferencia]),[[1,2,200]]);
+  assert.equal(paginaDestacada(g,"ahorros","","unimarc-web",1).total,0);
+  assert.equal(paginaDestacada(g,"bajadas","carnes","collao",1).total,0);
+});
+test("Amplía los tres destacados sin repetir productos entre páginas",()=>{
+  const g=agrupar([Array.from({length:15},(_,i)=>lectura(String(i),500,600+i,{nombre:"Pan "+i+" kg"}))]);
+  const pag=n=>paginaDestacada(g,"bajadas","","",n);
+  assert.deepEqual(pag(1).items.slice(0,3),destacados(g).bajadas);
+  assert.equal(pag(1).total,15);
+  assert.equal(pag(2).items.length,3);
+  assert.equal(new Set([...pag(1).items,...pag(2).items].map(x=>x.p.id)).size,15);
 });

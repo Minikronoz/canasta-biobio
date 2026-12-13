@@ -38,14 +38,29 @@
     <h2>Bajaron de precio</h2>
     <p>Primera y última lectura en la misma tienda en 14 días.</p>
     <div></div>
+    <button type="button" class="ver-mas" data-tipo="bajadas" aria-label="Ver más productos que bajaron de precio" aria-haspopup="dialog">Ver más <span aria-hidden="true">→</span></button>
   </section>
   <section id="ahorros" class="panel-precio">
     <h2>Mayores ahorros</h2>
     <p>Diferencia entre cadenas para el mismo producto y día.</p>
     <div></div>
+    <button type="button" class="ver-mas" data-tipo="ahorros" aria-label="Ver más ahorros entre supermercados" aria-haspopup="dialog">Ver más <span aria-hidden="true">→</span></button>
   </section>
 </section>
 <p role="status" id="estado">Cargando precios…</p><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main>
+<dialog id="explorar" aria-labelledby="titulo-explorar">
+  <div class="cabecera-explorar">
+    <div><h2 id="titulo-explorar"></h2><button id="cerrar-explorar" aria-label="Cerrar destacados" autofocus>×</button></div>
+    <p id="criterio"></p>
+    <div class="filtros-explorar">
+      <label>Categoría<select id="categoria-extra"><option value="">Todas</option></select></label>
+      <label>Supermercado<select id="tienda-extra"><option value="">Todos</option></select></label>
+    </div>
+    <div><span id="cuenta-extra" role="status"></span><button id="limpiar-extra">Limpiar filtros</button></div>
+  </div>
+  <div id="lista-extra" class="panel-precio elegido"></div>
+  <button id="cargar-extra" hidden>Cargar más</button>
+</dialog>
 <dialog id="detalle" aria-labelledby="nombre-detalle">
   <form method="dialog"><button aria-label="Cerrar detalle" autofocus>×</button></form>
   <h2 id="nombre-detalle"></h2>
