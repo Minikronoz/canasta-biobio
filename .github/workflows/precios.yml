@@ -59,6 +59,9 @@ jobs:
             unimarc) npm run unimarc:importar -- --prueba ;;
             acuenta) npm run web:probar -- acuenta ;;
           esac
+      - name: Validar todas las páginas de Carnes sin escribir
+        if: github.event_name == 'push' && matrix.tienda == 'santaisabel'
+        run: node --import tsx src/importar-despensa.ts --santaisabel-web todas --categoria=carnes --prueba
       - name: Autorizar temporalmente la IP de este servidor
         if: github.event_name != 'push' && github.ref == 'refs/heads/main'
         env:

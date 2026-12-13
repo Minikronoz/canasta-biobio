@@ -34,13 +34,28 @@ const listado = z.object({
   })).min(1),
 });
 
+async function solicitarPagina(url:string) {
+  for (let intento=0;;intento++) {
+    try {
+      const respuesta=await fetch(url,{signal:AbortSignal.timeout(45000)});
+      if (intento>=3 || ![502,503,504].includes(respuesta.status)) return respuesta;
+      await respuesta.body?.cancel();
+      console.warn("HTTP",respuesta.status,"en",url);
+    } catch(error) {
+      if(intento>=3) throw error;
+    }
+    console.warn("Reintento",intento+1,"en",url);
+    await new Promise(resolve=>setTimeout(resolve,2500 * 2**intento));
+  }
+}
+
 async function* paginasWeb(destino:string) {
   let total = 0, ultima = 1;
   for (let pagina=1; pagina<=ultima; pagina++) {
     const numero = destino==="ultima" && total ? ultima : pagina;
     const url = numero===1 ? fuente : fuente+"?page="+numero;
     if (numero>1) await new Promise(resolve=>setTimeout(resolve,600));
-    const respuesta = await fetch(url,{signal:AbortSignal.timeout(45000)});
+    const respuesta = await solicitarPagina(url);
     if (respuesta.status===404 && numero===ultima && numero>1 && destino==="todas" && total-40*(numero-1)<=2) {
       console.warn("::warning::Última página enlazada sin contenido (404) "+url);
       break;
