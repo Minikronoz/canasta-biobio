@@ -1,3 +1,4 @@
+import { verificarPerfil } from "./permisos.js";
 import {porDia,fechaLocal,diaChile} from "./dia.js";
 import {agrupar, consultar, tiendas, type Oferta} from "./catalogo.js";
 import {readFileSync,readdirSync} from "node:fs";
@@ -23,6 +24,7 @@ app.use((req,res,next)=>{
   res.set({
     "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     "X-Content-Type-Options": "nosniff",
+    "X-Permitted-Cross-Domain-Policies": "none",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
@@ -35,6 +37,15 @@ app.use((req,res,next)=>{
 const port = Number(process.env.PORT ?? 3000);
 const uri = process.env["MONGODB_URI"];
 const cliente = uri ? new MongoClient(uri, { serverSelectionTimeoutMS: 15000, family: 4 }) : null;
+if (cliente) {
+  try {
+    await verificarPerfil(cliente,process.env.RENDER==="true"?"render":"local");
+  } catch {
+    await cliente.close();
+    console.error("No se pudo comprobar el acceso mínimo de MongoDB.");
+    process.exit(1);
+  }
+}
 app.get("/api/estado", (_req, res) => {
   res.json({ proyecto: "Canasta Biobío", region: "Biobío", estado: "ok" });
 });
@@ -109,6 +120,7 @@ async function cargar(){
   const muestra=process.env["MUESTRA_LOCAL"]==="1" && !process.env["RENDER"];
   if(muestra){
     for(const file of readdirSync(".muestras").filter(f=>f.endsWith(".json"))) for(const fila of JSON.parse(readFileSync(".muestras/"+file,"utf8"))){
+      if(fila?.muestra!==true || !fuentes.includes(fila.origen) || !Number.isFinite(Date.parse(fila.observadoEn)))continue;
       if(!porOrigen.has(fila.origen))porOrigen.set(fila.origen,[]);
       const lista=porOrigen.get(fila.origen)!;
       if(!lista.some(p=>p.url===fila.url))lista.push({...fila,observadoEn:diaChile(new Date(fila.observadoEn)),precioLitro:calcularPrecioLitro(fila.nombre,fila.precio)});

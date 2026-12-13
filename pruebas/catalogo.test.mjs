@@ -141,3 +141,19 @@ test("Cabeceras defensivas y estado sin secretos",async()=>{
     assert.deepEqual(Object.keys(await r.json()).sort(),["estado","proyecto","region"]);
   }finally{servidor.kill();await once(servidor,"exit");rmdirSync(cwd)}
 });
+
+import {perfilValido} from "../src/permisos.ts";
+test("Cada servicio requiere su propia identidad y un único rol limitado",()=>{
+  const info=(user,role,db="canasta_biobio")=>({authenticatedUsers:[{user}],authenticatedUserRoles:[{db,role}]});
+  for(const [perfil,user,rol] of [["local","canasta_local","readWrite"],["actions","canasta_actions","readWrite"],["render","canasta_render_lectura","read"]]){
+    assert.ok(perfilValido(info(user,rol),perfil));
+    assert.ok(!perfilValido(info(user,rol,"otra"),perfil));
+    assert.ok(!perfilValido(info(user,"atlasAdmin","admin"),perfil));
+    const extra=info(user,rol);
+    extra.authenticatedUserRoles.push({db:"admin",role:"atlasAdmin"});
+    assert.ok(!perfilValido(extra,perfil));
+  }
+  assert.ok(!perfilValido(info("canasta_local","readWrite"),"actions"));
+  assert.ok(!perfilValido(info("canasta_render_lectura","readWrite"),"render"));
+  assert.ok(!perfilValido(undefined,"render"));
+});
