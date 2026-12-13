@@ -5,6 +5,8 @@ let lineasCanasta = [];
 function iniciarCanasta(filas) {
   const panel = el("canasta");
   const abrir = el("abrir-canasta");
+  el("cesta-movil").disabled = false;
+  el("cesta-movil").onclick = () => panel.showModal();
   abrir.disabled = false;
   abrir.onclick = () => panel.showModal();
   el("cerrar-canasta").onclick = () => panel.close();
@@ -50,6 +52,8 @@ function agregarACanasta(producto) {
 function dibujarCanasta() {
   const unidades = lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
   el("cantidad-canasta").textContent = unidades;
+  el("unidades").hidden = !unidades;
+  el("unidades").textContent = unidades;
   const lista = el("lineas-canasta");
   lista.replaceChildren();
   for (const linea of lineasCanasta) {
