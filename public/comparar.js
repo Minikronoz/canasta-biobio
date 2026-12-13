@@ -1,4 +1,8 @@
 const el = id => document.getElementById(id);
+const ruta=location.pathname.toLowerCase().replace(/\/$/,"");
+const esBebidas=ruta==="/bebidas";
+const enSeccion=esBebidas || ruta==="/cervezas";
+const filtrosSeccion=enSeccion?[...(esBebidas?["tipo","azucar","gas","retorno"]:["estilo","alcohol"]),"envase","pack","rebaja"]:[];
 let origenes=[], tiendas=[], pagina=1;
 const moneda = new Intl.NumberFormat("es-CL", {style:"currency", currency:"CLP"});
 const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"medium",timeZone:"UTC"});
@@ -71,10 +75,25 @@ function tarjeta({visibles,diferencia,completas}) {
     datos.append(nodo("small",tienda+(web?" · Stock local sin confirmar":"")));
   }
   const porLitro=comprables.filter(o=>o.p.precioLitro>0).sort((a,b)=>a.p.precioLitro-b.p.precioLitro)[0];
-  if(porLitro && (el("orden").value==="litro" || porLitro.p.categoria==="cervezas")){
+  if(porLitro && (el("orden").value==="litro" || enSeccion)){
     const referencia=nodo("small",moneda.format(porLitro.p.precioLitro)+" / litro"+(porLitro.i!==mejor.i?" · "+tiendas[porLitro.i]:""));
     referencia.className="precio-litro";
     datos.append(referencia);
+  }
+  if(enSeccion && mejor){
+    const unidad=mejor.p.bebida?.precioUnidad;
+    if(unidad && mejor.p.bebida.unidades>1)datos.append(nodo("small",moneda.format(unidad)+" por unidad"));
+    const precios=nodo("div");
+    precios.className="precios-seccion";
+    for(const {p,i} of comprables){
+      const fila=nodo("div");
+      fila.append(nodo("span",tiendas[i]),nodo("b",moneda.format(p.precio)));
+      if(p.anterior?.dia<p.observadoEn && p.anterior.precio>p.precio){
+        fila.append(nodo("small","Bajó "+moneda.format(p.anterior.precio-p.precio)+" desde el "+fechaBreve(p.anterior.dia)));
+      }
+      precios.append(fila);
+    }
+    datos.append(precios);
   }
   const fav=botonFavorito(producto,completas);
   foto.append(fav);
@@ -155,8 +174,8 @@ function abrirDetalle(producto,presentes){
 }
 const claveFav="biobio.favoritos.1";
 const favoritos=new Map();
-const categorias={despensa:"Despensa",cervezas:"Cervezas",lacteos:"Lácteos",quesos:"Quesos",cecinas:"Cecinas",carnes:"Carnes",bebidas:"Bebidas",limpieza:"Limpieza",congelados:"Congelados"};
-let soloFav=false, turno=0, timer, categoria="";
+const categorias={despensa:"Despensa",bebidas:"Bebidas",cervezas:"Cervezas",lacteos:"Lácteos",quesos:"Quesos",cecinas:"Cecinas",carnes:"Carnes",botilleria:"Botillería",limpieza:"Limpieza",congelados:"Congelados"};
+let soloFav=false, turno=0, timer, categoria=esBebidas?"refrescos":enSeccion?"cervezas":"";
 function minimo(ofertas){
   const precios=ofertas.filter(disponible).map(p=>p.precio);
   return precios.length?Math.min(...precios):null;
@@ -222,8 +241,11 @@ el("listo").onclick=()=>{
   el("estado").scrollIntoView({block:"nearest"});
 };
 function contarFiltros(){
-  const cantidad=[el("marca").value.trim(),el("formato").value,
-    el("cobertura").value!=="todos",el("tiendas").querySelector("input:not(:checked)")].filter(Boolean).length;
+  if(enSeccion)for(const btn of el("rapidos").children){
+    btn.setAttribute("aria-pressed",String(el(btn.dataset.filtro).value===btn.value));
+  }
+  const cantidad=[...filtrosSeccion.map(id=>el(id).value),el("marca").value.trim(),el("formato").value,
+    el("cobertura").value!=="todos",el("tiendas").querySelector("label:not([hidden]) input:not(:checked)")].filter(Boolean).length;
   el("activos").hidden=!cantidad;
   el("activos").textContent=String(cantidad);
 }
@@ -236,6 +258,7 @@ const iconos={
   cervezas:"M4 7h12v14H4zM16 9h3q3 0 3 3v2q0 3-3 3h-3M8 11v6m4-6v6M4 7C0 3 6 1 8 4c1-4 7-3 7 0 4-1 4 4 1 3",
   quesos:"M3 11 16 4q5 2 5 7v9H3zM3 11h18M8 15h1m6 2h1",
   cecinas:"M4 12 13 3q8-2 8 8l-9 9M4 12c-5 5 3 13 8 8s-3-13-8-8ZM7 15h1m1 3h1",
+  botilleria:"M3 3h12l-1 6q-5 7-10 0zM9 12v9m-4 0h8M19 3v18",
   bebidas:"M8 3h8v3H8zM9 6v3l-3 4v7q0 1 1 1h10q1 0 1-1v-7l-3-4V6M6 14h12M6 18h12",
   limpieza:"M4 4h11v4H9L4 6ZM10 8v4l-3 5v4h11v-6l-5-4V8M18 4l2-1m-2 4 2 1M5 7l-2 4",
   congelados:"M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2"
@@ -375,21 +398,44 @@ cargarExtra.onclick=()=>cargarDestacados(false);
 function preparar(d){
   origenes=d.tiendas.map(t=>t[0]);
   tiendas=d.tiendas.map(([o,n])=>n+(o.endsWith("-web")?" · Web":""));
+  if(enSeccion){
+    for(const n of d.packs)el("pack").add(new Option(n===1?"Individual":"Pack de "+n,n));
+    const canales=d.tiendas.filter(([o])=>d.canalesSeccion.includes(o));
+    const botones=el("cadenas-seccion");
+    const grupos=new Map([["Todas",canales.map(([o])=>o)]]);
+    for(const [o,n] of canales){
+      const cadena=o==="hualpen"?"Jumbo":o==="collao"?"Santa Isabel":n;
+      if(!grupos.has(cadena))grupos.set(cadena,[]);
+      grupos.get(cadena).push(o);
+    }
+    for(const [nombre,ids] of grupos){
+      const boton=nodo("button",nombre);
+      boton.type="button";
+      boton.dataset.canales=ids.join(",");
+      boton.onclick=()=>{
+        for(const check of el("tiendas").querySelectorAll("input"))check.checked=ids.includes(check.value);
+        pagina=1;mostrar();
+      };
+      botones.append(boton);
+    }
+  }
   for(const [o] of d.activas){
     tiendaExtra.add(new Option(tiendas[origenes.indexOf(o)],o));
     const label=nodo("label"),check=nodo("input");
     check.type="checkbox";check.defaultChecked=true;check.value=o;
     label.append(check,tiendas[origenes.indexOf(o)]);
+    if(enSeccion && !d.canalesSeccion.includes(o)){label.hidden=true;check.defaultChecked=false}
     el("tiendas").append(label);
   }
   for(const [k,v] of Object.entries({"":"Todo",...categorias})){
-    if(k&&!d.categorias.includes(k))continue;
-    if(k)categoriaExtra.add(new Option(v,k));
+    if(enSeccion || (k&&!d.categorias.includes(k==="bebidas"?"refrescos":k)))continue;
+    if(k)categoriaExtra.add(new Option(v,k==="bebidas"?"refrescos":k));
     const btn=nodo("button",v);
     btn.prepend(iconoCategoria(k));
     btn.type="button";
     btn.setAttribute("aria-pressed",String(!k));
     btn.onclick=()=>{
+      if(k==="cervezas" || k==="bebidas"){location.assign("/"+k);return}
       categoria=k;
       tira.scrollLeft+=btn.offsetLeft-tira.offsetLeft-(tira.clientWidth-btn.offsetWidth)/2;
       for(const otro of el("categorias").children)otro.setAttribute("aria-pressed",String(otro===btn));
@@ -453,7 +499,7 @@ async function mostrar(){
   contarFiltros();
   const actual=++turno;
   const q=new URLSearchParams({pagina,categoria});
-  for(const id of ["buscar","marca","formato","orden","cobertura"])q.set(id,el(id).value);
+  for(const id of ["buscar","marca","formato","orden","cobertura",...filtrosSeccion])q.set(id,el(id).value);
   if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
   if(!soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
     q.set("portada","1");
@@ -473,6 +519,13 @@ async function mostrar(){
       dibujarCanasta();
       if(actual!==turno){alertas();return}
     }
+    if(enSeccion){
+      const elegidas=[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value);
+      for(const btn of el("cadenas-seccion").children){
+        const canales=btn.dataset.canales.split(",");
+        btn.setAttribute("aria-pressed",String(canales.length===elegidas.length && canales.every(o=>elegidas.includes(o))));
+      }
+    }
     for(const f of d.filas)registrar(f.completas);
     alertas();
     sugerencias(d.sugerencias);
@@ -485,7 +538,9 @@ async function mostrar(){
     contarFiltros();
     el("lista").replaceChildren(...d.filas.map(tarjeta));
     el("estado").textContent=d.total?d.total.toLocaleString("es-CL")+" productos":
-      soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":"Sin resultados. Prueba con otros filtros.";
+      soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":
+      enSeccion && el("rebaja").value==="1"?"Sin bajas verificadas en los últimos 14 días con estos filtros. Desactiva Rebajas para ver todos los precios.":
+      "Sin resultados. Prueba con otros filtros.";
     el("pagina").textContent=d.paginas?pagina+" de "+d.paginas:"";
     el("anterior").disabled=pagina===1;
     el("siguiente").disabled=pagina>=d.paginas;
@@ -512,7 +567,7 @@ function navegar(favoritos){
   el("filtros").scrollIntoView();
 }
 el("fav-movil").onclick=()=>navegar(true);
-el("inicio-movil").onclick=()=>navegar(false);
+el("inicio-movil").onclick=()=>enSeccion?location.assign("/"):navegar(false);
 el("filtros").onsubmit=e=>e.preventDefault();
 el("filtros").oninput=e=>{
   cerrarLista();
@@ -521,9 +576,50 @@ el("filtros").oninput=e=>{
   clearTimeout(timer);turno++;pagina=1;
   timer=setTimeout(mostrar,["buscar","marca"].includes(e.target.id)?220:0);
 };
-el("limpiar").onclick=()=>{el("filtros").reset();soloFav=false;el("categorias").firstChild?.click()};
+el("limpiar").onclick=()=>{el("filtros").reset();soloFav=false;if(enSeccion){pagina=1;mostrar()}else el("categorias").firstChild?.click()};
 for(const [id,salto] of [["anterior",-1],["siguiente",1]])el(id).onclick=()=>{
  pagina+=salto;mostrar();el("estado").scrollIntoView();
 };
+if(enSeccion){
+  const plantilla=esBebidas?"bebidas":"cerveza";
+  document.title=(esBebidas?"Bebidas":"Cervezas")+" · Canasta Biobío";
+  document.body.classList.add("seccion-bebestibles");
+  document.querySelector(".portada").replaceWith(el("cabecera-"+plantilla).content.cloneNode(true));
+  const cadenas=nodo("div");
+  cadenas.id="cadenas-seccion";
+  cadenas.setAttribute("role","group");
+  cadenas.setAttribute("aria-label","Supermercados");
+  document.querySelector(".carrusel").after(cadenas);
+  el("tiendas").before(el("opciones-"+plantilla).content.cloneNode(true),el("opciones-comunes").content.cloneNode(true));
+  const rapidos=nodo("div");
+  rapidos.id="rapidos";
+  rapidos.setAttribute("role","group");
+  rapidos.setAttribute("aria-label","Filtros rápidos");
+  cadenas.after(rapidos);
+  const accesos=esBebidas?
+    [["Aguas","tipo","agua"],["Jugos","tipo","jugo"],["Energéticas","tipo","energia"],["Sin azúcar","azucar","sin"]]:
+    [["Lager","estilo","lager"],["IPA","estilo","ipa"],["Sin alcohol","alcohol","sin"],["En lata","envase","lata"]];
+  for(const [nombre,id,valor] of [...accesos,["Rebajas","rebaja","1"]]){
+    const btn=nodo("button",nombre);
+    btn.type="button";
+    btn.dataset.filtro=id;
+    btn.value=valor;
+    btn.onclick=()=>{
+      const campo=el(id);
+      campo.value=campo.value===valor?"":valor;
+      campo.dispatchEvent(new Event("input",{bubbles:true}));
+    };
+    rapidos.append(btn);
+  }
+  campo.placeholder=esBebidas?"Buscar bebidas o marcas…":"Buscar cervezas o marcas…";
+  el("orden").add(new Option("Menor precio por unidad","unidad"));
+  el("orden").querySelector('[value="litro"]').defaultSelected=true;
+  el("orden").value="litro";
+  abrirFiltros(false);
+}
+// Al volver con el navegador, recuperar canasta y favoritos modificados en la otra página.
+window.addEventListener("pageshow",evento=>{
+  if(evento.persisted)location.reload();
+});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 mostrar();

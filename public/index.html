@@ -8,6 +8,45 @@
 <div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara tu compra</h1>
 <p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
 <a href="/referencia.html">Ver la canasta de 15 básicos ↗</a></div><img src="/mercado.svg" alt=""></div>
+<template id="cabecera-bebidas">
+  <div class="barra-seccion fresca">
+    <a href="/">← Volver al catálogo</a>
+    <h1>Bebidas</h1>
+    <p>Compara aguas, jugos y bebidas por litro o por envase. Los precios web no garantizan stock en tu sucursal.</p>
+    <svg aria-hidden="true" viewBox="0 0 160 120" fill="none" stroke="#143f35" stroke-width="3" stroke-linejoin="round">
+      <circle cx="80" cy="60" r="55" fill="#83d9cc" stroke="none"/>
+      <g transform="rotate(-9 60 62)"><path fill="#faffee" d="M47 14h24v14q13 8 13 24v48q0 8-8 8H42q-8 0-8-8V52q0-16 13-24z"/><rect x="45" y="8" width="28" height="9" rx="3" fill="#157c72"/><path fill="#ffc142" d="M34 51h50v40H34z"/><path fill="#fff" d="M59 58q-21 24 0 25 21-1 0-25z"/></g>
+      <g transform="rotate(8 110 78)"><path d="M94 58l11-39h20" stroke-width="5"/><path fill="#fff" d="M80 43h55l-8 64H88z"/><path fill="#ff9665" d="M82 59q12-7 25 0t26 0l-6 48H88z"/><circle cx="128" cy="46" r="17" fill="#ffe372"/><path d="M128 29v34m-17-17h34m-29-12 24 24m0-24-24 24"/></g>
+    </svg>
+  </div>
+</template>
+<template id="opciones-bebidas">
+  <label>Tipo<select id="tipo"><option value="">Todos los tipos</option><option value="bebida">Bebidas y gaseosas</option><option value="agua">Aguas</option><option value="jugo">Jugos y néctares</option><option value="energia">Energéticas</option><option value="deporte">Deportivas</option><option value="te">Té y kombucha</option></select></label>
+  <label>Azúcar<select id="azucar"><option value="">Todas</option><option value="sin">Sin azúcar o Zero</option><option value="light">Light</option></select></label>
+  <label>Gas<select id="gas"><option value="">Todos</option><option value="sin">Sin gas</option><option value="con">Con gas</option></select></label>
+  <label>Retorno<select id="retorno"><option value="">Todos</option><option value="retornable">Retornable</option><option value="desechable">Desechable</option></select></label>
+</template>
+<template id="cabecera-cerveza">
+  <div class="barra-seccion">
+    <a href="/">← Volver al catálogo</a>
+    <h1>Cervezas</h1>
+    <p>Compara el precio por litro y por unidad. Los precios web no garantizan stock en tu sucursal.</p>
+    <svg aria-hidden="true" viewBox="0 0 160 120" fill="none" stroke="#143f35" stroke-width="3" stroke-linejoin="round">
+      <circle cx="83" cy="62" r="55" fill="#ffd568" stroke="none"/>
+      <g transform="rotate(-10 64 60)"><path fill="#276152" d="M48 10h21v32q14 10 14 24v40H34V66q0-14 14-24z"/><rect x="46" y="8" width="25" height="7" rx="2" fill="#fbf4da"/><path fill="#fce8ad" d="M34 60h49v31H34z"/><path d="m46 75 12-10 12 10-12 10z" fill="#db7a38"/></g>
+      <g transform="rotate(9 110 77)"><rect x="85" y="40" width="45" height="68" rx="7" fill="#fff9de"/><path fill="#da7431" d="M85 51h45v43H85z"/><circle cx="107" cy="73" r="13" fill="#ffecad"/><path d="M92 40h31M93 103h30m-21-26 10-9m-5 12 8-7"/></g>
+    </svg>
+  </div>
+</template>
+<template id="opciones-cerveza">
+  <label>Estilo<select id="estilo"><option value="">Todos los estilos</option><option value="lager">Lager</option><option value="ipa">IPA</option><option value="ale">Otras Ale</option><option value="pilsen">Pilsen</option><option value="negra">Stout y Porter</option><option value="trigo">Trigo</option></select></label>
+  <label>Graduación<select id="alcohol"><option value="">Todas</option><option value="sin">Sin alcohol</option><option value="suave">Más de 0 y menos de 5°</option><option value="media">De 5 a menos de 6°</option><option value="alta">6° o más</option></select></label>
+</template>
+<template id="opciones-comunes">
+  <label>Envase<select id="envase"><option value="">Todos</option><option value="lata">Lata</option><option value="botella">Botella</option></select></label>
+  <label>Unidades<select id="pack"><option value="">Todas</option></select></label>
+  <label>Variación<select id="rebaja"><option value="">Todos los precios</option><option value="1">Bajaron en 14 días</option></select></label>
+</template>
 <div id="aviso" role="status"></div><div id="bajas" hidden role="status"></div>
 <dialog id="canasta" aria-labelledby="titulo-canasta">
   <div class="canasta-cabecera"><h2 id="titulo-canasta">Mi canasta</h2><button id="cerrar-canasta" aria-label="Cerrar mi canasta" autofocus>×</button></div>

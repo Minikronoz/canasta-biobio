@@ -156,7 +156,8 @@ async function cargar(){
     }
   }
   const grupos=agrupar(fuentes.map(o=>porOrigen.get(o)??[]));
-  return {portada:destacados(grupos),porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
+  const canalesSeccion=new Map(["cervezas","refrescos"].map(c=>[c,fuentes.filter((_,i)=>grupos.some(g=>g.ofertas[i]?.categoria===c))]));
+  return {canalesSeccion,portada:destacados(grupos),porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
     categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
 }
 let cache:ReturnType<typeof cargar>|undefined, vence=0;
@@ -191,7 +192,7 @@ app.get("/api/catalogo",async(req,res)=>{
   if((q.get("buscar")?.length??0)>120 || (q.get("marca")?.length??0)>100 ||
     (q.get("ids") && !/^[a-f0-9]{24}(,[a-f0-9]{24}){0,99}$/.test(q.get("ids")!)))return res.sendStatus(400);
   try{
-    const {grupos,activas,categorias,muestra,portada}=await datos();
+    const {grupos,activas,categorias,muestra,portada,canalesSeccion}=await datos();
     if(q.get("modo")==="listas"){
       const ids=new Set(q.get("ids")?.split(","));
       return res.json(grupos.filter(g=>g.ofertas.some(p=>p && ids.has(p.id))).map(g=>g.ofertas));
@@ -199,7 +200,7 @@ app.get("/api/catalogo",async(req,res)=>{
     if(!q.has("tiendas"))q.set("tiendas",activas.map(t=>t[0]).join(","));
     const {filas,...meta}=consultar(grupos,q);
     // La canasta compara todas las tiendas aunque el catálogo muestre solo algunas.
-    return res.json({...meta,portada:q.get("portada")==="1"?portada:undefined,tiendas,activas,categorias,muestra,filas:filas.map(({ofertas,completas,diferencia})=>({
+    return res.json({...meta,canalesSeccion:canalesSeccion.get(q.get("categoria")??""),portada:q.get("portada")==="1"?portada:undefined,tiendas,activas,categorias,muestra,filas:filas.map(({ofertas,completas,diferencia})=>({
       completas,diferencia,visibles:ofertas.map(Boolean)
     }))});
   }catch(e){registrarError(e);return res.sendStatus(503)}
@@ -242,6 +243,7 @@ app.get("/api/historial/:origen/:id", async (req, res) => {
   }
 });
 app.get("/chart.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/chart.js/dist/chart.umd.js", import.meta.url))));
+app.get(["/cervezas","/bebidas"], (_req,res)=>res.sendFile(fileURLToPath(new URL("../public/index.html",import.meta.url))));
 app.get("/catalogo.html", (req, res, next) => {
   if (req.query["origen"]) return next();
   res.sendFile(fileURLToPath(new URL("../public/index.html", import.meta.url)));
