@@ -24,6 +24,16 @@ main:has(#abrir-canasta) { padding-bottom: 60px; }
 .canasta-cabecera h2 { font: 600 30px/1.15 Georgia, serif; margin: 0; }
 #cerrar-canasta { border-radius: 50%; width: 40px; height: 40px; padding: 0; font-size: 24px; line-height: 1; }
 .canasta-cuerpo { padding: 4px 24px 28px; overflow-y: auto; overscroll-behavior: contain; }
+#acciones-canasta:not([hidden]) { display:flex; align-items:center; justify-content:space-between; padding:4px 24px; background:#f5f7f1; font-size:14px; font-weight:600; }
+#vaciar-canasta { background:transparent; border:0; color:#9b3328; padding:0 4px; text-decoration:underline; text-underline-offset:3px; }
+#confirmar-vaciado { width:min(370px,92vw); max-width:92vw; padding:22px; color:var(--pino); border:0; border-radius:18px; }
+#confirmar-vaciado::backdrop { background:#102f2880; }
+#confirmar-vaciado h2 { margin:0; font:700 23px Georgia,serif; }
+#mensaje-vaciado { font-size:15px; line-height:1.5; margin:12px 0 20px; }
+#confirmar-vaciado>div { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+#confirmar-vaciado button { min-height:44px; font-size:14px; font-weight:600; }
+#aceptar-vaciado { color:white; background:#a33529; border-color:#a33529; }
+#aceptar-vaciado:hover { background:#84291f; }
 #aviso-canasta { color: #52685c; font-size: 13px; }
 #lineas-canasta { list-style: none; padding: 0; margin: 0; }
 #lineas-canasta li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid #dae2d8; font-size: 14px; }
