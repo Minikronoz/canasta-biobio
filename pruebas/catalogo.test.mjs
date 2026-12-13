@@ -77,3 +77,67 @@ test("El mismo producto conserva precios independientes para retiro y web",()=>{
   assert.equal(precio("hualpen"),1100);
   assert.equal(precio("jumbo-web"),990);
 });
+
+import {extraer} from "../src/listado-web.ts";
+test("Tottus separa oferta, precio anterior y precio por kilo",()=>{
+  const ficha='<a class="pod" href="/tottus-cl/articulo/123/arroz/456?promocion=1"><span class="pod-title">Marca</span><span class="pod-subTitle">Arroz 1 kg</span>Por Tottus<div class="prices-0">$ 1.250 UN ($ 1.250 por KG)</div><div class="prices-1">$ 1.600 UN</div><button class="add-to-cart-button"></button></a>';
+  const leer=s=>extraer("tottus",s,1).items;
+  assert.equal(leer(ficha)[0].offers.price,1250);
+  assert.equal(leer(ficha)[0].url,"https://www.tottus.cl/tottus-cl/articulo/123/arroz/456");
+  for(const invalida of [ficha.replace("<button","<button disabled"),ficha.replace("Por Tottus","Agotado"),ficha.replace("1.250 UN","1.250 KG"),ficha.replace('href="/','href="https://example.org/')])assert.equal(leer(invalida).length,0);
+});
+test("Líder solo acepta el precio actual con opción de compra",()=>{
+  const card='<div><a href="/ip/arroz/123">Arroz 1 kg</a><span>precio actual $1.890</span> <span>$4.000/Kilo</span><button>Agregar</button></div>';
+  assert.equal(extraer("lider",card,1).items[0].offers.price,1890);
+  assert.equal(extraer("lider","<title>Robot or human?</title>",1).items.length,0);
+});
+
+import {mkdirSync,readFileSync,rmSync} from "node:fs";
+import {resolve} from "node:path";
+test("Lote local sin red: deduplicar y rechazar conflictos, bloqueos y cambios posteriores",()=>{
+  const cwd=mkdtempSync(join(tmpdir(),"canasta-local-"));
+  const dir=join(cwd,".muestras","capturas","lider","2026-01-01");
+  const run=(...args)=>spawnSync(process.execPath,[resolve("dist/catalogo-local.js"),"lider","2026-01-01",...args],
+    {cwd,encoding:"utf8",env:{...process.env,MONGODB_URI:""}});
+  const html='<div><a href="https://www.lider.cl/ip/arroz/123?ref=1">Arroz 1 kg</a><span>precio actual $1.890</span> <button>Agregar</button></div>';
+  try{
+    mkdirSync(dir,{recursive:true});
+    writeFileSync(join(dir,"1.html"),html);
+    const file=join(dir,"2.html");
+    writeFileSync(file,html.replace("ref=1","ref=2"));
+    const r=run();
+    assert.equal(r.status,0,r.stderr);
+    const rev=JSON.parse(readFileSync(join(dir,"revision.json"),"utf8"));
+    assert.equal(rev.unicas,1);assert.equal(rev.duplicadas,1);
+    assert.equal(rev.productos[0].precioCLP,1890);
+    assert.equal(rev.productos[0].url,"https://www.lider.cl/ip/arroz/123");
+    const guardar="--guardar="+rev.codigo;
+    assert.match(run(guardar).stderr,/Falta MONGODB_URI/);
+    writeFileSync(file,html+" ");
+    assert.match(run(guardar).stderr,/cambiaron/);
+    writeFileSync(file,html.replace("1.890","1.990"));
+    assert.match(run().stderr,/contradictorios/);
+    writeFileSync(file,"<title>Robot or human?</title>"+html);
+    assert.match(run().stderr,/verificación/);
+  }finally{rmSync(cwd,{recursive:true,force:true})}
+});
+
+test("Cabeceras defensivas y estado sin secretos",async()=>{
+  const {spawn}=await import("node:child_process");
+  const {once}=await import("node:events");
+  const cwd=mkdtempSync(join(tmpdir(),"canasta-http-"));
+  const servidor=spawn(process.execPath,[resolve("dist/server.js")],{cwd,env:{...process.env,PORT:"0",MONGODB_URI:"",RENDER:"true"}});
+  try{
+    const [linea]=await once(servidor.stdout,"data",{signal:AbortSignal.timeout(10000)});
+    const port=String(linea).match(/localhost:(\d+)/)?.[1];
+    assert.ok(Number(port)>0);
+    const r=await fetch("http://127.0.0.1:"+port+"/api/estado");
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("x-powered-by"),null);
+    assert.equal(r.headers.get("x-content-type-options"),"nosniff");
+    assert.match(r.headers.get("content-security-policy"),/frame-ancestors 'none'/);
+    assert.equal(r.headers.get("referrer-policy"),"no-referrer");
+    assert.match(r.headers.get("strict-transport-security"),/max-age=/);
+    assert.deepEqual(Object.keys(await r.json()).sort(),["estado","proyecto","region"]);
+  }finally{servidor.kill();await once(servidor,"exit");rmdirSync(cwd)}
+});

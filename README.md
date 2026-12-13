@@ -84,3 +84,9 @@ La [vista previa](http://127.0.0.1:4173/) combina Atlas con las muestras. Los ar
 - `/api/estado` comprueba el servidor. `/api/estado/precios` responde 503 si Atlas falla o no hay ningún precio disponible de las fechas de hoy o ayer en Chile. Es un control global. Para revisar cada tienda consulta sus registros de importación.
 - `/api/referencia` alimenta el informe y `/api/historial/:origen/:id` las series por producto.
 - GitHub Actions mantiene la carga diaria de despensa de los tres orígenes originales. También se procesan las cinco secciones adicionales y la despensa web de aCuenta. Un fallo se reintenta una vez por categoría. Revisa las horas compartidas de los servicios gratuitos en Render antes de mantenerlos activos todo el día.
+
+## Capturas locales de Despensa
+
+Para Líder y Tottus, ejecuta `npm run catalogo:local -- lider AAAA-MM-DD` o sustituye `lider` por `tottus`. Usa la fecha de captura de Chile. El comando prepara una carpeta privada en `.muestras/capturas`. Coloca las páginas HTML guardadas allí y repite el comando. Revisa `revision.json` antes de usar el comando de confirmación que aparece en la terminal. Los precios se guardan como web y pueden actualizar el mismo producto del día indicado. La captura local no forma parte de la ejecución diaria.
+
+[Prácticas de seguridad y manejo de capturas](SECURITY.md)

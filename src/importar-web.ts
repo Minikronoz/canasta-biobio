@@ -1,3 +1,4 @@
+import {importarListado} from "./listado-web.js";
 import {chromium} from "playwright";
 import {load} from "cheerio/slim";
 import {readFileSync} from "node:fs";
@@ -8,7 +9,7 @@ import {guardarDespensa} from "./guardar-despensa.js";
 
 const sitios={
   acuenta:"https://www.acuenta.cl/ca/despensa/05",
-  lider:"https://super.lider.cl/search?q=arroz",
+  lider:"https://super.lider.cl/content/despensa/46589040",
   tottus:"https://www.tottus.cl/tottus-cl/lista/CATG27055/Despensa"
 };
 const tienda=z.enum(["acuenta","lider","tottus"]).parse(process.argv[2]);
@@ -51,7 +52,7 @@ function leer(documento:string,marcas:string[]){
         .safeParse(Array.isArray(p["offers"])&&p["offers"].length===1?p["offers"][0]:p["offers"]);
       if(!oferta.success)return;
       const link=p["url"]??oferta.data.url??$('link[rel="canonical"]').attr("href");
-      if(typeof link!=="string"||!(/\/(ip|product)\//.test(link)))return;
+      if(typeof link!=="string"||!(/\/(ip|product|articulo)\//.test(link)))return;
       const brand=typeof p["brand"]==="string"?{name:p["brand"]}:p["brand"]??null;
       const image=Array.isArray(p["image"])?p["image"][0]:p["image"];
       datos.push(articulo.parse({name:p["name"],brand,image:typeof image==="string"?image:null,
@@ -64,6 +65,7 @@ function leer(documento:string,marcas:string[]){
 }
 async function importar(){
   if(!html && categoria!=="despensa")throw Error("Indica --html con la ficha de esta categoría");
+  if(!html && tienda!=="acuenta")return importarListado(tienda);
   if(guardar && (process.argv.includes("--muestra")||process.argv.includes("--prueba")||!uri||html||tienda!=="acuenta"))throw Error("Solo se admite guardar aCuenta en vivo con MongoDB configurado");
   const navegador=html?null:await chromium.launch({channel:"chrome"});
   try{

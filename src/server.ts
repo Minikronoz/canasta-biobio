@@ -18,6 +18,20 @@ function registrarError(error: unknown) {
 }
 
 const app = express();
+app.disable("x-powered-by");
+app.use((req,res,next)=>{
+  res.set({
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Resource-Policy": "same-origin"
+  });
+  if(process.env.RENDER==="true")res.set("Strict-Transport-Security","max-age=31536000");
+  if(req.originalUrl.length>4096)return res.sendStatus(414);
+  next();
+});
 const port = Number(process.env.PORT ?? 3000);
 const uri = process.env["MONGODB_URI"];
 const cliente = uri ? new MongoClient(uri, { serverSelectionTimeoutMS: 15000, family: 4 }) : null;
@@ -179,4 +193,11 @@ app.get("/catalogo.html", (req, res, next) => {
   res.sendFile(fileURLToPath(new URL("../public/index.html", import.meta.url)));
 });
 app.use(express.static(fileURLToPath(new URL("../public/", import.meta.url))));
-app.listen(port, process.env["MUESTRA_LOCAL"]==="1" ? "127.0.0.1" : "0.0.0.0", () => console.log(`Canasta Biobío disponible en http://localhost:${port}`));
+app.use(((err, _req, res, next)=>{
+  if(res.headersSent)return next(err);
+  res.sendStatus(err instanceof URIError ? 400 : 500);
+}) as express.ErrorRequestHandler);
+const servidor=app.listen(port, process.env["MUESTRA_LOCAL"]==="1" ? "127.0.0.1" : "0.0.0.0", ()=>{
+  const direccion=servidor.address();
+  if(direccion && typeof direccion!=="string")console.log("Canasta Biobío disponible en http://localhost:"+direccion.port);
+});

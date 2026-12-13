@@ -157,3 +157,10 @@ vite.config.ts.timestamp-*
 .nx/migrate-runs
 
 .muestras/
+
+# Archivos privados de captura y diagnóstico
+diagnostico-retiro/
+*.har
+*.key
+*.pem
+*.pfx
