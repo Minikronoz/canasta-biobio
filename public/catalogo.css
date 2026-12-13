@@ -241,8 +241,14 @@ body:has(#explorar[open]){overflow:hidden}
 .acciones-extra .agregar-extra{background:var(--pino);color:white;font-weight:650;font-size:13px;min-width:100px;min-height:44px;padding:6px}
 .acciones-extra .agregar-extra:hover{background:#246853}
 #aviso-extra:not(:empty){position:absolute;top:100%;justify-content:center;left:5%;width:90%;background:var(--pino);color:white;pointer-events:none;border-radius:12px;padding:10px;text-align:center;font-size:13px;z-index:1}
-@media(max-width:620px){
+.panel-precio{container-type:inline-size}
+@container (max-width:520px){
   .fila-extra{display:block;padding-bottom:10px}
   .acciones-extra{margin-left:46px}
   .agregar-extra{flex:1}
+}
+
+@media(min-width:921px){
+  #destacados .panel-precio{display:flex;flex-direction:column}
+  #destacados .panel-precio>div{flex:1;display:grid;grid-auto-rows:1fr}
 }

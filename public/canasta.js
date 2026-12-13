@@ -49,7 +49,17 @@ function agregarACanasta(producto) {
   guardarCanasta("Se agregó " + producto.nombre + ".");
 }
 
+// El mismo producto puede aparecer en la portada y en la lista ampliada
+// con identificadores de distintas tiendas. Consultar siempre el grupo vigente.
+function actualizarCantidadDestacada(boton) {
+  const ofertas = ofertasPorId.get(boton.dataset.producto);
+  const cantidad = ofertas && lineasCanasta.find(l => ofertasPorId.get(l.id) === ofertas)?.cantidad;
+  boton.textContent = cantidad ? "+ Agregar (" + cantidad + ")" : "+ Agregar";
+  boton.setAttribute("aria-label", "Agregar a mi canasta: " + boton.dataset.nombre + ". En canasta: " + (cantidad ?? 0));
+}
+
 function dibujarCanasta() {
+  document.querySelectorAll(".agregar-extra").forEach(actualizarCantidadDestacada);
   const unidades = lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
   el("cantidad-canasta").textContent = unidades;
   el("unidades").hidden = !unidades;
