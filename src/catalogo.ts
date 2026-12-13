@@ -116,7 +116,7 @@ export function sugerir(nombres:string[],consulta:string){
 // Cada producto participa a lo sumo una vez por lista. Los índices identifican
 // el canal exacto, incluso cuando una cadena ofrece retiro y precio web.
 function clasificar(grupos:Grupo[], categoria="", origen="") {
-  type Cambio = {p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
+  type Cambio = {completas:Grupo["ofertas"]; p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
   const bajadas:Cambio[]=[], ahorros:Cambio[]=[];
   const cadena=(i:number)=>{
     const origen=tiendas[i]![0];
@@ -133,13 +133,13 @@ function clasificar(grupos:Grupo[], categoria="", origen="") {
       if(antes && antes.dia<p.observadoEn && Number.isSafeInteger(antes.precio)){
         const diferencia=antes.precio-p.precio!;
         if(diferencia>(baja?.diferencia??0))
-          baja={p,i,dia:antes.dia,referencia:antes.precio,diferencia};
+          baja={completas:ofertas,p,i,dia:antes.dia,referencia:antes.precio,diferencia};
       }
       for(const [j,otra] of ofertas.entries()){
         if(!conPrecio(otra)||otra.muestra||otra.observadoEn!==p.observadoEn||cadena(i)===cadena(j))continue;
         const diferencia=otra.precio!-p.precio!;
         if(diferencia>(ahorro?.diferencia??0))
-          ahorro={p,i,otra:j,alternativa:otra,dia:otra.observadoEn,referencia:otra.precio!,diferencia};
+          ahorro={completas:ofertas,p,i,otra:j,alternativa:otra,dia:otra.observadoEn,referencia:otra.precio!,diferencia};
       }
     }
     if(baja)bajadas.push(baja);

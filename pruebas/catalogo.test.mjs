@@ -208,6 +208,11 @@ test("Selecciona el mayor cambio de la tienda elegida antes de limitar resultado
   const lista=tipo=>paginaDestacada(g,tipo,"despensa","collao",1).items;
   assert.deepEqual(lista("bajadas").map(x=>[x.i,x.diferencia]),[[1,100]]);
   assert.deepEqual(lista("ahorros").map(x=>[x.i,x.otra,x.diferencia]),[[1,2,200]]);
+  for(const tipo of ["bajadas","ahorros"]){
+    const item=lista(tipo)[0];
+    assert.equal(item.p.id,"b");
+    assert.deepEqual(item.completas.map(p=>p.id),["a","b","c"]);
+  }
   assert.equal(paginaDestacada(g,"ahorros","","unimarc-web",1).total,0);
   assert.equal(paginaDestacada(g,"bajadas","carnes","collao",1).total,0);
 });
