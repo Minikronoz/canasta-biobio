@@ -251,3 +251,44 @@ test("Un precio de referencia equivocado no altera el orden de los packs",()=>{
   assert.equal(grupos[0].ofertas[0].precioLitroPublicado,null);
   assert.equal(grupos[1].ofertas[0].precioLitro,null);
 });
+
+const pinta=(id,nombre,precio,antes)=>({...lectura(id,precio,antes),nombre,categoria:"bebidas"});
+const cervezas=agrupar([[
+  pinta("ip","Cerveza IPA lata 6.5° 473 cc",1800,2100),
+  pinta("lg","Pack 6 un. Cerveza Lager sin alcohol 330 cc",6000,6000),
+  pinta("xx","Cerveza botella 330 cc",1400,1400)],
+  [pinta("ip2","Cerveza IPA lata 6.5° 473 cc",1900,1800)]]);
+const consultaCerveza=q=>consultar(cervezas,new URLSearchParams("categoria=cervezas&"+q));
+test("La sección combina estilo, graduación, envase y tamaño sin inferir datos ausentes",()=>{
+  assert.equal(consultaCerveza("estilo=ipa&alcohol=alta&envase=lata&pack=1").total,1);
+  assert.equal(consultaCerveza("envase=botella&alcohol=sin").total,0);
+  assert.equal(consultaCerveza("alcohol=sin&pack=6").total,1);
+  assert.deepEqual(consultaCerveza("orden=unidad").filas.map(f=>f.unidad),[1000,1400,1800]);
+  assert.equal(consultar(cervezas,new URLSearchParams("categoria=bebidas&estilo=ipa")).total,3);
+});
+test("La rebaja se verifica solo en los canales seleccionados",()=>{
+  assert.equal(consultaCerveza("rebaja=1&tiendas=hualpen").total,1);
+  assert.equal(consultaCerveza("rebaja=1&tiendas=collao").total,0);
+});
+
+test("Bebidas separa familias y combina filtros sin atribuir azúcar ni gas desconocidos",()=>{
+  const lista=agrupar([[
+    pinta("a","Pack 6 un. Bebida Zero Lata 350 ml",4200,4800),
+    pinta("b","Agua mineral sin gas botella no retornable 1 L",750,750),
+    pinta("c","Jugo sin azúcar añadida 1 L",1200,1200),
+    pinta("d","Cóctel sin azúcar 750 ml",6000,6500),
+    pinta("e","Cerveza sin alcohol 330 ml",950,950),
+    pinta("f","Pack 2 un. Bebida retornable 3 L",3600,3600),
+    pinta("g","Bebida energética Light 250 ml",900,900)
+  ]]);
+  const buscar=q=>consultar(lista,new URLSearchParams("categoria=refrescos&"+q));
+  assert.equal(buscar("").total,5);
+  assert.equal(buscar("tipo=agua&gas=sin&retorno=desechable").total,1);
+  assert.equal(buscar("tipo=energia&azucar=light").total,1);
+  assert.equal(buscar("azucar=sin").total,1);
+  assert.equal(buscar("retorno=retornable").filas[0].producto.precioLitro,600);
+  const pack=buscar("tipo=bebida&envase=lata&pack=6&rebaja=1&orden=unidad").filas[0];
+  assert.equal(pack.unidad,700);
+  assert.equal(pack.producto.precioLitro,2000);
+  assert.equal(consultar(lista,new URLSearchParams("categoria=botilleria")).total,1);
+});
