@@ -63,35 +63,35 @@ function actualizarControl(control) {
   const [menos, valor, mas] = control.children;
   menos.hidden = valor.hidden = cantidad === 0;
   menos.setAttribute("aria-label", (cantidad === 1 ? "Quitar de la canasta: " : "Restar una unidad: ") + nombre);
-  valor.textContent = String(cantidad);
+  if (valor instanceof HTMLInputElement) valor.value = String(cantidad);
+  else valor.textContent = String(cantidad);
   mas.textContent = cantidad ? "+" : "+ Agregar";
   mas.disabled = cantidad === Number.MAX_SAFE_INTEGER;
   mas.setAttribute("aria-label", (cantidad ? "Sumar una unidad: " : "Agregar a mi canasta: ") + nombre);
 }
 
 function dibujarCanasta() {
+  const lista = el("lineas-canasta");
+  // Mantener el foco y el clic en curso cuando se edita el campo y se pulsa + o −.
+  if (!el("canasta").open || lista.childElementCount !== lineasCanasta.length) {
+    dibujarLineas(lista);
+  }
   document.querySelectorAll(".control-cantidad").forEach(actualizarControl);
   const unidades = lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
   el("cantidad-canasta").textContent = unidades;
   el("unidades").hidden = !unidades;
   el("unidades").textContent = unidades;
-  const lista = el("lineas-canasta");
+  dibujarTotales();
+}
+
+function dibujarLineas(lista) {
+  const activa = document.activeElement?.closest("#lineas-canasta li");
+  const indice = activa ? Array.from(lista.children).indexOf(activa) : -1;
   lista.replaceChildren();
   for (const linea of lineasCanasta) {
-    const item = nodo("li"), cantidad = nodo("input"), quitar = nodo("button", "Quitar");
-    cantidad.type = "number";
-    cantidad.min = "1";
-    cantidad.value = linea.cantidad;
-    cantidad.setAttribute("aria-label", "Cantidad de " + linea.nombre);
-    cantidad.onchange = () => {
-      const valor = cantidad.valueAsNumber;
-      if (!Number.isSafeInteger(valor) || valor < 1) {
-        cantidad.value = linea.cantidad;
-        return;
-      }
-      linea.cantidad = valor;
-      guardarCanasta("Cantidad actualizada.");
-    };
+    const item = nodo("li"), quitar = nodo("button", "Quitar");
+    const cantidad = controlCantidad(linea, true);
+    quitar.className = "quitar-linea";
     quitar.setAttribute("aria-label", "Quitar " + linea.nombre);
     quitar.onclick = () => {
       lineasCanasta = lineasCanasta.filter(l => l !== linea);
@@ -113,6 +113,13 @@ function dibujarCanasta() {
     item.append(producto, cantidad, quitar);
     lista.append(item);
   }
+  if (indice >= 0) {
+    const siguiente = lista.children[Math.min(indice, lista.childElementCount - 1)];
+    (siguiente?.querySelector("input") ?? el("cerrar-canasta")).focus();
+  }
+}
+
+function dibujarTotales() {
   const resumen = el("totales-canasta");
   resumen.replaceChildren();
   el("titulo-totales").hidden = !lineasCanasta.length;
