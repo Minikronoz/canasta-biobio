@@ -163,6 +163,66 @@ function contarFiltros(){
   el("activos").textContent=String(cantidad);
 }
 
+const iconos={
+  "":"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  despensa:"M6 3h12v4H6zM7 7l-2 4v8q0 2 2 2h10q2 0 2-2v-8l-2-4M5 12h14M5 17h14",
+  lacteos:"M5 9l4-5h9l-4 5H5v12h14V9l-3-3M14 9v12M9 4V2h9v2",
+  carnes:"M4 9c-5 6 2 14 8 10l8-7c5-6-4-13-10-8ZM10 11a2 2 0 1 0 0 .1M4 16q4 2 8-2l8-7",
+  bebidas:"M8 3h8v3H8zM9 6v3l-3 4v7q0 1 1 1h10q1 0 1-1v-7l-3-4V6M6 14h12M6 18h12",
+  limpieza:"M4 4h11v4H9L4 6ZM10 8v4l-3 5v4h11v-6l-5-4V8M18 4l2-1m-2 4 2 1M5 7l-2 4",
+  congelados:"M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2"
+};
+function iconoCategoria(k){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const path=document.createElementNS(svg.namespaceURI,"path");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",iconos[k]);
+  svg.append(path);
+  return svg;
+}
+
+const diaCorto=new Intl.DateTimeFormat("es-CL",{day:"numeric",month:"short",timeZone:"UTC"});
+const fechaBreve=dia=>diaCorto.format(new Date(dia));
+function destacado({p,i,dia,referencia,diferencia,otra,alternativa}){
+  const boton=nodo("button");
+  boton.type="button";
+  boton.setAttribute("aria-haspopup","dialog");
+  const imagen=nodo("img");
+  imagen.alt="";
+  if(p.imagen)imagen.src=p.imagen;
+  imagen.onerror=()=>{imagen.hidden=true};
+  const info=nodo("span"), valores=nodo("span");
+  const baja=otra===undefined;
+  const origen=baja?tiendas[i]+" · "+fechaBreve(dia)+" → "+fechaBreve(p.observadoEn):
+    tiendas[i]+" vs. "+tiendas[otra]+" · "+fechaBreve(dia);
+  info.append(nodo("strong",p.nombre),nodo("small",origen));
+  const precios=nodo("span");
+  precios.append(nodo("b",moneda.format(p.precio)),nodo(baja?"s":"span",moneda.format(referencia)));
+  valores.append(nodo("b",(baja?"Bajó ":"Ahorra ")+moneda.format(diferencia)),precios);
+  boton.append(imagen,info,valores);
+  boton.onclick=()=>{
+    if(baja)mostrarHistorial(p.nombre,[{id:p.id,origen:origenes[i],nombre:tiendas[i]}]);
+    else abrirDetalle(p,[{p,i},{p:alternativa,i:otra}]);
+  };
+  return boton;
+}
+function presentarPortada({bajadas,ahorros}){
+  for(const [id,items] of [["rebajas",bajadas],["ahorros",ahorros]]){
+    const lista=el(id).querySelector("div");
+    lista.replaceChildren(...items.map(destacado));
+    if(!items.length)lista.append(nodo("p","Sin comparaciones disponibles por ahora."));
+  }
+  el("destacados").hidden=false;
+}
+const selectores=document.querySelectorAll(".selector-portada button");
+for(const boton of selectores)boton.onclick=()=>{
+  for(const opcion of selectores){
+    opcion.setAttribute("aria-pressed",String(boton===opcion));
+    el(opcion.getAttribute("aria-controls")).classList.toggle("elegido",boton===opcion);
+  }
+};
+
 function preparar(d){
   origenes=d.tiendas.map(t=>t[0]);
   tiendas=d.tiendas.map(([o,n])=>n+(o.endsWith("-web")?" · Web":""));
@@ -175,6 +235,7 @@ function preparar(d){
   for(const [k,v] of Object.entries({"":"Todo",...categorias})){
     if(k&&!d.categorias.includes(k))continue;
     const btn=nodo("button",v);
+    btn.prepend(iconoCategoria(k));
     btn.type="button";
     btn.setAttribute("aria-pressed",String(!k));
     btn.onclick=()=>{
@@ -243,6 +304,9 @@ async function mostrar(){
   const q=new URLSearchParams({pagina,categoria});
   for(const id of ["buscar","marca","formato","orden","cobertura"])q.set(id,el(id).value);
   if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
+  if(!soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
+    q.set("portada","1");
+  if(!q.has("portada"))el("destacados").hidden=true;
   if(soloFav)q.set("ids",[...favoritos.keys()].join(","));
   el("estado").textContent="Buscando precios…";
   try{
@@ -261,6 +325,7 @@ async function mostrar(){
     for(const f of d.filas)registrar(f.completas);
     alertas();
     sugerencias(d.sugerencias);
+    if(d.portada)presentarPortada(d.portada);
     pagina=d.pagina;
     el("marcas").replaceChildren(...d.marcas.map(m=>new Option(m,m)));
     const formato=el("formato").value;
@@ -275,6 +340,7 @@ async function mostrar(){
     el("siguiente").disabled=pagina>=d.paginas;
   }catch(error){
     if(actual!==turno)return;
+    el("destacados").hidden=true;
     el("lista").replaceChildren();
     el("estado").textContent=error?.message==="limite" ? "Demasiadas consultas. Vuelve a intentar en "+error.cause+" segundos." : "No se pudieron cargar los precios. Revisa tu conexión y vuelve a intentar.";
   }

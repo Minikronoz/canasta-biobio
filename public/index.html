@@ -29,6 +29,22 @@
 <label>Formato<select id="formato"><option value="">Todos los formatos</option></select></label>
 <fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Sucursales</a><button type="button" id="limpiar">Restablecer</button>
 <button type="button" id="listo">Ver resultados</button></div></form><datalist id="marcas"></datalist>
+<section id="destacados" aria-label="Destacados del catálogo" hidden>
+  <div class="selector-portada">
+    <button aria-controls="rebajas" aria-pressed="true">Bajaron de precio</button>
+    <button aria-controls="ahorros" aria-pressed="false">Mayores ahorros</button>
+  </div>
+  <section id="rebajas" class="panel-precio elegido">
+    <h2>Bajaron de precio</h2>
+    <p>Primera y última lectura en la misma tienda en 14 días.</p>
+    <div></div>
+  </section>
+  <section id="ahorros" class="panel-precio">
+    <h2>Mayores ahorros</h2>
+    <p>Diferencia entre cadenas para el mismo producto y día.</p>
+    <div></div>
+  </section>
+</section>
 <p role="status" id="estado">Cargando precios…</p><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main>
 <dialog id="detalle" aria-labelledby="nombre-detalle">
   <form method="dialog"><button aria-label="Cerrar detalle" autofocus>×</button></form>
