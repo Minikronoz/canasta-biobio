@@ -24,3 +24,7 @@ Estos controles aportan evidencia técnica. La conformidad con [ISO/IEC 27001](h
 ## Reporte responsable
 
 Comunicar hallazgos al responsable del proyecto por un canal privado. Evitar incluir credenciales, identificadores personales o capturas sensibles en incidencias públicas.
+
+## Límites de la API
+
+Cada instancia cuenta 120 solicitudes por minuto por dirección IP o grupo IPv6. Las rutas de productos completos y referencia comparten además una cuota de 15. La respuesta HTTP 429 indica la espera en Retry-After. La ruta /api/estado sigue disponible para monitoreo. Los contadores se reinician al reiniciar la instancia. Revisar la configuración de proxy al cambiar de alojamiento y usar un almacén compartido si se escala a varias instancias.
