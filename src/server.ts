@@ -65,19 +65,25 @@ async function cargar(){
     const filtro=sucursalId?{alcance:"sucursal",sucursalId}:{alcance:"web",sucursalId:null};
     return await cliente.db("canasta_biobio").collection("observaciones").aggregate<Oferta & {cadena:string;precioLitroPublicado:number|null}>([
       { $match: filtro },
-      { $sort: { productoId: 1, dia:-1, observadoEn: -1, _id: -1 } },
-      { $group: { _id: "$productoId", obs: { $first: "$$ROOT" } } },
-      { $set: { "obs.dia":{$ifNull:["$obs.dia",{$dateToString:{date:"$obs.observadoEn",format:"%Y-%m-%d",timezone:"America/Santiago"}}]} } },
+      // Seleccionar un registro por producto sin ordenar todo el historial en memoria.
+      { $project: { productoId:1, fecha:fechaLocal, dia:1, observadoEn:1, categoria:1,
+          precioCLP:1, precioLitroPublicado:1, disponibilidad:1 } },
+      { $group: { _id: "$productoId", obs: { $top: {
+          sortBy:{fecha:-1,dia:-1,observadoEn:-1,_id:-1},
+          output:{dia:"$fecha",categoria:"$categoria",precioCLP:"$precioCLP",
+            precioLitroPublicado:"$precioLitroPublicado",disponibilidad:"$disponibilidad"}
+      } } } },
       { $lookup: { from: "productos", localField: "_id", foreignField: "_id", as: "producto" } },
       { $unwind: "$producto" },
 
       { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", categoria:{$ifNull:["$obs.categoria","despensa"]}, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
         precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
-      { $sort: { nombre: 1, url: 1 } },
+
     ]).toArray();
   }));
   const porOrigen=new Map<string,Oferta[]>();
   for(const [i,lote] of lotes.entries()){
+    lote.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es") || a.url.localeCompare(b.url));
     for(const p of lote){
       const origen=i===2?p["cadena"]+"-web":fuentes[i]!;
       const fila={...p, disponibilidad:i===2 && p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
