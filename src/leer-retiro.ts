@@ -33,6 +33,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
           ? candidatas.filter({has: pagina.getByText(direccion)})
           : pagina.getByText(nombreLocal, {exact:true}).filter({visible:true});
         const confirmar = pagina.getByRole("button",{name:"Confirmar local",exact:true});
+        const falloListado = pagina.getByText("Los locales de retiro no se cargaron", {exact:true});
         const despacho = pagina.getByRole("tab",{name:"Despacho",exact:true});
         for (let paso=0; paso<3; paso++) {
           if (paso > 0) {
@@ -43,7 +44,8 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
           await retiro.click();
           try {
             await confirmar.waitFor({timeout:5000});
-            await opcion.waitFor({timeout:10000 + paso*5000});
+            await opcion.or(falloListado).first().waitFor({timeout:10000 + paso*5000});
+            if (await falloListado.isVisible()) throw new Error("El sitio no pudo cargar los locales de retiro de " + nombreLocal);
             await opcion.click();
             await confirmar.click({timeout:5000});
             break;
@@ -53,7 +55,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
               nombres: await candidatas.count(), coincidencias: await opcion.count(),
               errores: [...errores]
             });
-            if (paso === 2) throw error;
+            if (paso === 2 || await falloListado.isVisible()) throw error;
           }
         }
         const local = pagina.locator("header").getByText(nombreLocal, { exact: true }).filter({ visible: true });
@@ -79,7 +81,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         try{return await seleccionar()}
         catch(error){
           if(intento>=3)throw error;
-          await new Promise(resolve => setTimeout(resolve, intento * 1500));
+          await new Promise(resolve => setTimeout(resolve, intento * 5000));
           console.warn("Reintentando selección de",nombreLocal);
         }
       }
