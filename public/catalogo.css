@@ -184,16 +184,16 @@ html:has(.inicio){scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))
 .panel-precio h2::before{content:"";display:inline-block;width:10px;height:10px;margin:0 9px 2px 0;border-radius:50%;background:#399568}
 #ahorros h2::before{background:#eda62a}
 .panel-precio p{font-size:13px;color:#52685c;margin:5px 0 12px}
-.panel-precio button:not(.ver-mas){display:grid;width:100%;grid-template-columns:54px 1fr auto;align-items:center;gap:10px;border:0;border-top:1px solid #e8eee9;border-radius:0;text-align:left;padding:11px 0}
+.panel-precio .ver-precio{display:grid;width:100%;grid-template-columns:54px 1fr auto;align-items:center;gap:10px;border:0;border-top:1px solid #e8eee9;border-radius:0;text-align:left;padding:11px 0}
 .panel-precio img{width:54px;height:58px;object-fit:contain}
-.panel-precio button:not(.ver-mas)>span:first-of-type{grid-column:2;overflow-wrap:anywhere}
+.panel-precio .ver-precio>span:first-of-type{grid-column:2;overflow-wrap:anywhere}
 .panel-precio strong{font-size:14px;display:block;line-height:1.3}
 .panel-precio small{display:block;font-size:12px;margin-top:4px}
-.panel-precio button:not(.ver-mas)>span:last-child{text-align:right;font-size:12px}
-.panel-precio button:not(.ver-mas)>span:last-child>b{display:inline-block;border-radius:7px;background:#dcf4df;color:#165c39;padding:5px 7px;margin-bottom:5px}
-[data-tipo="ahorros"] .panel-precio button:not(.ver-mas)>span:last-child>b,#ahorros button>span:last-child>b{background:#fff0cd;color:#744000}
-.panel-precio button:not(.ver-mas)>span>span{display:flex;justify-content:end;flex-wrap:wrap;gap:5px;color:#52685c}
-.panel-precio button:not(.ver-mas)>span>span b{color:var(--pino);font-size:13px}
+.panel-precio .ver-precio>span:last-child{text-align:right;font-size:12px}
+.panel-precio .ver-precio>span:last-child>b{display:inline-block;border-radius:7px;background:#dcf4df;color:#165c39;padding:5px 7px;margin-bottom:5px}
+[data-tipo="ahorros"] .panel-precio .ver-precio>span:last-child>b,#ahorros button>span:last-child>b{background:#fff0cd;color:#744000}
+.panel-precio .ver-precio>span>span{display:flex;justify-content:end;flex-wrap:wrap;gap:5px;color:#52685c}
+.panel-precio .ver-precio>span>span b{color:var(--pino);font-size:13px}
 @media(max-width:920px){
   #destacados:not([hidden]){grid-template-columns:minmax(0,1fr);gap:0}
   .selector-portada{display:flex;gap:4px;padding:4px;background:#e4ecdf;border-radius:14px}
@@ -201,12 +201,12 @@ html:has(.inicio){scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))
   .selector-portada [aria-pressed=true]{background:var(--pino);color:white}
   .panel-precio{padding:9px 10px 1px;margin-top:6px}
   .panel-precio h2,.panel-precio:not(.elegido){display:none}
-  .panel-precio button:not(.ver-mas){grid-template-columns:40px 1fr 94px;gap:6px}
+  .panel-precio .ver-precio{grid-template-columns:40px 1fr 94px;gap:6px}
   .panel-precio img{width:40px;height:50px}
   .panel-precio strong{font-size:13px}
-  .panel-precio small,.panel-precio button:not(.ver-mas)>span:last-child{font-size:11px}
-  .panel-precio button:not(.ver-mas)>span>span{gap:3px}
-  .panel-precio button:not(.ver-mas)>span:last-child>b{padding:4px}
+  .panel-precio small,.panel-precio .ver-precio>span:last-child{font-size:11px}
+  .panel-precio .ver-precio>span>span{gap:3px}
+  .panel-precio .ver-precio>span:last-child>b{padding:4px}
   .panel-precio p{font-size:12px}
 }
 
@@ -232,3 +232,17 @@ body:has(#explorar[open]){overflow:hidden}
   .filtros-explorar select{font-size:13px;padding-inline:3px}
 }
 @media(max-height:530px){.cabecera-explorar{position:static}}
+
+.fila-extra{display:flex;align-items:center;gap:12px;border-top:1px solid #e8eee9;padding:6px 0}
+.fila-extra .ver-precio{border:0;min-width:0;flex:1}
+.acciones-extra{display:flex;align-items:center;gap:6px}
+.acciones-extra .corazon{font:25px/1 "Segoe UI",sans-serif;width:44px;height:44px;padding:0}
+.acciones-extra .corazon[aria-pressed=true]{background:#fff1ef;border-color:#f5c7c0;color:#b53428}
+.acciones-extra .agregar-extra{background:var(--pino);color:white;font-weight:650;font-size:13px;min-width:100px;min-height:44px;padding:6px}
+.acciones-extra .agregar-extra:hover{background:#246853}
+#aviso-extra:not(:empty){position:absolute;top:100%;justify-content:center;left:5%;width:90%;background:var(--pino);color:white;pointer-events:none;border-radius:12px;padding:10px;text-align:center;font-size:13px;z-index:1}
+@media(max-width:620px){
+  .fila-extra{display:block;padding-bottom:10px}
+  .acciones-extra{margin-left:46px}
+  .agregar-extra{flex:1}
+}

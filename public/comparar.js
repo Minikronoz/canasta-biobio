@@ -17,6 +17,41 @@ function nodo(tag, contenido) {
   if(contenido!=null) n.textContent=contenido;
   return n;
 }
+function botonFavorito(producto,completas){
+  const clave=completas.find(Boolean).id;
+  const marcado=()=>completas.find(p=>p && favoritos.has(p.id));
+  const fav=nodo("button");
+  fav.type="button";
+  fav.className="corazon";
+  fav.dataset.grupo=clave;
+  fav.setAttribute("aria-label","Favorito: "+producto.nombre);
+  function pintar(boton){
+    const activo=!!marcado();
+    boton.textContent=activo?"♥":"♡";
+    boton.setAttribute("aria-pressed",String(activo));
+  }
+  pintar(fav);
+  fav.onclick=()=>{
+    const anterior=marcado();
+    if(anterior)favoritos.delete(anterior.id);
+    else if(favoritos.size<100)favoritos.set(clave,minimo(completas));
+    else{
+      const aviso="Puedes guardar hasta 100 favoritos.";
+      if(explorar.open)avisarExtra(aviso);
+      else el("aviso").textContent=aviso;
+      return;
+    }
+    guardarFavoritos();
+    if(soloFav){mostrar();return}
+    for(const boton of document.querySelectorAll(".corazon")){
+      if(boton.dataset.grupo===clave)pintar(boton);
+    }
+    alertas();
+    if(explorar.open)avisarExtra(anterior?"Se quitó de favoritos.":"Guardado en favoritos.");
+  };
+  return fav;
+}
+
 function tarjeta({visibles,diferencia,completas}) {
   const ofertas=completas.map((p,i)=>visibles[i]?p:null);
   const producto=ofertas.find(Boolean);
@@ -34,17 +69,7 @@ function tarjeta({visibles,diferencia,completas}) {
     const web=iguales.every(o=>o.p.disponibilidad==="publicado");
     datos.append(nodo("small",tienda+(web?" · Stock local sin confirmar":"")));
   }
-  const id=completas.find(p=>p && favoritos.has(p.id))?.id ?? completas.find(Boolean).id;
-  const fav=nodo("button",favoritos.has(id)?"♥":"♡");
-  fav.className="corazon";
-  fav.setAttribute("aria-pressed",String(favoritos.has(id)));
-  fav.setAttribute("aria-label","Favorito: "+producto.nombre);
-  fav.onclick=()=>{
-    if(favoritos.has(id)) favoritos.delete(id);
-    else if(favoritos.size<100)favoritos.set(id,minimo(completas));else {el("aviso").textContent="Puedes guardar hasta 100 favoritos.";return}
-    guardarFavoritos();
-    mostrar();
-  };
+  const fav=botonFavorito(producto,completas);
   foto.append(fav);
   if(diferencia>0){const ahorro=nodo("span","Ahorra "+moneda.format(diferencia));ahorro.className="ahorro";foto.append(ahorro)}
   if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
@@ -187,6 +212,7 @@ const fechaBreve=dia=>diaCorto.format(new Date(dia));
 function destacado({p,i,dia,referencia,diferencia,otra,alternativa}){
   const boton=nodo("button");
   boton.type="button";
+  boton.className="ver-precio";
   boton.setAttribute("aria-haspopup","dialog");
   const imagen=nodo("img");
   imagen.loading="lazy";
@@ -227,11 +253,42 @@ for(const boton of selectores)boton.onclick=()=>{
 const explorar=el("explorar"), categoriaExtra=el("categoria-extra"), tiendaExtra=el("tienda-extra");
 const listaExtra=el("lista-extra"), cargarExtra=el("cargar-extra");
 let peticionExtra, paginaExtra=1;
+let temporizadorExtra;
+function avisarExtra(mensaje){
+  clearTimeout(temporizadorExtra);
+  el("aviso-extra").textContent=mensaje;
+  temporizadorExtra=setTimeout(()=>el("aviso-extra").textContent="",2300);
+}
+function filaExtra(item){
+  const {p,completas}=item;
+  registrar(completas);
+  const fila=nodo("div"), acciones=nodo("div");
+  fila.className="fila-extra";
+  acciones.className="acciones-extra";
+  const agregar=nodo("button");
+  agregar.type="button";
+  agregar.className="agregar-extra";
+  function actualizar(){
+    const cantidad=lineasCanasta.find(l=>ofertasPorId.get(l.id)===completas)?.cantidad??0;
+    agregar.textContent=cantidad?"+ Agregar ("+cantidad+")":"+ Agregar";
+    agregar.setAttribute("aria-label","Agregar a mi canasta: "+p.nombre+". En canasta: "+cantidad);
+  }
+  actualizar();
+  agregar.onclick=()=>{
+    agregarACanasta(p);
+    actualizar();
+    avisarExtra(el("aviso-canasta").textContent);
+  };
+  acciones.append(botonFavorito(p,completas),agregar);
+  fila.append(destacado(item),acciones);
+  return fila;
+}
 async function cargarDestacados(reiniciar){
   peticionExtra?.abort();
   const consulta=new AbortController();
   peticionExtra=consulta;
   if(reiniciar){
+    el("aviso-extra").textContent="";
     paginaExtra=1;
     listaExtra.replaceChildren();
     explorar.scrollTop=0;
@@ -247,15 +304,15 @@ async function cargarDestacados(reiniciar){
     if(!respuesta.ok)throw Error();
     const {items,total}=await respuesta.json();
     if(consulta.signal.aborted)return;
-    const botones=items.map(destacado);
-    listaExtra.append(...botones);
+    const filas=items.map(filaExtra);
+    listaExtra.append(...filas);
     const cantidad=listaExtra.childElementCount;
     estado.textContent=total?cantidad+" de "+total.toLocaleString("es-CL"):"Sin resultados";
     if(!total)listaExtra.append(nodo("p","Prueba con otra categoría o supermercado."));
     cargarExtra.hidden=cantidad>=total;
     cargarExtra.textContent="Cargar más";
     paginaExtra++;
-    if(!reiniciar)botones[0]?.focus();
+    if(!reiniciar)filas[0]?.querySelector(".ver-precio").focus();
   }catch{
     if(consulta.signal.aborted)return;
     estado.textContent="No se pudo cargar la lista.";
