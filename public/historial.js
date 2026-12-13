@@ -24,7 +24,7 @@ async function mostrarHistorial(nombre, ofertas) {
       return label+" · "+(delta===0?"Sin cambio neto":(delta>0?"Subió ":"Bajó ")+moneda.format(Math.abs(delta)))+" entre el primer y último día";
     });
     resumen.textContent="Última lectura de cada día en Chile, solo con stock y precio. "+leyendas.join(". ");
-    const colores=["#14634d","#aa482a","#325d9b","#865798","#876518","#596569"];
+    const colores=["#14634d","#aa482a","#325d9b","#865798","#876518","#596569","#157b90","#ad3661"];
     grafico=new Chart(document.getElementById("serie"),{type:"line",data:{labels:dias.map(d=>fecha.format(new Date(d))),datasets:series.map((s,i)=>({...s,data:dias.map(d=>s.data.find(p=>p.x===d)?.y??null),borderColor:colores[i],backgroundColor:colores[i],pointRadius:4}))},
       options:{responsive:true,maintainAspectRatio:false,scales:{x:{type:"category",ticks:{maxTicksLimit:5,maxRotation:0}},y:{ticks:{callback:v=>moneda.format(v)}}},
       plugins:{tooltip:{callbacks:{label:i=>i.dataset.label+" · "+moneda.format(i.parsed.y)}}}}});

@@ -91,7 +91,7 @@ async function iniciar() {
   const dias = [...fechas].reverse();
   new Chart(el("tendencia"), {type:"line", data:{labels:dias.map(fecha),datasets:tiendas.map((t,i) => ({
     label:t.nombre, data:dias.map(d => calcularDia(t,d,basicos.length).total),
-    borderColor:["#14634d","#aa482a","#325d9b"][i], spanGaps:false,
+    borderColor:["#14634d","#aa482a","#325d9b","#865798","#876518"][i], spanGaps:false,
   }))},options:{responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v => pesos.format(v)}}}}});
 }
 iniciar().catch(() => {

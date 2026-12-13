@@ -28,7 +28,7 @@ function tarjeta({visibles,diferencia,completas}) {
   const comprables = presentes.filter(o=>disponible(o.p)).sort((a,b)=>a.p.precio-b.p.precio);
   const mejor = comprables[0];
   datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : "Sin oferta disponible"));
-  if(mejor) datos.append(nodo("small",diferencia===0?"Mismo precio en "+comprables.length+" tiendas":tiendas[mejor.i] + (mejor.p.disponibilidad === "publicado" ? " · Stock local sin confirmar" : "")));
+  if(mejor) datos.append(nodo("small",diferencia===0?"Mismo precio en "+comprables.length+" ofertas":tiendas[mejor.i] + (mejor.p.disponibilidad === "publicado" ? " · Stock local sin confirmar" : "")));
   const id=completas.find(p=>p && favoritos.has(p.id))?.id ?? completas.find(Boolean).id;
   const fav=nodo("button",favoritos.has(id)?"♥":"♡");
   fav.className="corazon";

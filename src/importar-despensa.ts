@@ -5,12 +5,14 @@ import { guardarDespensa } from "./guardar-despensa.js";
 import process from "node:process";
 import { z } from "zod";
 
-const santaIsabel = process.argv[2] === "--collao";
+const modo = process.argv.slice(2).find(a=>!a.startsWith("--categoria=") && a!=="--prueba" && a!=="--muestra");
+const santaIsabel = modo === "--collao" || modo === "--santaisabel-web";
+const webGeneral = modo === "--jumbo-web" || modo === "--santaisabel-web";
 const cadena = santaIsabel ? "santa-isabel" : "jumbo";
 const dominio = santaIsabel ? "https://www.santaisabel.cl" : "https://www.jumbo.cl";
 const categoria=categoriaDe(process.argv);
 const fuente = dominio+"/"+ruta(cadena,categoria);
-const nombreLocal = santaIsabel ? "Santa Isabel Collao" : "Jumbo Hualpén";
+const nombreLocal = webGeneral ? cadena+" web general" : santaIsabel ? "Santa Isabel Collao" : "Jumbo Hualpén";
 const precioCLP = z.union([z.number(), z.string().regex(/^\d+$/)])
   .transform(Number).pipe(z.number().int().positive());
 
@@ -32,10 +34,34 @@ const listado = z.object({
   })).min(1),
 });
 
-async function descargarWeb() {
-  const respuesta = await fetch(fuente, { signal: AbortSignal.timeout(30000) });
-  if (!respuesta.ok) throw new Error("Jumbo devolvió HTTP " + respuesta.status);
-  return respuesta.text();
+async function* paginasWeb(destino:string) {
+  let total = 0, ultima = 1;
+  for (let pagina=1; pagina<=ultima; pagina++) {
+    const numero = destino==="ultima" && total ? ultima : pagina;
+    const url = numero===1 ? fuente : fuente+"?page="+numero;
+    if (numero>1) await new Promise(resolve=>setTimeout(resolve,600));
+    const respuesta = await fetch(url,{signal:AbortSignal.timeout(45000)});
+    if (respuesta.status===404 && numero===ultima && numero>1 && destino==="todas" && total-40*(numero-1)<=2) {
+      console.warn("::warning::Última página enlazada sin contenido (404) "+url);
+      break;
+    }
+    if (!respuesta.ok) throw Error(cadena+" HTTP "+respuesta.status+" en "+url);
+    const html=await respuesta.text();
+    const $=load(html);
+    const cantidad=Number($("[data-cnstrc-browse]").first().attr("data-cnstrc-num-results"));
+    if(!Number.isSafeInteger(cantidad) || cantidad<1 || (total && cantidad!==total))
+      throw Error("Total web inválido o cambiante en "+url);
+    total=cantidad;
+    ultima=Math.ceil(total/40);
+    const esperadas=Math.min(40,total-40*(numero-1));
+    const recibidas=$('[data-cnstrc-browse][data-cnstrc-result-page="'+numero+'"] [data-cnstrc-item-id]').length;
+    if (!recibidas || recibidas>40)
+      throw Error("Página web incompleta o incorrecta en "+url);
+    if(recibidas!==esperadas) console.warn("::warning::Tarjetas "+recibidas+" de "+esperadas+" en "+url);
+    if(destino==="ultima" && numero!==ultima) continue;
+    yield {html,numero,url,total,recibidas};
+    if(destino!=="todas") return;
+  }
 }
 
 function leerPagina(html: string, regional: boolean) {
@@ -82,7 +108,7 @@ function leerPagina(html: string, regional: boolean) {
         const estado = item.offers?.availability?.split("/").pop();
         if (!tarjeta || tarjeta.precio !== (item.offers?.price ?? null)
           || estado !== (tarjeta.stock ? "InStock" : "OutOfStock")) {
-          throw new Error("La tarjeta local y el JSON difieren para " + item.url);
+          throw new Error("La tarjeta y el JSON difieren para " + item.url);
         }
       }
       console.log(nombreLocal + ": precios y disponibilidad contrastados en", items.length, "tarjetas.");
@@ -97,20 +123,24 @@ async function importar() {
   const prueba = process.argv.includes("--prueba") || process.argv.includes("--muestra");
   if (!prueba && !uri) throw new Error("Falta MONGODB_URI en .env.");
   const args = process.argv.slice(2).filter(a=>!a.startsWith("--categoria=") && a!=="--prueba" && a!=="--muestra");
-  const regional = args[0] === "--hualpen" || santaIsabel;
+  const regional = args[0] === "--hualpen" || args[0] === "--collao";
   const destino = args[1] ?? "1";
-  if ((!regional && args.length) || args.length > 2 || (destino !== "todas" && destino !== "ultima" && !/^[1-9]\d*$/.test(destino))) {
-    throw new Error("Uso: importar [--hualpen|--collao [número|ultima|todas]]");
+  if ((!regional && !webGeneral && args.length) || (webGeneral && !["1","todas","ultima"].includes(destino)) || args.length > 2 || (destino !== "todas" && destino !== "ultima" && !/^[1-9]\d*$/.test(destino))) {
+    throw new Error("Uso: importar [--hualpen|--collao|--jumbo-web|--santaisabel-web] [1|ultima|todas]");
   }
   const contexto = regional ? { alcance: "sucursal", sucursalId: santaIsabel ? "santa-isabel-collao" : "jumbo-hualpen" } : { alcance: "web", sucursalId: null };
   const paginas = regional
     ? leerRetiro(fuente, nombreLocal, destino === "ultima" || destino === "todas" ? destino : Number(destino))
-    : [{ html: await descargarWeb(), numero: 1, url: fuente }];
+    : paginasWeb(destino);
   type Item = ReturnType<typeof leerPagina>[number];
   const unicos = new Map<string, Item & { pagina: number, fuente: string, observadoEn: Date }>();
-  let tarjetas = 0;
+  let tarjetas = 0, anunciados=0;
   for await (const pagina of paginas) {
-    const items = leerPagina(pagina.html, regional);
+    const items = leerPagina(pagina.html, regional || webGeneral);
+    if ("total" in pagina && typeof pagina.total==="number" && "recibidas" in pagina) {
+      anunciados=pagina.total;
+      if(items.length!==pagina.recibidas) throw Error("Difieren JSON y tarjetas en "+pagina.url);
+    }
     const observadoEn = new Date();
     for (const item of items) {
       unicos.set(item.url, { ...item, pagina: pagina.numero, fuente: pagina.url, observadoEn });
@@ -119,9 +149,14 @@ async function importar() {
     console.log("Página", pagina.numero, "| Productos distintos acumulados:", unicos.size);
   }
   const items = [...unicos.values()];
-  if (!items.some(item => Number(item.offers?.price) > 0)) throw new Error("Sin precios en " + nombreLocal);
+  if (webGeneral && destino==="todas") {
+    console.log("Anunciados",anunciados,"| Tarjetas",tarjetas,"| Únicos",items.length);
+    if(items.length<anunciados*0.95) throw Error("Cobertura web inferior al 95%");
+    if(items.length!==anunciados) console.warn("::warning::Cobertura web "+items.length+" de "+anunciados+" en "+fuente);
+  }
+  if (!items.some(item => Number(item.offers?.price) > 0 && (!webGeneral || item.offers?.availability?.endsWith("/InStock")))) throw new Error("Sin precios en " + nombreLocal);
   if (prueba) {
-    muestra(santaIsabel?"collao":regional?"hualpen":"web",categoria,items);
+    muestra(webGeneral?cadena+"-web":santaIsabel?"collao":regional?"hualpen":"web",categoria,items);
     console.log(nombreLocal, "| Con precio:", items.filter(item => item.offers?.price).length);
     return;
   }

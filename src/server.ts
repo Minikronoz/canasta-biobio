@@ -79,7 +79,7 @@ async function cargar(){
   const porOrigen=new Map<string,Oferta[]>();
   for(const [i,lote] of lotes.entries()){
     for(const p of lote){
-      const origen=i===2?(p["cadena"]==="jumbo"?"web":p["cadena"]+"-web"):fuentes[i]!;
+      const origen=i===2?p["cadena"]+"-web":fuentes[i]!;
       const fila={...p, disponibilidad:i===2 && p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
         precioLitro:p["precioLitroPublicado"]??calcularPrecioLitro(p["nombre"],p["precio"])};
       if(!porOrigen.has(origen))porOrigen.set(origen,[]);
@@ -109,7 +109,7 @@ function datos(){
 app.get("/api/productos",async(req,res)=>{
   const origen=req.query["origen"]??"hualpen";
   if(typeof origen!=="string" || (origen!=="web" && !tiendas.some(([o])=>o===origen)))return res.sendStatus(400);
-  try{return res.json((await datos()).porOrigen.get(origen)??[])}
+  try{return res.json((await datos()).porOrigen.get(origen==="web"?"jumbo-web":origen)??[])}
   catch(e){registrarError(e);return res.sendStatus(503)}
 });
 app.get("/api/catalogo",async(req,res)=>{

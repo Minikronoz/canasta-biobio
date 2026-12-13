@@ -1,6 +1,7 @@
 export const tiendas = [
  ["hualpen","Jumbo Hualpén"],["collao","Santa Isabel Collao"],["unimarc-web","Unimarc"],
- ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"]
+ ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
+ ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"]
 ] as const;
 export type Oferta = {id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string};
 type Grupo = {ofertas:(Oferta|null)[]; formato:string; busqueda:string};

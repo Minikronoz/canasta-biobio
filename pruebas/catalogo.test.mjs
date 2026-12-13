@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {agrupar,consultar} from "../src/catalogo.ts";
+import {agrupar,consultar,tiendas} from "../src/catalogo.ts";
 import {categoriaDe,ruta} from "../src/categorias.ts";
 import {spawnSync} from "node:child_process";
 import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from "node:fs";
@@ -67,4 +67,13 @@ test("Las sugerencias priorizan términos frecuentes sin duplicar acentos",()=>{
   assert.equal(sugerir(datos,"arroz gr")[0],"Arroz grado");
   assert.deepEqual(sugerir(datos,"zz"),[]);
   assert.deepEqual(buscar("buscar=az&tiendas=").sugerencias,[]);
+});
+
+test("El mismo producto conserva precios independientes para retiro y web",()=>{
+  const datos=agrupar(tiendas.map(([origen])=>origen==="hualpen"?[producto("a",1100)]:
+    origen==="jumbo-web"?[{...producto("a",990),disponibilidad:"publicado"}]:[]));
+  assert.equal(datos.length,1);
+  const precio=tiendas=>consultar(datos,new URLSearchParams({tiendas})).filas[0].precio;
+  assert.equal(precio("hualpen"),1100);
+  assert.equal(precio("jumbo-web"),990);
 });

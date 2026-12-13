@@ -22,6 +22,8 @@ const tiendas = [
   { nombre: "Jumbo Hualpén", cadena: "jumbo", sucursalId: "jumbo-hualpen" },
   { nombre: "Santa Isabel Collao", cadena: "santa-isabel", sucursalId: "santa-isabel-collao" },
   { nombre: "Unimarc · Web general", cadena: "unimarc", sucursalId: null },
+  { nombre: "Jumbo · Web general", cadena: "jumbo", sucursalId: null },
+  { nombre: "Santa Isabel · Web general", cadena: "santa-isabel", sucursalId: null },
 ];
 
 export async function obtenerReferencia(db: Db) {
@@ -32,7 +34,7 @@ export async function obtenerReferencia(db: Db) {
   const series = await Promise.all(tiendas.map(async tienda => {
     const items = basicos.map(([, local, web, marca]) => {
       const opciones = productos.filter(p => p["cadena"] === tienda.cadena &&
-        p["marca"]?.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "") === marca && p["nombre"] === (tienda.sucursalId ? local : web));
+        p["marca"]?.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "") === marca && p["nombre"] === (tienda.cadena === "unimarc" ? web : local));
       return opciones.length === 1 ? opciones[0] : undefined;
     });
     const observaciones = await db.collection("observaciones").aggregate([
