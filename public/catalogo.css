@@ -83,7 +83,7 @@ h1{font:bold clamp(32px,4vw,52px)/1.04 Georgia,serif;margin:30px 0 12px}
 .inicio #filtros>label{justify-self:end}
 
 #categorias button{flex:none;padding:8px 17px;border-radius:30px;font-weight:600;font-size:14px;min-height:38px}
-#categorias [aria-pressed=true],#favoritos[aria-pressed=true],.acciones button:last-child,#siguiente{background:var(--pino);color:white}
+#categorias [aria-pressed=true],#favoritos[aria-pressed=true],.control-cantidad button:last-child,#siguiente{background:var(--pino);color:white}
 #filtros>label{display:flex;align-items:center;min-width:0}#orden{max-width:100%}
 .campos{display:flex;flex-wrap:wrap;gap:12px;background:#e4ecdf;padding:16px;border-radius:14px}.campos label,.campos select,#tiendas{min-width:0}
 #tiendas label{min-height:36px}#tiendas input{min-height:auto;width:18px;height:18px}
@@ -99,7 +99,7 @@ h1{font:bold clamp(32px,4vw,52px)/1.04 Georgia,serif;margin:30px 0 12px}
 .comparaciones .datos>small:first-child{font-weight:650;color:#527264}
 .comparaciones .datos h2{font-size:15px;min-height:41px;margin:1px 0 3px;overflow-wrap:anywhere}
 .comparaciones .datos>b{font-size:21px;font-variant-numeric:tabular-nums}
-.acciones{display:grid;grid-template-columns:1.25fr 1fr;gap:6px;margin-top:8px}
+.acciones{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:6px;margin-top:8px}
 .acciones button{padding:5px 2px;font-weight:650;align-self:stretch;min-height:44px}
 .comparaciones .datos>b{margin-top:auto}
 .comparaciones .datos>b+small{min-height:16px}
@@ -117,7 +117,7 @@ body:has(#detalle[open]){overflow:hidden}
 #ver-historial{width:100%;font-weight:600;background:var(--pino);color:white;margin-top:10px}
 #confirmacion:not(:empty){position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:6;background:var(--pino);color:white;padding:12px 18px;border-radius:15px;width:max-content;max-width:92vw;pointer-events:none;font-size:14px;box-shadow:0 4px 18px #102f2830}
 #movil{display:none}
-.acciones button:last-child:hover,#siguiente:hover{background:#246853}
+.control-cantidad button:last-child:hover,#siguiente:hover{background:#246853}
 @media(max-width:680px){
 .wrap{padding:0 13px}.brand{font-size:16px;height:62px;gap:7px}.brand img{width:30px}.inicio .directorio-link{display:none}
 .inicio #abrir-canasta{font-size:12px;margin-left:auto;padding:5px 9px;gap:5px}
@@ -135,8 +135,9 @@ body:has(#detalle[open]){overflow:hidden}
 .comparaciones .corazon{top:0;right:0;font-size:22px}.ahorro{font-size:10px;left:6px;top:9px;padding:4px}
 .comparaciones .datos>small{font-size:11px;overflow-wrap:anywhere}.comparaciones .datos>b+small{min-height:15px}
 .acciones{grid-template-columns:1fr;gap:4px}
+.acciones .control-cantidad{width:100%}
 .acciones button{font-size:13px}
-.acciones button:first-child{border:0;text-decoration:underline;text-underline-offset:3px}
+.acciones>button:first-child{border:0;text-decoration:underline;text-underline-offset:3px}
 .inicio #abrir-canasta,#favoritos{display:none}
 .inicio .directorio-link{display:block;font-size:13px}
 .inicio{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
@@ -151,7 +152,7 @@ html:has(.inicio){scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))
 .comparaciones article{border-radius:13px}
 .referencia label{max-width:100%;min-width:0}.referencia select{max-width:100%}
 }
-@media(max-width:350px){.brand img{display:none}.acciones button{min-width:100%}.portada h1{font-size:27px}}
+@media(max-width:350px){.brand img{display:none}.portada h1{font-size:27px}}
 
 .campos>a{align-self:center;text-decoration:underline;font-size:14px}
 #tiendas label{white-space:normal}
@@ -238,14 +239,18 @@ body:has(#explorar[open]){overflow:hidden}
 .acciones-extra{display:flex;align-items:center;gap:6px}
 .acciones-extra .corazon{font:25px/1 "Segoe UI",sans-serif;width:44px;height:44px;padding:0}
 .acciones-extra .corazon[aria-pressed=true]{background:#fff1ef;border-color:#f5c7c0;color:#b53428}
-.acciones-extra .agregar-extra{background:var(--pino);color:white;font-weight:650;font-size:13px;min-width:100px;min-height:44px;padding:6px}
-.acciones-extra .agregar-extra:hover{background:#246853}
+.control-cantidad{display:flex;align-items:center;width:116px;min-width:0;border-radius:10px;background:#eaf4e5;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.control-cantidad button{flex:none;min-width:42px;min-height:44px;padding:0;font-size:21px;align-self:stretch;font-weight:600}
+.control-cantidad span{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
+.control-cantidad button:first-child{background:#dbeedb;border-color:#c3ddcc}
+.control-cantidad button:first-child:hover{background:#cae7cc}
+.control-cantidad button:first-child[hidden]~button{width:100%;font-size:13px}
 #aviso-extra:not(:empty){position:absolute;top:100%;justify-content:center;left:5%;width:90%;background:var(--pino);color:white;pointer-events:none;border-radius:12px;padding:10px;text-align:center;font-size:13px;z-index:1}
 .panel-precio{container-type:inline-size}
 @container (max-width:520px){
   .fila-extra{display:block;padding-bottom:10px}
   .acciones-extra{margin-left:46px}
-  .agregar-extra{flex:1}
+  .acciones-extra .control-cantidad{flex:1}
 }
 
 @media(min-width:921px){

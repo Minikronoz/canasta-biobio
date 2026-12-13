@@ -41,25 +41,36 @@ function guardarCanasta(mensaje) {
   dibujarCanasta();
 }
 
-function agregarACanasta(producto) {
-  const ofertas = ofertasPorId.get(producto.id);
-  const linea = lineasCanasta.find(l => ofertasPorId.get(l.id) === ofertas);
-  if (linea) linea.cantidad++;
-  else lineasCanasta.push({id: producto.id, nombre: producto.nombre, cantidad: 1});
-  guardarCanasta("Se agregó " + producto.nombre + ".");
+// El producto puede tener distintos identificadores según la tienda elegida.
+function lineaProducto(id) {
+  const grupo = ofertasPorId.get(id);
+  return lineasCanasta.find(l => l.id === id || (grupo && ofertasPorId.get(l.id) === grupo));
 }
 
-// El mismo producto puede aparecer en la portada y en la lista ampliada
-// con identificadores de distintas tiendas. Consultar siempre el grupo vigente.
-function actualizarCantidadDestacada(boton) {
-  const ofertas = ofertasPorId.get(boton.dataset.producto);
-  const cantidad = ofertas && lineasCanasta.find(l => ofertasPorId.get(l.id) === ofertas)?.cantidad;
-  boton.textContent = cantidad ? "+ Agregar (" + cantidad + ")" : "+ Agregar";
-  boton.setAttribute("aria-label", "Agregar a mi canasta: " + boton.dataset.nombre + ". En canasta: " + (cantidad ?? 0));
+function cambiarCantidad(producto, cambio) {
+  const linea = lineaProducto(producto.id);
+  const cantidad = (linea?.cantidad ?? 0) + cambio;
+  if (cantidad < 0 || !Number.isSafeInteger(cantidad)) return;
+  if (!cantidad) lineasCanasta = lineasCanasta.filter(l => l !== linea);
+  else if (linea) linea.cantidad = cantidad;
+  else lineasCanasta.push({id: producto.id, nombre: producto.nombre, cantidad});
+  guardarCanasta(cantidad ? producto.nombre + " · En canasta: " + cantidad : "Se quitó " + producto.nombre + ".");
+}
+
+function actualizarControl(control) {
+  const {producto, nombre} = control.dataset;
+  const cantidad = lineaProducto(producto)?.cantidad ?? 0;
+  const [menos, valor, mas] = control.children;
+  menos.hidden = valor.hidden = cantidad === 0;
+  menos.setAttribute("aria-label", (cantidad === 1 ? "Quitar de la canasta: " : "Restar una unidad: ") + nombre);
+  valor.textContent = String(cantidad);
+  mas.textContent = cantidad ? "+" : "+ Agregar";
+  mas.disabled = cantidad === Number.MAX_SAFE_INTEGER;
+  mas.setAttribute("aria-label", (cantidad ? "Sumar una unidad: " : "Agregar a mi canasta: ") + nombre);
 }
 
 function dibujarCanasta() {
-  document.querySelectorAll(".agregar-extra").forEach(actualizarCantidadDestacada);
+  document.querySelectorAll(".control-cantidad").forEach(actualizarControl);
   const unidades = lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
   el("cantidad-canasta").textContent = unidades;
   el("unidades").hidden = !unidades;

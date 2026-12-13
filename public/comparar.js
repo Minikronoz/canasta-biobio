@@ -77,18 +77,32 @@ function tarjeta({visibles,diferencia,completas}) {
   const comparar=nodo("button", "Ver precios ("+presentes.length+")");
   comparar.setAttribute("aria-haspopup","dialog");
   comparar.onclick=()=>abrirDetalle(producto,presentes);
-  const agregar=nodo("button","+ Agregar");
-  agregar.setAttribute("aria-label","Agregar a mi canasta: "+producto.nombre);
-  agregar.onclick=()=>agregarYConfirmar(producto);
   const acciones=nodo("div"); acciones.className="acciones";
-  acciones.append(comparar,agregar);
+  acciones.append(comparar,controlCantidad(producto));
   datos.append(acciones);
   ficha.append(foto,datos); return ficha;
 }
 
 let ocultarMensaje;
-function agregarYConfirmar(producto){
-  agregarACanasta(producto);
+function controlCantidad(producto){
+  const control=nodo("div"), menos=nodo("button","−"), valor=nodo("span"), mas=nodo("button");
+  control.className="control-cantidad";
+  control.dataset.producto=producto.id;
+  control.dataset.nombre=producto.nombre;
+  control.setAttribute("role","group");
+  control.setAttribute("aria-label","Cantidad de "+producto.nombre);
+  menos.type=mas.type="button";
+  menos.onclick=()=>{
+    ajustarYConfirmar(producto,-1);
+    if(menos.hidden)mas.focus({preventScroll:true});
+  };
+  mas.onclick=()=>ajustarYConfirmar(producto,1);
+  control.append(menos,valor,mas);
+  actualizarControl(control);
+  return control;
+}
+function ajustarYConfirmar(producto,cambio){
+  cambiarCantidad(producto,cambio);
   const mensaje=el("aviso-canasta").textContent;
   if(explorar.open){avisarExtra(mensaje);return}
   clearTimeout(ocultarMensaje);
@@ -268,14 +282,7 @@ function filaExtra(item){
   const fila=nodo("div"), acciones=nodo("div");
   fila.className="fila-extra";
   acciones.className="acciones-extra";
-  const agregar=nodo("button");
-  agregar.type="button";
-  agregar.className="agregar-extra";
-  agregar.dataset.producto=p.id;
-  agregar.dataset.nombre=p.nombre;
-  actualizarCantidadDestacada(agregar);
-  agregar.onclick=()=>agregarYConfirmar(p);
-  acciones.append(botonFavorito(p,completas),agregar);
+  acciones.append(botonFavorito(p,completas),controlCantidad(p));
   fila.append(destacado(item),acciones);
   return fila;
 }
