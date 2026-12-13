@@ -1,7 +1,7 @@
 import {rateLimit} from "express-rate-limit";
 import { verificarPerfil } from "./permisos.js";
 import {porDia,fechaLocal,diaChile} from "./dia.js";
-import {agrupar, consultar, destacados, tiendas, type Oferta} from "./catalogo.js";
+import {agrupar, consultar, destacados, paginaDestacada, tiendas, type Oferta} from "./catalogo.js";
 import {readFileSync,readdirSync} from "node:fs";
 import { obtenerReferencia } from "./referencia.js";
 import { calcularPrecioLitro } from "./precio-litro.js";
@@ -172,6 +172,19 @@ app.get("/api/productos",async(req,res)=>{
   if(typeof origen!=="string" || (origen!=="web" && !tiendas.some(([o])=>o===origen)))return res.sendStatus(400);
   try{return res.json((await datos()).porOrigen.get(origen==="web"?"jumbo-web":origen)??[])}
   catch(e){registrarError(e);return res.sendStatus(503)}
+});
+app.get("/api/destacados",async(req,res)=>{
+  const q=new URLSearchParams(req.url.split("?")[1]);
+  const tipo=q.get("tipo"), categoria=q.get("categoria")??"", origen=q.get("origen")??"";
+  const pagina=Number(q.get("pagina")??1);
+  if((tipo!=="bajadas" && tipo!=="ahorros") || !Number.isSafeInteger(pagina) ||
+    pagina<1 || pagina>100000 || categoria.length>50 || (origen && !fuentes.some(o=>o===origen)))
+    return res.sendStatus(400);
+  try{
+    const {grupos,categorias}=await datos();
+    if(categoria && !categorias.includes(categoria))return res.sendStatus(400);
+    return res.json(paginaDestacada(grupos,tipo,categoria,origen,pagina));
+  }catch(e){registrarError(e);return res.sendStatus(503)}
 });
 app.get("/api/catalogo",async(req,res)=>{
   const q=new URLSearchParams(req.url.split("?")[1]);
