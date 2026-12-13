@@ -10,6 +10,21 @@ function iniciarCanasta(filas) {
   abrir.disabled = false;
   abrir.onclick = () => panel.showModal();
   el("cerrar-canasta").onclick = () => panel.close();
+  const confirmar = el("confirmar-vaciado");
+  el("vaciar-canasta").onclick = () => {
+    if (!lineasCanasta.length) return;
+    const unidades = totalUnidades();
+    const detalle = unidades === 1 ? "Se quitará 1 unidad" : "Se quitarán " + unidades + " unidades";
+    el("mensaje-vaciado").textContent = detalle + " de tu canasta. Tus favoritos se conservarán.";
+    confirmar.showModal();
+  };
+  el("cancelar-vaciado").onclick = () => confirmar.close();
+  el("aceptar-vaciado").onclick = () => {
+    confirmar.close();
+    lineasCanasta = [];
+    guardarCanasta("Vaciaste tu canasta.");
+    el("cerrar-canasta").focus();
+  };
   panel.addEventListener("click", evento => {
     if (evento.target !== panel) return;
     const rect = panel.getBoundingClientRect();
@@ -70,6 +85,10 @@ function actualizarControl(control) {
   mas.setAttribute("aria-label", (cantidad ? "Sumar una unidad: " : "Agregar a mi canasta: ") + nombre);
 }
 
+function totalUnidades() {
+  return lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
+}
+
 function dibujarCanasta() {
   const lista = el("lineas-canasta");
   // Mantener el foco y el clic en curso cuando se edita el campo y se pulsa + o −.
@@ -77,7 +96,9 @@ function dibujarCanasta() {
     dibujarLineas(lista);
   }
   document.querySelectorAll(".control-cantidad").forEach(actualizarControl);
-  const unidades = lineasCanasta.reduce((suma, l) => suma + l.cantidad, 0);
+  const unidades = totalUnidades();
+  el("acciones-canasta").hidden = !unidades;
+  el("resumen-unidades").textContent = unidades === 1 ? "1 unidad" : unidades + " unidades";
   el("cantidad-canasta").textContent = unidades;
   el("unidades").hidden = !unidades;
   el("unidades").textContent = unidades;

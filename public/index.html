@@ -11,7 +11,19 @@
 <div id="aviso" role="status"></div><div id="bajas" hidden role="status"></div>
 <dialog id="canasta" aria-labelledby="titulo-canasta">
   <div class="canasta-cabecera"><h2 id="titulo-canasta">Mi canasta</h2><button id="cerrar-canasta" aria-label="Cerrar mi canasta" autofocus>×</button></div>
+  <div id="acciones-canasta" hidden>
+    <span id="resumen-unidades"></span>
+    <button type="button" id="vaciar-canasta" aria-haspopup="dialog" aria-controls="confirmar-vaciado">Vaciar canasta</button>
+  </div>
   <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p><ul id="lineas-canasta"></ul><h3 id="titulo-totales" hidden>Comparar totales</h3><div id="totales-canasta"></div></div>
+</dialog>
+<dialog id="confirmar-vaciado" aria-labelledby="titulo-vaciado" aria-describedby="mensaje-vaciado">
+  <h2 id="titulo-vaciado">¿Vaciar la canasta?</h2>
+  <p id="mensaje-vaciado"></p>
+  <div>
+    <button type="button" id="cancelar-vaciado" autofocus>Cancelar</button>
+    <button type="button" id="aceptar-vaciado">Sí, vaciar</button>
+  </div>
 </dialog>
 <form id="filtros"><div class="busqueda"><div class="buscador"><input type="search" aria-label="Producto" role="combobox" aria-autocomplete="list" aria-controls="sugerencias" aria-expanded="false" autocomplete="off" id="buscar" maxlength="120" placeholder="Busca arroz, aceite, leche…"><ul role="listbox" aria-label="Sugerencias de búsqueda" id="sugerencias" hidden></ul></div>
 <button id="favoritos" type="button" aria-pressed="false">♥ Favoritos</button></div>
