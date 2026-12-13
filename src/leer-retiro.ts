@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, type Request } from "playwright";
 
 export async function* leerRetiro(fuente: string, nombreLocal: string, destino: number | "ultima" | "todas") {
   const navegador = await chromium.launch({ channel: "chrome" });
@@ -6,6 +6,17 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
     async function seleccionar(){
       const pagina = await navegador.newPage({ locale: "es-CL", timezoneId:"America/Santiago", permissions: [] });
       pagina.setDefaultTimeout(25000);
+      const errores = new Set<string>();
+      function registrar(req: Request, causa: string) {
+        if (!["fetch","xhr","document"].includes(req.resourceType())) return;
+        const host = new URL(req.url()).hostname;
+        if (errores.size < 8 && /(^|\.)(santaisabel\.cl|jumbo\.cl|cencosud\.com)$/.test(host))
+          errores.add(host + " " + causa);
+      }
+      pagina.on("requestfailed", req => registrar(req, req.failure()?.errorText.split(" ")[0] ?? "fallo"));
+      pagina.on("response", res => {
+        if (res.status() >= 400) registrar(res.request(), "HTTP " + res.status());
+      });
       try {
         await pagina.addLocatorHandler(pagina.getByRole("button", { name: "Aceptar todas las cookies" }), async boton => {
           await boton.click();
@@ -14,22 +25,37 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         await pagina.locator("[data-cnstrc-browse] [data-cnstrc-item-id]").first().waitFor();
         await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
         const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
-        const opcion = pagina.getByText(nombreLocal, { exact: true }).filter({visible:true});
-        // El sitio puede marcar Retiro como activo mientras aún muestra Despacho.
-        const confirmar=pagina.getByRole("button",{name:"Confirmar local",exact:true});
-        for(let paso=0;paso<3;paso++){
-          if(paso>0)await pagina.getByRole("tab",{name:"Despacho",exact:true}).click();
+        const collao = nombreLocal === "Santa Isabel Collao";
+        const nombre = collao ? /^(?:Santa\s+Isabel\s+)?Collao$/i : nombreLocal;
+        const direccion = /^(?:Av(?:enida)?\.?\s+)?(?:General|Gral\.?)\s+Novoa\s+530\b.*Concepci[oó]n/i;
+        const candidatas = pagina.locator("li").filter({visible:true, has: pagina.getByText(nombre, {exact:true})});
+        const opcion = collao
+          ? candidatas.filter({has: pagina.getByText(direccion)})
+          : pagina.getByText(nombreLocal, {exact:true}).filter({visible:true});
+        const confirmar = pagina.getByRole("button",{name:"Confirmar local",exact:true});
+        const despacho = pagina.getByRole("tab",{name:"Despacho",exact:true});
+        for (let paso=0; paso<3; paso++) {
+          if (paso > 0) {
+            await despacho.click();
+            await pagina.getByRole("button",{name:"Agregar dirección",exact:true})
+              .waitFor({timeout:3000}).catch(() => {});
+          }
           await retiro.click();
-          try{
+          try {
             await confirmar.waitFor({timeout:5000});
-            await opcion.waitFor({timeout:10000});
+            await opcion.waitFor({timeout:10000 + paso*5000});
+            await opcion.click();
+            await confirmar.click({timeout:5000});
             break;
-          }catch(error){
-            if(paso===2)throw error;
+          } catch (error) {
+            console.warn("Selección de retiro", nombreLocal, paso+1, {
+              panelRetiro: await confirmar.isVisible(),
+              nombres: await candidatas.count(), coincidencias: await opcion.count(),
+              errores: [...errores]
+            });
+            if (paso === 2) throw error;
           }
         }
-        await opcion.click();
-        await confirmar.click();
         const local = pagina.locator("header").getByText(nombreLocal, { exact: true }).filter({ visible: true });
         await local.waitFor();
         await pagina.reload({waitUntil:"domcontentloaded"});
@@ -37,6 +63,13 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         await pagina.locator("[data-cnstrc-browse] [data-cnstrc-item-id]").first().waitFor();
         return {pagina,local};
       } catch(error) {
+        console.warn("Falló la selección de", nombreLocal, [...errores]);
+        if (process.env["GITHUB_ACTIONS"] === "true") {
+          await pagina.screenshot({
+            path: "diagnostico-retiro/" + (nombreLocal.includes("Collao") ? "collao" : "hualpen") + "-" + Date.now() + ".png",
+            mask: [pagina.locator("input, textarea")], timeout: 5000
+          }).catch(() => console.warn("No se pudo capturar el panel"));
+        }
         await pagina.close();
         throw error;
       }
@@ -46,6 +79,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         try{return await seleccionar()}
         catch(error){
           if(intento>=3)throw error;
+          await new Promise(resolve => setTimeout(resolve, intento * 1500));
           console.warn("Reintentando selección de",nombreLocal);
         }
       }
@@ -74,6 +108,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         await local.waitFor();
       }
       await pagina.locator(`[data-cnstrc-result-page="${numero}"] [data-cnstrc-item-id]`).first().waitFor();
+      await local.waitFor();
       yield { html: await pagina.content(), numero, url };
     }
   } finally {

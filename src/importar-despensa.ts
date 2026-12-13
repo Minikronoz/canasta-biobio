@@ -119,9 +119,9 @@ async function importar() {
     console.log("Página", pagina.numero, "| Productos distintos acumulados:", unicos.size);
   }
   const items = [...unicos.values()];
+  if (!items.some(item => Number(item.offers?.price) > 0)) throw new Error("Sin precios en " + nombreLocal);
   if (prueba) {
     muestra(santaIsabel?"collao":regional?"hualpen":"web",categoria,items);
-    if (!items.some(item => item.offers?.price)) throw new Error("Sin precios en " + nombreLocal);
     console.log(nombreLocal, "| Con precio:", items.filter(item => item.offers?.price).length);
     return;
   }
