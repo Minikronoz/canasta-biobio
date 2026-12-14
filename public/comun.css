@@ -75,3 +75,6 @@ footer.pie{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;bo
  .tabla-precios td:first-child{font-size:16px;font-weight:700}
  .tabla-precios td:is(:nth-child(3),:nth-child(4)):before{display:block;content:attr(data-titulo);color:#456359;font-size:12px}
 }
+
+.canal summary{cursor:pointer;padding:9px 0;font-size:14px;font-weight:600}
+.canal details p{font-size:14px;padding:5px 0;border-top:1px solid #dee8db}

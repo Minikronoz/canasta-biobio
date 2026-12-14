@@ -183,7 +183,13 @@ app.get("/api/tiendas",async(_req,res)=>{
       const productos=(porOrigen.get(origen)??[]).filter(p=>!p.muestra);
       const ultima=productos.reduce((d,p)=>p.observadoEn>d?p.observadoEn:d,"");
       const conPrecio=productos.filter(p=>["disponible","publicado"].includes(p.disponibilidad)&&Number(p.precio)>0);
-      return {origen,nombre,ultima,conPrecio:conPrecio.length,delDia:conPrecio.filter(p=>p.observadoEn===hoy).length};
+      const cobertura:Record<string,{precios:number;hoy:number}>=Object.create(null);
+      for(const p of conPrecio){
+        const grupo=cobertura[p.categoria]??={precios:0,hoy:0};
+        grupo.precios++;
+        if(p.observadoEn===hoy)grupo.hoy++;
+      }
+      return {origen,nombre,ultima,cobertura,conPrecio:conPrecio.length,delDia:conPrecio.filter(p=>p.observadoEn===hoy).length};
     });
     res.set("Cache-Control","public, max-age=60").json({hoy,canales});
   }catch(e){registrarError(e);res.sendStatus(503)}

@@ -1,3 +1,4 @@
+import {AccesoPendiente,revisarPagina} from "./acceso.js";
 import { chromium, type Request } from "playwright";
 
 export async function* leerRetiro(fuente: string, nombreLocal: string, destino: number | "ultima" | "todas") {
@@ -21,7 +22,7 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
         await pagina.addLocatorHandler(pagina.getByRole("button", { name: "Aceptar todas las cookies" }), async boton => {
           await boton.click();
         });
-        await pagina.goto(fuente, { waitUntil: "load", timeout: 45000 });
+        await revisarPagina(pagina,await pagina.goto(fuente, { waitUntil: "load", timeout: 45000 }));
         await pagina.locator("[data-cnstrc-browse] [data-cnstrc-item-id]").first().waitFor();
         await pagina.getByRole("button", { name: "Seleccionar método de entrega" }).click();
         const retiro = pagina.getByRole("tab", { name: "Retiro", exact: true });
@@ -80,7 +81,11 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
       for(let intento=1;;intento++){
         try{return await seleccionar()}
         catch(error){
-          if(intento>=3)throw error;
+          if(error instanceof AccesoPendiente)throw error;
+          if(intento>=3){
+            if(error instanceof Error && error.message.includes("no pudo cargar los locales"))throw new AccesoPendiente(error.message);
+            throw error;
+          }
           await new Promise(resolve => setTimeout(resolve, intento * 5000));
           console.warn("Reintentando selección de",nombreLocal);
         }
@@ -105,8 +110,15 @@ export async function* leerRetiro(fuente: string, nombreLocal: string, destino: 
       const url = paginas.get(numero);
       if (!url) throw new Error("Página ausente de la paginación regional: " + numero);
       if (numero !== 1) {
-        const respuesta = await pagina.goto(url, { waitUntil: "domcontentloaded" });
-        if (!respuesta?.ok()) throw new Error("Falló la descarga de la página " + numero);
+        for(let intento=0;;intento++){
+          const respuesta=await pagina.goto(url,{waitUntil:"domcontentloaded"});
+          await revisarPagina(pagina,respuesta);
+          if(respuesta?.ok())break;
+          const estado=respuesta?.status()??0;
+          if(intento>=2||![500,502,503,504].includes(estado))throw Error("Página "+numero+" · HTTP "+estado);
+          console.warn("Página",numero,"· HTTP",estado,"· reintento",intento+1);
+          await pagina.waitForTimeout(5000*(intento+1));
+        }
         await local.waitFor();
       }
       await pagina.locator(`[data-cnstrc-result-page="${numero}"] [data-cnstrc-item-id]`).first().waitFor();

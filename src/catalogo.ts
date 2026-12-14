@@ -5,7 +5,7 @@ import {formatoBebida} from "./precio-litro.js";
 export const tiendas = [
  ["hualpen","Jumbo Hualpén"],["collao","Santa Isabel Collao"],["unimarc-web","Unimarc"],
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
- ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"]
+ ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"],["alvi-web","Alvi"]
 ] as const;
 export type Oferta = {imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};

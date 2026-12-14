@@ -148,3 +148,6 @@ body:has(#opciones[open]){overflow:hidden}
  .vertical .datos .indicador-precio span:last-child{display:none}
  .vertical .datos .acciones{grid-row:11}
 }
+
+#accesos [data-cadena=alvi],#supermercados [data-cadena=alvi] .linea h2{color:#224787}
+@media(min-width:761px){#accesos{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}}

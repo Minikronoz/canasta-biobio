@@ -1,0 +1,33 @@
+import {load} from "cheerio/slim";
+
+export function leerAlvi(html:string,pagina:number,fuente:string){
+  const $=load(html);
+  const enlaces=$('a[href^="/product/"][title]').toArray();
+  const items=[];
+  for(const a of enlaces){
+    const link=$(a);
+    const card=link.parent().parent().parent();
+    const url=new URL(link.attr("href")!,fuente);
+    const name=link.attr("title")?.trim();
+    if(!name||url.origin!=="https://www.alvi.cl"||!url.pathname.startsWith("/product/")||
+       card.find('a[href^="/product/"]').length!==1)throw Error("Ficha Alvi inesperada");
+    const marca=link.parent().children("p").first().text().trim();
+    const img=card.find("img").first().attr("src");
+    const image=img?.startsWith("https://")?img:null;
+    if(card.find('button[disabled][aria-label="Sin stock"]').length===1){
+      items.push({name,url:url.href,brand:marca?{name:marca}:null,image,offers:{price:null,availability:"OutOfStock"},
+        precioLitroPublicado:null,pagina,fuente,observadoEn:new Date()});
+      continue;
+    }
+    const regular=card.find("p").filter((_,e)=>$(e).text().trim()==="Precio regular");
+    if(regular.length!==1||!card.find('button[aria-label="Agregar"]:not([disabled]):not([aria-disabled=true])').length)continue;
+    const bloque=regular.parent().parent().text().replace(/\s/g,"");
+    const monto=bloque.match(/^Precioregular\$(\d{1,3}(?:\.\d{3})*|\d+)c\/u$/);
+    if(!monto)continue;
+    const price=Number(monto[1]!.replaceAll(".",""));
+    if(!Number.isSafeInteger(price)||price<=0)continue;
+    items.push({name,url:url.href,brand:marca?{name:marca}:null,image,offers:{price,availability:"InStock"},
+      precioLitroPublicado:null,pagina,fuente,observadoEn:new Date()});
+  }
+  return {items,total:enlaces.length};
+}

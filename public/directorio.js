@@ -2,6 +2,7 @@ const cadenas={
   jumbo:["Jumbo","https://www.jumbo.cl/"],
   "santa-isabel":["Santa Isabel","https://www.santaisabel.cl/"],
   unimarc:["Unimarc","https://www.unimarc.cl/"],
+  alvi:["Alvi","https://www.alvi.cl/"],
   acuenta:["aCuenta","https://www.acuenta.cl/"],
   lider:["Líder","https://www.lider.cl/"],
   tottus:["Tottus","https://www.tottus.cl/"]
@@ -34,12 +35,22 @@ async function cargarDirectorio(){
       zona.className="canal";
       ver.href="/?catalogo=1&disponible=1&tiendas="+c.origen;
       zona.append(crear("strong",web?"Web general":"Retiro · "+c.nombre));
+      if(clave==="alvi")zona.append(crear("small","Precio regular por unidad, sin descuentos de socio ni por volumen."));
       const local=document.querySelector('[data-actualizacion="'+c.origen+'"]');
       if(local)zona.append(crear("small",local.previousElementSibling.textContent));
       const actualizado=c.ultima?"Última lectura · "+fecha(c.ultima):"Sin lecturas";
       const estado=crear("small",actualizado);
       if(c.ultima!==hoy)estado.className="pendiente";
       zona.append(crear("p",cantidad(c.conPrecio)+" productos con precio · "+cantidad(c.delDia)+" de hoy"),estado,ver);
+      const detalle=crear("details");
+      const nombres={despensa:"Despensa",bebidas:"Bebidas y botillería",frutas:"Frutas y verduras",panaderia:"Panadería",lacteos:"Lácteos"};
+      const filas=Object.entries(c.cobertura??{}).sort(([a],[b])=>a.localeCompare(b,"es"));
+      detalle.append(crear("summary","Actualización por categoría ("+filas.length+")"));
+      for(const [categoria,r] of filas){
+        const nombre=nombres[categoria]??categoria[0].toUpperCase()+categoria.slice(1);
+        detalle.append(crear("p",nombre+" · "+cantidad(r.hoy)+" de "+cantidad(r.precios)+" hoy"));
+      }
+      if(filas.length)zona.append(detalle);
       ficha.append(zona);
       if(local)local.textContent=actualizado;
     }
