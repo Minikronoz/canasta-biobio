@@ -292,3 +292,29 @@ test("Bebidas separa familias y combina filtros sin atribuir azúcar ni gas desc
   assert.equal(pack.producto.precioLitro,2000);
   assert.equal(consultar(lista,new URLSearchParams("categoria=botilleria")).total,1);
 });
+
+const fresco=(categoria,nombre,precio=1200)=>({...pinta(nombre,nombre,precio,precio+100),categoria});
+const seccion=(categoria,nombres,q="")=>consultar(agrupar([nombres.map(n=>fresco(categoria,n))]),new URLSearchParams("categoria="+categoria+"&"+q));
+test("Lácteos separa masa y volumen y suma las cajas y packs explícitos",()=>{
+  const nombres=["Pack 12 un. Leche Semidescremada Sin Lactosa 1 L","Yoghurt 4x125 g","Leche 6 un de 200 ml","Leche en polvo 400 g","Caja 12 un. Leche Entera 1 L"];
+  assert.deepEqual(seccion("lacteos",nombres,"orden=litro").filas.map(f=>f.litro),[100,100,1000]);
+  assert.deepEqual(seccion("lacteos",nombres,"orden=kilo").filas.map(f=>f.kilo),[2400,3000]);
+  assert.equal(seccion("lacteos",nombres,"tipo=leche&grasa=semi&lactosa=sin").total,1);
+});
+test("Quesos permite filtrar por corte y venta sin asumir peso a granel",()=>{
+  const nombres=["Queso Gouda Laminado Granel","Queso Gauda Laminado 150 gr","Queso trozo 200 g + 50 g","Queso mantecoso 0,5 kg","Queso pack 250 g"];
+  assert.equal(seccion("quesos",nombres,"tipo=gauda&corte=laminado&venta=granel").filas[0].producto.precioKilo,null);
+  assert.deepEqual(seccion("quesos",nombres,"orden=kilo").filas.map(f=>f.kilo),[2400,8000]);
+});
+test("Cecinas usa el peso neto del paquete y el precio de la tienda elegida",()=>{
+  const a=fresco("cecinas","Salchicha de pollo ahumada 10 un 500 g",2500);
+  const r=consultar(agrupar([[a],[{...a,id:"otro",precio:1990}]]),new URLSearchParams("categoria=cecinas&tipo=salchicha&carne=pollo&preparacion=ahumado&tiendas=collao&orden=kilo"));
+  assert.equal(r.filas[0].kilo,3980);
+  assert.equal(r.filas[0].completas[0].precioKilo,5000);
+});
+
+test("Los productos ajenos al pasillo siguen disponibles en Todo",()=>{
+  const g=agrupar([[fresco("quesos","Mayonesa vegana 630 g"),fresco("quesos","Set 4 cuchillos de queso"),fresco("lacteos","Espumador de leche"),fresco("cecinas","Endulzante 180 ml")]]);
+  for(const c of ["lacteos","quesos","cecinas"])assert.equal(consultar(g,new URLSearchParams("categoria="+c)).total,0);
+  assert.equal(consultar(g,new URLSearchParams()).total,4);
+});

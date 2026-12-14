@@ -8,6 +8,32 @@
 <div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara tu compra</h1>
 <p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
 <a href="/referencia.html">Ver la canasta de 15 básicos ↗</a></div><img src="/mercado.svg" alt=""></div>
+<template id="cabecera-frescos">
+  <div class="barra-seccion">
+    <a href="/">← Volver al catálogo</a>
+    <h1></h1><p></p>
+    <svg aria-hidden="true" viewBox="0 0 160 120" fill="none" stroke="#143f35" stroke-width="3" stroke-linejoin="round">
+      <circle cx="82" cy="60" r="56" fill="currentColor" stroke="none"/>
+      <g data-categoria="lacteos" transform="rotate(-7 70 65)">
+        <path fill="#fff" d="M38 38 53 18H97L112 38V106H38Z"/><path fill="#6bafd7" d="M84 38 97 18 112 38V106H84Z"/>
+        <path fill="#fff" d="M53 10H97V18H53Z"/><path fill="#3888bb" d="M38 38H84V91H38Z"/>
+        <path fill="#fff" d="M61 49Q37 80 61 80T61 49Z"/>
+        <path fill="#fff9eb" d="M89 75h50l-7 34H96Z"/><path fill="#fe9387" d="M85 69h58v8H85Zm9 19h42l-2 11H95Z"/>
+      </g>
+      <g data-categoria="quesos" transform="rotate(-6 80 60)">
+        <path fill="#ffe99c" d="M19 61 97 19Q139 27 141 61Z"/>
+        <path fill="#ffc349" d="M19 61H141V102H19V92a8 8 0 0 0 0-16Z"/>
+        <g fill="#ed9034"><ellipse cx="96" cy="40" rx="11" ry="5"/><circle cx="52" cy="79" r="8"/><circle cx="87" cy="89" r="5"/><circle cx="119" cy="77" r="9"/></g>
+      </g>
+      <g data-categoria="cecinas" transform="rotate(-23 80 60)">
+        <path fill="#cd6251" d="M120 58l22-15v30Z"/><rect x="20" y="27" width="111" height="65" rx="32" fill="#da7057"/>
+        <path fill="#fff2cd" d="M73 27q28 32 0 65h20q28-33 0-65Z"/>
+        <ellipse cx="49" cy="60" rx="29" ry="32" fill="#ffa795"/>
+        <g stroke="none" fill="#ffeed8"><circle cx="40" cy="44" r="5"/><circle cx="59" cy="58" r="6"/><circle cx="39" cy="70" r="6"/><circle cx="58" cy="78" r="3"/></g>
+      </g>
+    </svg>
+  </div>
+</template>
 <template id="cabecera-bebidas">
   <div class="barra-seccion fresca">
     <a href="/">← Volver al catálogo</a>
@@ -45,6 +71,8 @@
 <template id="opciones-comunes">
   <label>Envase<select id="envase"><option value="">Todos</option><option value="lata">Lata</option><option value="botella">Botella</option></select></label>
   <label>Unidades<select id="pack"><option value="">Todas</option></select></label>
+</template>
+<template id="opciones-precio">
   <label>Variación<select id="rebaja"><option value="">Todos los precios</option><option value="1">Bajaron en 14 días</option></select></label>
 </template>
 <div id="aviso" role="status"></div><div id="bajas" hidden role="status"></div>

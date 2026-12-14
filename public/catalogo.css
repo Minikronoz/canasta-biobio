@@ -273,7 +273,7 @@ body:has(#explorar[open]){overflow:hidden}
   #destacados .panel-precio>div{flex:1;display:grid;grid-auto-rows:1fr}
 }
 
-.seccion-bebestibles .carrusel,.seccion-bebestibles #tiendas label[hidden]{display:none}
+.seccion-catalogo .carrusel,.seccion-catalogo #tiendas label[hidden]{display:none}
 .barra-seccion{margin:18px 0 16px;background:#fff0ce;border-radius:22px;padding:20px 4%;position:relative}
 .barra-seccion a{font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .barra-seccion h1{margin:12px 0 8px}
@@ -282,15 +282,15 @@ body:has(#explorar[open]){overflow:hidden}
 #cadenas-seccion{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
 #cadenas-seccion button{border-radius:30px;padding:8px 16px;font-weight:600;font-size:14px}
 #cadenas-seccion button[aria-pressed=true]{color:white;background:var(--pino)}
-.seccion-bebestibles .campos>label{flex:1 1 21%;max-width:100%}
-.seccion-bebestibles .campos select{width:100%}
-.seccion-bebestibles .precio-litro{color:#176042;font-weight:700}
+.seccion-catalogo .campos>label{flex:1 1 21%;max-width:100%}
+.seccion-catalogo .campos select{width:100%}
+.seccion-catalogo .precio-litro{color:#176042;font-weight:700}
 .precios-seccion{margin-top:6px;border-top:1px solid #e2e8df;padding-top:6px;font-size:12px}
 .precios-seccion>div{display:flex;justify-content:space-between;gap:2px 6px;padding:3px 0;flex-wrap:wrap}
 .precios-seccion small{width:100%;color:#176042}
 @media(max-width:680px){
-  .seccion-bebestibles .campos>label{flex-basis:45%}
-  .seccion-bebestibles .campos select{padding:7px 3px;font-size:14px}
+  .seccion-catalogo .campos>label{flex-basis:45%}
+  .seccion-catalogo .campos select{padding:7px 3px;font-size:14px}
   .barra-seccion h1{font-size:34px}
   .barra-seccion p{max-width:none;font-size:13px}
   .barra-seccion svg{top:4%;width:28%;height:55%}
@@ -308,3 +308,11 @@ body:has(#explorar[open]){overflow:hidden}
   #rapidos button{padding:7px;font-size:12px;flex:auto}
   .barra-seccion svg{pointer-events:none}
 }
+
+.barra-seccion.lacteos{background:#dff0fb;color:var(--pino)}
+.lacteos svg{color:#a5d5ef}
+.barra-seccion.quesos{background:#fff2d6}
+.quesos svg{color:#ffda84}
+.barra-seccion.cecinas{background:#fce3da}
+.cecinas svg{color:#f5b59d}
+.seccion-catalogo .precios-seccion .medida{color:#426458;font-weight:500}
