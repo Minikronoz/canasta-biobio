@@ -249,6 +249,7 @@ app.get("/api/historial/:origen/:id", async (req, res) => {
     res.status(503).json({error: "Historial no disponible"});
   }
 });
+app.get("/pdf-lib.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/pdf-lib/dist/pdf-lib.esm.min.js", import.meta.url))));
 app.get("/chart.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/chart.js/dist/chart.umd.js", import.meta.url))));
 app.get(["/cervezas","/bebidas",...frescos.map(c=>"/"+c)], (_req,res)=>res.sendFile(fileURLToPath(new URL("../public/index.html",import.meta.url))));
 app.get("/catalogo.html", (req, res, next) => {

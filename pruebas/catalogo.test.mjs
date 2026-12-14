@@ -418,3 +418,22 @@ test("El orden por baja coincide con la oferta visible más barata y resuelve em
   const r=consultar(g,new URLSearchParams("orden=descuento&detector=ofertas"));
   assert.deepEqual(r.filas.map(f=>f.descuento),[25,10]);
 });
+
+const utilidadesLista=runInNewContext(readFileSync(new URL("../public/lista.js",import.meta.url),"utf8")+
+  "\n({leerPresupuesto,textoParaCompartir})",{moneda:new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP"})});
+test("Presupuesto opcional en pesos chilenos sin confundir decimales",()=>{
+  const {leerPresupuesto}=utilidadesLista;
+  assert.equal(leerPresupuesto(""),null);
+  for(const valor of ["25000","25.000","$ 25.000"])assert.equal(leerPresupuesto(valor),25000);
+  for(const valor of ["0","1.2","25,99","-500","a","9007199254740992"])assert(Number.isNaN(leerPresupuesto(valor)));
+});
+test("La lista compartida incluye cantidades, tiendas y estimación sin presupuesto",()=>{
+  const texto=utilidadesLista.textoParaCompartir({fecha:"14 dic",presupuesto:99999,total:2100,
+    grupos:[{tienda:"Jumbo Hualpén",subtotal:2100,productos:[{nombre:"Leche",cantidad:2,costo:2100}]}],nota:"Precios referenciales"});
+  assert.match(texto,/Jumbo Hualpén/);assert.match(texto,/2 × Leche/);assert.match(texto,/Gasto estimado · \$2\.100/);
+  assert.doesNotMatch(texto,/99|presupuesto/i);
+});
+test("Una lista incompleta se comparte sin inventar un precio",()=>{
+  const texto=utilidadesLista.textoParaCompartir({fecha:"14 dic",grupos:[{tienda:"Productos",productos:[{nombre:"Queso",cantidad:1}]}],nota:"Precios referenciales"});
+  assert.match(texto,/1 × Queso/);assert.match(texto,/Sin estimación completa/);assert.doesNotMatch(texto,/\$|undefined/);
+});

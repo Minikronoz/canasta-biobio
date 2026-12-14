@@ -3,6 +3,7 @@ const ofertasPorId = new Map();
 let lineasCanasta = [];
 
 function iniciarCanasta(filas) {
+  iniciarLista();
   const panel = el("canasta");
   const limite = el("plan-limite"), local = el("plan-local");
   try {
@@ -27,14 +28,14 @@ function iniciarCanasta(filas) {
     if (!lineasCanasta.length) return;
     const unidades = totalUnidades();
     const detalle = unidades === 1 ? "Se quitará 1 unidad" : "Se quitarán " + unidades + " unidades";
-    el("mensaje-vaciado").textContent = detalle + " de tu canasta. Tus favoritos se conservarán.";
+    el("mensaje-vaciado").textContent = detalle + " de tu lista. Tus favoritos se conservarán.";
     confirmar.showModal();
   };
   el("cancelar-vaciado").onclick = () => confirmar.close();
   el("aceptar-vaciado").onclick = () => {
     confirmar.close();
     lineasCanasta = [];
-    guardarCanasta("Vaciaste tu canasta.");
+    guardarCanasta("Vaciaste tu lista.");
     el("cerrar-canasta").focus();
   };
   panel.addEventListener("click", evento => {
@@ -81,7 +82,7 @@ function cambiarCantidad(producto, cambio) {
   if (!cantidad) lineasCanasta = lineasCanasta.filter(l => l !== linea);
   else if (linea) linea.cantidad = cantidad;
   else lineasCanasta.push({id: producto.id, nombre: producto.nombre, cantidad});
-  guardarCanasta(cantidad ? producto.nombre + " · En canasta: " + cantidad : "Se quitó " + producto.nombre + ".");
+  guardarCanasta(cantidad ? producto.nombre + " · En la lista · " + cantidad : "Se quitó " + producto.nombre + ".");
 }
 
 function actualizarControl(control) {
@@ -89,12 +90,12 @@ function actualizarControl(control) {
   const cantidad = lineaProducto(producto)?.cantidad ?? 0;
   const [menos, valor, mas] = control.children;
   menos.hidden = valor.hidden = cantidad === 0;
-  menos.setAttribute("aria-label", (cantidad === 1 ? "Quitar de la canasta: " : "Restar una unidad: ") + nombre);
+  menos.setAttribute("aria-label", (cantidad === 1 ? "Quitar de la lista: " : "Restar una unidad: ") + nombre);
   if (valor instanceof HTMLInputElement) valor.value = String(cantidad);
   else valor.textContent = String(cantidad);
   mas.textContent = cantidad ? "+" : "+ Agregar";
   mas.disabled = cantidad === Number.MAX_SAFE_INTEGER;
-  mas.setAttribute("aria-label", (cantidad ? "Sumar una unidad: " : "Agregar a mi canasta: ") + nombre);
+  mas.setAttribute("aria-label", (cantidad ? "Sumar una unidad: " : "Agregar a mi lista: ") + nombre);
 }
 
 function totalUnidades() {
@@ -158,6 +159,7 @@ function dibujarTotales() {
   el("plan-canasta").hidden = !lineasCanasta.length;
   el("titulo-totales").hidden = !lineasCanasta.length;
   if (!lineasCanasta.length) {
+    actualizarPresupuesto(null);
     resumen.append(nodo("p", "Agrega productos desde el catálogo para comparar tu lista."));
     return;
   }
@@ -177,11 +179,12 @@ function dibujarTotales() {
   const maximo = lineas.reduce((s,l)=>s + Math.max(0,...l.costos.filter(v=>v!=null)),0);
   if (!Number.isSafeInteger(maximo)) {
     el("plan-canasta").hidden = el("titulo-totales").hidden = true;
+    actualizarPresupuesto(null);
     resumen.append(nodo("p","Revisa las cantidades. El total supera el límite de cálculo."));
     return;
   }
   dibujarPlan(lineas, canales);
-  const visibles = canales.map(({tienda,i,web})=>{
+  const visibles = canales.filter(c=>!el("plan-local").checked || !c.web).map(({tienda,i,web})=>{
     const faltantes = lineas.filter(l => l.costos[i] == null).map(l => l.nombre);
     const total = lineas.reduce((s,l)=>s + (l.costos[i] ?? 0),0);
     return {tienda, total, faltantes, web};
@@ -192,14 +195,14 @@ function dibujarTotales() {
     const seccion = nodo("section");
     seccion.append(nodo("h3", tienda));
     const cubiertos = lineasCanasta.length - faltantes.length;
-    seccion.append(nodo("b", faltantes.length ? "Subtotal (" + cubiertos + " de " + lineasCanasta.length + ") · " + moneda.format(total) : "Total · " + moneda.format(total)));
+    seccion.append(nodo("b", faltantes.length ? "Subtotal (" + cubiertos + " de " + lineasCanasta.length + ") · " + moneda.format(total) : "Gasto estimado · " + moneda.format(total)));
     if (faltantes.length) {
       const detalle = nodo("details");
       detalle.append(nodo("summary", "Ver faltantes (" + faltantes.length + ")"), nodo("p", faltantes.join(" · ")));
       seccion.append(detalle);
     } else if (completos.length > 1 && total === minimo) {
       seccion.className = "mejor-total";
-      seccion.append(nodo("small", "Menor total completo"));
+      seccion.append(nodo("small", "Menor gasto estimado"));
     }
     if (web && cubiertos) seccion.append(nodo("small", "Estimación web · Stock local sin confirmar"));
     resumen.append(seccion);
@@ -262,6 +265,7 @@ function dibujarPlan(lineas, canales) {
   const elegibles = canales.filter(c => !soloLocal || !c.web);
   const limite = el("plan-limite").value === "todas" ? elegibles.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, elegibles, limite);
+  actualizarPresupuesto(mejor);
   if (!mejor) {
     if (faltantes.length) {
       salida.append(nodo("b", "Faltan precios para completar tu compra"));
@@ -279,7 +283,7 @@ function dibujarPlan(lineas, canales) {
   salida.append(cabecera);
   if (individual && individual.total > mejor.total) {
     salida.append(nodo("b", "Ahorras " + moneda.format(individual.total - mejor.total) + " frente a " + individual.tienda));
-    salida.append(nodo("small", "Menor total en una sola tienda · " + moneda.format(individual.total)));
+    salida.append(nodo("small", "Menor gasto en una sola tienda · " + moneda.format(individual.total)));
   } else if (individual) {
     salida.append(nodo("b", individual.tienda + " cubre tu lista al menor precio."));
   } else {
