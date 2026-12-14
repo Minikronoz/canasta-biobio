@@ -1,0 +1,150 @@
+html{scroll-padding-top:120px}
+body>header{position:sticky;top:0;z-index:10;box-shadow:0 2px 12px #123e3512}
+.brand{gap:13px;white-space:nowrap}
+.brand .menu,.brand #favoritos{font:600 14px "Segoe UI",sans-serif;letter-spacing:0;color:white}
+.brand #favoritos{background:transparent;border:0;padding:5px}
+.brand #favoritos[aria-pressed=true]{color:var(--lima)}
+.brand .busqueda{flex:1;margin-inline:12px;color:var(--pino)}
+.brand #buscar{width:100%;height:44px;font-size:16px;border:0;border-radius:14px}
+#sugerencias li{display:flex;gap:10px;align-items:center;white-space:normal}
+#sugerencias img{width:34px;height:36px;object-fit:contain}
+#sugerencias small{display:block;color:#49685c;font-weight:400;line-height:16px}
+body:not(.es-portada) :is(.portada,.solo-inicio),.es-portada :is(#lista,#lista+nav,#alternar,#filtros>label,.barra-detector,#vista),.es-portada.cargada .resultados{display:none}
+.solo-inicio h2,h2.solo-inicio,.resultados p{font:bold clamp(20px,2vw,26px) Georgia,serif;letter-spacing:-.5px;margin:0}
+.es-portada .portada{margin-bottom:24px}
+.portada a{display:inline-block;border:0;background:var(--pino);color:white;border-radius:12px;padding:12px 18px}
+.portada h1{max-width:17ch;line-height:1.04}
+.es-portada #filtros{display:block}
+.es-portada .carrusel{margin-top:12px}
+#categorias .dibujo,.es-portada #categorias .dibujo+svg{display:none}
+.es-portada #categorias button{flex:1 0 92px;flex-direction:column;padding:12px 6px;border-radius:17px;font-size:13px}
+.es-portada #categorias button svg{display:block;height:55px;width:66px}
+.es-portada #categorias button .dibujo{color:#dfefdf;stroke-width:3;fill:none;stroke:#143f35}
+.solo-inicio:not(h2){margin-top:26px}
+#accesos,#minimos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+#accesos button{font-size:19px;font-weight:800;letter-spacing:-.7px;border-radius:15px;padding:17px;color:#14704a}
+#accesos [data-cadena=santa-isabel]{color:#bb382a}
+#accesos [data-cadena=unimarc]{color:#d1261c;text-transform:uppercase}
+#accesos [data-cadena=acuenta]{color:#60308f}
+.fila-panel,.basicos,footer.wrap,#vista,.rango{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.fila-panel a,.basicos b{font-size:14px;white-space:nowrap;font-weight:bold}
+#oportunidades p{font-size:14px;margin:6px 0;color:#47655b}
+.basicos{border-radius:16px;background:#e0efd5;padding:22px;flex-wrap:wrap}
+.basicos strong{font:700 22px Georgia,serif}
+footer.wrap{border-top:1px solid #ccd9cd;margin:40px auto 0;padding-block:24px;font-size:13px;flex-wrap:wrap}
+#filtros{margin-top:16px}
+#opciones:not([open]){display:none}
+#opciones[open]{display:block;margin:0 0 0 auto;inset:0;width:min(440px,100%);height:100dvh;max-height:none;max-width:100%;border:0;border-radius:20px 0 0 20px;color:var(--pino);background:white;padding:0 22px;overscroll-behavior:contain}
+body:has(#opciones[open]){overflow:hidden}
+#opciones::backdrop{background:#06271f70}
+#opciones .fila-panel{position:sticky;top:0;background:white;z-index:1;padding-block:12px;border-bottom:1px solid #dae4dd}
+#opciones h2{margin:0;font:700 23px Georgia,serif}
+#cerrar-panel{font-size:22px;width:44px;border-radius:50%}
+#opciones .pie-panel{top:auto;bottom:0;border-top:1px solid #dae4dd;border-bottom:none;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#opciones #listo{flex:1}
+#opciones>label,.rango,#opciones #tiendas{margin:14px 0}
+#opciones :is(label,select,input:not([type=checkbox])){font-size:15px;min-width:0}
+.rango input,#opciones select{width:100%}
+#opciones :is(.check,#marcas label,#tiendas label:not([hidden])){display:flex;align-items:center;gap:9px;font-size:14px;font-weight:500;min-height:35px;cursor:pointer}
+#opciones .check{margin:0}
+#marcas{max-height:155px;overflow:auto;border-bottom:1px solid #dae4dd}
+#opciones #tiendas{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#chips{display:flex;gap:7px;flex-wrap:wrap}
+#chips:not(:empty),#corregida:not(:empty){margin-top:12px}
+#chips button{font-size:13px;min-height:34px;border-radius:18px;background:#e0efd5}
+#error-rango{color:#98382c}
+.resultados{margin:18px 0}
+#vista{gap:0;border:1px solid #cddbcf;padding:3px;border-radius:12px;background:white}
+#vista button{font-size:13px;min-height:34px;border:0}
+#vista [aria-pressed=true]{background:var(--pino);color:white}
+.comparaciones .datos>b{margin-top:2px}
+.comparaciones .datos>small:first-child{text-transform:uppercase;letter-spacing:.8px;font-size:11px}
+.comparaciones .acciones{margin-top:auto;padding-top:10px;border-top:1px solid #e2ebe2}
+.comparaciones .datos{gap:6px}
+.comparaciones .foto{padding-top:36px}
+#lista.comparaciones.vertical{grid-template-columns:minmax(0,1fr)}
+.vertical article{display:grid;grid-template-columns:145px 1fr 245px;align-items:center;padding:12px;gap:16px}
+.vertical .foto{height:138px;padding:29px 12px 0}
+.vertical .datos{display:contents}
+.vertical .datos>*{grid-column:2}
+.vertical .datos h2{min-height:auto;margin:0}
+.vertical .datos .acciones{grid-column:3;grid-row:1/12;margin:auto 0;border:0}
+.vertical .foto{grid-row:1/12}
+.vertical article{row-gap:3px;grid-auto-rows:auto}
+@media(max-width:1030px){
+ .brand{flex-wrap:wrap;height:auto;gap:10px;padding-block:10px}
+ .brand .busqueda{order:2;flex-basis:100%;margin:0}
+ .brand a:first-of-type{margin-right:auto}
+ #minimos{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+ .brand .menu,.brand #favoritos,.inicio .brand #abrir-canasta{display:none}
+ .brand:after{content:"Biobío";font-size:13px;font-weight:500}
+ .brand img{display:block;width:30px;height:30px}
+ .brand{font-size:18px}
+ #movil{grid-template-columns:repeat(5,1fr)}
+ #movil>*{font-size:11px}
+ .vertical article{grid-template-columns:86px minmax(0,1fr);position:relative;gap:4px 10px;padding:14px}
+ .vertical .foto{position:static;height:105px;grid-row:1/11;padding:0}
+ .vertical .foto .ahorro{top:auto;bottom:65px;left:8px}
+ .vertical .datos h2{padding-right:18px;font-size:15px}
+ .vertical .datos>b{font-size:20px}
+ .vertical .datos .acciones{grid-column:1/-1;grid-row:auto;grid-template-columns:minmax(0,1fr) 118px;border-top:1px solid #dae4dd;margin-top:7px}
+ .vertical .acciones>button:first-child{text-align:left;text-decoration:none}
+ #opciones[open]{margin:auto 0 0;width:100%;height:auto;max-height:88dvh;border-radius:22px 22px 0 0;padding-inline:16px}
+ #accesos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #accesos button{font-size:16px;padding:12px}
+ .portada h1{max-width:56%}
+ .es-portada #categorias button{flex-basis:83px;font-size:12px}
+ .es-portada #categorias button svg{width:54px;height:44px}
+ .basicos,footer.wrap{align-items:start;flex-direction:column}
+ #minimos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+ #minimos article{flex:0 0 76%;scroll-snap-align:start}
+ #minimos .acciones{grid-template-columns:1fr 116px}
+ #vista button{padding:5px;font-size:12px}
+ .resultados p{font-size:17px}
+}
+
+#opciones input[type=checkbox]{flex:0 0 20px;width:20px;height:20px;min-height:0;padding:0;margin:0;accent-color:var(--pino)}
+#opciones #tiendas label[hidden]{display:none}
+#opciones #tiendas label:not([hidden]){overflow-wrap:anywhere}
+.inicio .resultados #estado{font-size:clamp(17px,2vw,24px);line-height:1.2;margin:0}
+#vista{flex:none}
+#buscar{font-weight:400;letter-spacing:normal}
+.brand .buscador:before{content:"";position:absolute;left:13px;top:12px;width:20px;height:20px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23123e35' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E")}
+.brand #buscar{padding-left:41px}
+.es-portada:not(.cargada) .solo-inicio{display:none}
+@media(max-width:680px){
+ .vertical .foto .ahorro{position:static;display:block;text-align:center}
+ .vertical .foto{display:flex;flex-direction:column;align-items:center;gap:5px}
+ .vertical .foto img{min-height:0}
+ .vertical .foto .corazon{position:absolute}
+ .resultados{gap:5px}
+ #vista button{min-width:0}
+ .es-portada .portada h1{font-size:clamp(23px,7vw,32px)}
+}
+
+#sugerencias li span{position:static;clip-path:none;overflow-wrap:anywhere;font-weight:500}
+#sugerencias li:first-child span{font-weight:700}
+#sugerencias li{font-size:14px;padding:9px 10px}
+#sugerencias small{overflow-wrap:anywhere}
+#opciones #tiendas label:not([hidden]){min-width:0;flex-wrap:nowrap}
+#opciones .pie-panel{margin-top:10px}
+@media(min-width:681px) and (max-width:760px){
+ .brand{gap:7px}
+ .brand .menu,.brand #favoritos,.inicio #abrir-canasta{font-size:12px}
+ .brand a:first-of-type{font-size:17px}
+ .vertical article{grid-template-columns:116px 1fr 200px}
+}
+
+#opciones .inactivo{opacity:.55}
+#opciones .inactivo input{cursor:not-allowed}
+@media(min-width:681px){
+ .comparaciones .acciones>button:first-child{font-size:12px;line-height:1.1}
+}
+@media(max-width:680px){
+ .vertical .precios-seccion{display:none}
+ .vertical .datos .indicador-precio{display:flex;flex-wrap:wrap;gap:2px 5px}
+ .vertical .datos .indicador-precio span:last-child{display:none}
+ .vertical .datos .acciones{grid-row:11}
+}

@@ -1,3 +1,4 @@
+import {normalizar,prepararBusqueda,relevancia} from "./busqueda.js";
 import type {Evaluacion} from "./detector.js";
 import {frescos,fichaFresco,fueraDeSeccion} from "./frescos.js";
 import {formatoBebida} from "./precio-litro.js";
@@ -6,7 +7,7 @@ export const tiendas = [
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
  ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"]
 ] as const;
-export type Oferta = {detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
+export type Oferta = {imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const conPrecio = (p:Oferta|null):p is Oferta => !!p && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
@@ -87,7 +88,18 @@ export function agrupar(catalogos:Oferta[][]) {
         return {...p,precioUnidad:m?.base==="un"?valor:null,precioKilo:m?.base==="g"?valor:null,precioLitro:m?.base==="ml"?valor:null,precioLitroPublicado:null};
       });
     }
-    filas.push({fresco,ofertas, formato, busqueda:texto(producto.nombre+" "+(producto.marca??""))});
+    // Usar el contenido total solo cuando el formato de despensa es inequívoco.
+    if(!fresco && !ficha && producto.categoria==="despensa" && formato){
+      const [base,total]=formato.split(":");
+      ofertas=ofertas.map(p=>{
+        if(!conPrecio(p) || !Number(total))return p;
+        const valor=Math.round(p.precio!*(base==="un"?1:1000)/Number(total));
+        if(base==="g")return {...p,precioKilo:valor};
+        if(base==="ml")return {...p,precioLitro:p.precioLitro??valor};
+        return {...p,precioUnidad:valor};
+      });
+    }
+    filas.push({fresco,ofertas, formato, busqueda:normalizar(producto.nombre+" "+(producto.marca??""))});
   }
   for (const grupo of grupos.values()) {
     const productos = grupo.flat();
@@ -127,7 +139,11 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const detector=q.get("detector");
   const soloBajas=q.get("rebaja")==="1";
   const tamanos=new Set<number>();
-  const palabras=texto(q.get("buscar")).split(/\s+/);
+  const {terminos,correccion}=prepararBusqueda(catalogo,q.get("buscar")??"");
+  const minimo=Number(q.get("desdePrecio")||0), maximo=Number(q.get("hastaPrecio")||Infinity);
+  const seleccionMarcas=new Set(q.getAll("marcas").map(texto));
+  const soloLocal=q.get("local")==="1", disponibles=q.get("disponible")==="1";
+  if(soloLocal)for(const o of seleccion)if(o.endsWith("-web"))seleccion.delete(o);
   const marcas = new Map<string,string>();
   const ids = q.has("ids") ? new Set(q.get("ids")!.split(",")) : null;
   const orden=q.get("orden");
@@ -138,9 +154,11 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
       if(unidades)tamanos.add(unidades);
     }
     if(ids && !grupo.ofertas.some(p=>p && ids.has(p.id)))continue;
-    if(!palabras.every(p=>grupo.busqueda.includes(p)))continue;
+    const puntos=relevancia(grupo.busqueda,terminos);
+    if(puntos<0)continue;
     const ofertas=grupo.ofertas.map((p,i)=>{
       if(!seleccion.has(tiendas[i]![0]))return null;
+      if((disponibles || minimo>0 || maximo!==Infinity) && (!conPrecio(p)||p.precio!<minimo||p.precio!>maximo))return null;
       if(!detector)return p;
       if(!conPrecio(p))return null;
       const estado=p.detector?.estado;
@@ -167,6 +185,8 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     if((especial || esFresco) && soloBajas && !ofertas.some(p=>conPrecio(p) && p.anterior && p.anterior.dia<p.observadoEn && p.anterior.precio>p.precio!))continue;
     const precios=ofertas.filter(conPrecio).map(p=>p.precio!);
     if(q.get("cobertura")==="ambos" && precios.length!==seleccion.size)continue;
+    const cadenas=new Set(ofertas.flatMap((p,i)=>conPrecio(p)?[i===0?"jumbo":i===1?"santa-isabel":tiendas[i]![0].replace(/-web$/,"")]:[]));
+    if(q.get("cobertura")==="cadenas" && cadenas.size<2)continue;
     const precio=precios.length?Math.min(...precios):null;
     const diferencia=precios.length>=2?Math.max(...precios)-precio!:null;
     if(producto.marca)marcas.set(texto(producto.marca),producto.marca.trim());
@@ -177,14 +197,16 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     const descuento=orden==="descuento"?Math.max(...ofertas.map(p=>
       conPrecio(p) && p.precio===precio && p.detector && "variacion" in p.detector
         ? -p.detector.variacion : -Infinity)):-Infinity;
-    filas.push({producto,ofertas,precio,diferencia,kilo,litro,unidad,descuento,formato:grupo.formato,completas:grupo.ofertas});
+    if(seleccionMarcas.size && !seleccionMarcas.has(texto(producto.marca)))continue;
+    filas.push({cobertura:cadenas.size,puntos,producto,ofertas,precio,diferencia,kilo,litro,unidad,descuento,formato:grupo.formato,completas:grupo.ofertas});
   }
   const marca=texto(q.get("marca"));
   const filtradas=filas.filter(f=>marcas.has(marca)?texto(f.producto.marca)===marca:texto(f.producto.marca).includes(marca));
   const formatos=[...new Set(filtradas.map(f=>f.formato).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   const formato=q.get("formato");
-  const resultados=formato && formatos.includes(formato)?filtradas.filter(f=>f.formato===formato):filtradas;
+  const resultados=formato?filtradas.filter(f=>f.formato===formato):filtradas;
   resultados.sort((a,b)=>{
+    if((!orden || orden==="comparables") && a.puntos!==b.puntos)return b.puntos-a.puntos;
     if(orden==="descuento" && a.descuento!==b.descuento)return b.descuento-a.descuento;
     if(orden==="kilo" && a.kilo!==b.kilo)return a.kilo-b.kilo;
     if(orden==="unidad" && a.unidad!==b.unidad)return a.unidad-b.unidad;
@@ -192,6 +214,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     if(orden==="menor" || orden==="mayor"){
       if(a.precio!==b.precio)return a.precio===null?1:b.precio===null?-1:(a.precio-b.precio)*(orden==="menor"?1:-1);
     }else if(orden!=="nombre"){
+      if((!orden||orden==="comparables") && a.cobertura!==b.cobertura)return b.cobertura-a.cobertura;
       const prioridad=Number(b.diferencia!==null)-Number(a.diferencia!==null);
       if(prioridad)return prioridad;
       if(orden==="ahorro" && a.diferencia!==b.diferencia)return b.diferencia!-a.diferencia!;
@@ -202,7 +225,8 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const pagina=Math.max(1,Math.min(paginas,Math.trunc(Number(q.get("pagina")))||1));
   const sugerencias=sugerir(resultados.map(f=>f.producto.nombre),q.get("buscar")??"");
   const packs=especial?[...tamanos].sort((a,b)=>a-b):undefined;
-  return {packs,sugerencias,total:resultados.length,paginas,pagina,marcas:[...marcas.values()].sort((a,b)=>a.localeCompare(b,"es")),formatos,
+  const ejemplos=terminos.length?resultados.slice(0,4).map(({producto:p})=>({nombre:p.nombre,marca:p.marca,imagen:p.imagen})):[];
+  return {ejemplos,correccion,packs,sugerencias,total:resultados.length,paginas,pagina,marcas:[...marcas.values()].sort((a,b)=>a.localeCompare(b,"es")),formatos,
     filas:resultados.slice((pagina-1)*24,pagina*24)};
 }
 
