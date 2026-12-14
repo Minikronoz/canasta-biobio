@@ -316,3 +316,11 @@ body:has(#explorar[open]){overflow:hidden}
 .barra-seccion.cecinas{background:#fce3da}
 .cecinas svg{color:#f5b59d}
 .seccion-catalogo .precios-seccion .medida{color:#426458;font-weight:500}
+
+.barra-seccion.carnes{background:#fce6de;color:#163e35}
+.carnes svg{color:#ffbaa3}
+.barra-seccion.limpieza{background:#dbf4ed}
+.limpieza svg{color:#9ce3d1}
+.barra-seccion.congelados{background:#e5edfe}
+.congelados svg{color:#bcd4ff}
+@media(max-width:380px){.barra-seccion.congelados h1{font-size:28px}}

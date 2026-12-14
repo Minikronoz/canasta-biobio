@@ -4,6 +4,35 @@ const esBebidas=ruta==="/bebidas";
 const venta=["Venta",{granel:"A granel",envasado:"Envasado"}];
 const lactosa=["Lactosa",{sin:"Sin lactosa"}];
 const seccionesFrescas={
+  carnes:{
+    filtros:{
+      tipo:["Animal",{vacuno:"Vacuno",pollo:"Pollo",cerdo:"Cerdo",pavo:"Pavo",cordero:"Cordero",pescado:"Pescados",mariscos:"Mariscos",otros:"Otros o sin indicar"}],
+      corte:["Corte",{pechuga:"Pechuga",trutro:"Trutro",costillar:"Costillar",lomo:"Lomo",posta:"Posta",molida:"Molida",filete:"Filete",bistec:"Bistec",chuleta:"Chuleta",plateada:"Plateada",pulpa:"Pulpa",entrana:"Entraña",asado:"Asado"}],
+      conservacion:["Conservación",{congelado:"Congelado",refrigerado:"Refrigerado",fresco:"Fresco"}],
+      venta:["Presentación",{...venta[1],vacio:"Al vacío"}]
+    },
+    accesos:[["Pollo","tipo","pollo"],["Vacuno","tipo","vacuno"],["Cerdo","tipo","cerdo"],["Pescados","tipo","pescado"]],
+    texto:"Compara cortes por kilo. Los productos sin peso exacto se muestran solo con su precio de venta."
+  },
+  limpieza:{
+    filtros:{
+      tipo:["Producto",{detergente:"Detergentes",loza:"Lavalozas",suavizante:"Suavizantes",quitamanchas:"Quitamanchas",cloro:"Cloro",desinfectante:"Desinfectantes",limpiador:"Limpiadores",papel:"Papeles y servilletas",bolsas:"Bolsas de basura",accesorios:"Accesorios",aroma:"Aromatizantes",otros:"Otros"}],
+      presentacion:["Presentación",{liquido:"Líquido",polvo:"Polvo",gel:"Gel",aerosol:"Aerosol",capsula:"Cápsulas",pastilla:"Pastillas"}],
+      concentracion:["Concentración",{concentrado:"Solo concentrados"}],
+      recarga:["Envase",{si:"Recargas y repuestos"}]
+    },
+    accesos:[["Detergentes","tipo","detergente"],["Cloro","tipo","cloro"],["Lavalozas","tipo","loza"],["Recargas","recarga","si"]],
+    texto:"Compara por litro, kilo o unidad. El precio por litro no tiene en cuenta la dosis por lavado."
+  },
+  congelados:{
+    filtros:{
+      tipo:["Tipo",{helados:"Helados",verduras:"Verduras y legumbres",frutas:"Frutas",papas:"Papas",hamburguesas:"Hamburguesas",nuggets:"Nuggets",mar:"Pescados y mariscos",postres:"Postres",hielo:"Hielo",otros:"Otros"}],
+      preparacion:["Preparación",{prefrito:"Prefrito",apanado:"Apanado",precocido:"Precocido"}],
+      presentacion:["Presentación",{pack:"Pack o varias unidades",bolsa:"Bolsa",pote:"Pote"}]
+    },
+    accesos:[["Verduras","tipo","verduras"],["Papas","tipo","papas"],["Helados","tipo","helados"],["Frutas","tipo","frutas"]],
+    texto:"Compara por kilo o litro según el envase. En los packs con porciones indicadas se suma el contenido."
+  },
   lacteos:{
     filtros:{
       tipo:["Tipo",{leche:"Leche",polvo:"Leche en polvo",yogur:"Yogur y kéfir",crema:"Crema",mantequilla:"Mantequilla y margarina",postre:"Postres",otros:"Otros"}],
@@ -106,12 +135,12 @@ function tarjeta({visibles,diferencia,completas}) {
     const web=iguales.every(o=>o.p.disponibilidad==="publicado");
     datos.append(nodo("small",tienda+(web?" · Stock local sin confirmar":"")));
   }
-  if(fresca && mejor?.p.precioKilo){
-    const referencia=nodo("small",moneda.format(mejor.p.precioKilo)+" / kg");
+  if(fresca && (mejor?.p.precioKilo || mejor?.p.precioUnidad)){
+    const referencia=nodo("small",moneda.format(mejor.p.precioKilo || mejor.p.precioUnidad)+(mejor.p.precioKilo?" / kg":" / unidad"));
     referencia.className="precio-litro";
     datos.append(referencia);
   }
-  if(fresca && mejor && !mejor.p.precioKilo && !mejor.p.precioLitro)datos.append(nodo("small","Sin medida comparable"));
+  if(fresca && mejor && !mejor.p.precioUnidad && !mejor.p.precioKilo && !mejor.p.precioLitro)datos.append(nodo("small","Sin medida comparable"));
   const porLitro=comprables.filter(o=>o.p.precioLitro>0).sort((a,b)=>a.p.precioLitro-b.p.precioLitro)[0];
   if(porLitro && (el("orden").value==="litro" || enSeccion)){
     const referencia=nodo("small",moneda.format(porLitro.p.precioLitro)+" / litro"+(porLitro.i!==mejor.i?" · "+tiendas[porLitro.i]:""));
@@ -126,8 +155,8 @@ function tarjeta({visibles,diferencia,completas}) {
     for(const {p,i} of comprables){
       const fila=nodo("div");
       fila.append(nodo("span",tiendas[i]),nodo("b",moneda.format(p.precio)));
-      if(fresca && comprables.length>1 && (p.precioKilo || p.precioLitro)){
-        const medida=nodo("small",moneda.format(p.precioKilo || p.precioLitro)+(p.precioKilo?" / kg":" / litro"));
+      if(fresca && comprables.length>1 && (p.precioKilo || p.precioLitro || p.precioUnidad)){
+        const medida=nodo("small",moneda.format(p.precioKilo || p.precioLitro || p.precioUnidad)+(p.precioKilo?" / kg":p.precioLitro?" / litro":" / unidad"));
         medida.className="medida";
         fila.append(medida);
       }
@@ -205,6 +234,7 @@ function abrirDetalle(producto,presentes){
     const nombre=nodo("a",tiendas[i]);
     nombre.href=p.url; nombre.target="_blank"; nombre.rel="noopener";
     bloque.append(nombre,nodo("b",disponible(p)?moneda.format(p.precio):"Sin oferta"));
+    if(disponible(p)&&p.precioUnidad>0)bloque.append(nodo("small",moneda.format(p.precioUnidad)+" / unidad · Calculado"));
     if(disponible(p)&&p.precioKilo>0)bloque.append(nodo("small",moneda.format(p.precioKilo)+" / kg · Calculado"));
     if(disponible(p)&&p.precioLitro>0) bloque.append(nodo("small",moneda.format(p.precioLitro)+" / litro · "+(p.precioLitroPublicado?"Publicado":"Calculado")));
     bloque.append(nodo("small",({publicado:"Precio web · Stock local sin confirmar",disponible:"Disponible",agotado:"Agotado",desconocida:"Sin confirmar"})[p.disponibilidad]+" · "+fecha.format(new Date(p.observadoEn))));
@@ -581,9 +611,11 @@ async function mostrar(){
     if(d.formatos.includes(formato))el("formato").value=formato;
     contarFiltros();
     el("lista").replaceChildren(...d.filas.map(tarjeta));
-    el("estado").textContent=d.total?d.total.toLocaleString("es-CL")+" productos"+(fresca && ["kilo","litro"].includes(el("orden").value)?" · Solo con "+(el("orden").value==="kilo"?"peso":"volumen")+" indicado":""):
+    el("estado").textContent=d.total?d.total.toLocaleString("es-CL")+" productos"+(fresca?({kilo:" · Con peso indicado",litro:" · Con volumen indicado",unidad:" · Con cantidad indicada"}[el("orden").value]??""):""):
       soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":
       enSeccion && el("rebaja").value==="1"?"Sin bajas verificadas en los últimos 14 días con estos filtros. Desactiva Rebajas para ver todos los precios.":
+      fresca && ["litro","kilo","unidad"].includes(el("orden").value)?
+        "Sin productos para comparar por "+el("orden").value+" con estos filtros. Elige «Comparables primero» para ver todos los formatos.":
       "Sin resultados. Prueba con otros filtros.";
     el("pagina").textContent=d.paginas?pagina+" de "+d.paginas:"";
     el("anterior").disabled=pagina===1;
@@ -677,9 +709,10 @@ if(enSeccion){
   const orden=el("orden");
   if(fresca){
     const litro=orden.querySelector('[value="litro"]');
-    if(claveSeccion==="lacteos")litro.textContent="Menor precio por litro";
+    if(["lacteos","limpieza","congelados"].includes(claveSeccion))litro.textContent="Menor precio por litro";
     else litro.remove();
     orden.add(new Option("Menor precio por kg","kilo"));
+    if(claveSeccion==="limpieza")orden.add(new Option("Menor precio por unidad","unidad"));
   }else{
     orden.add(new Option("Menor precio por unidad","unidad"));
     orden.querySelector('[value="litro"]').defaultSelected=true;

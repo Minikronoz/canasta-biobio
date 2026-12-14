@@ -318,3 +318,36 @@ test("Los productos ajenos al pasillo siguen disponibles en Todo",()=>{
   for(const c of ["lacteos","quesos","cecinas"])assert.equal(consultar(g,new URLSearchParams("categoria="+c)).total,0);
   assert.equal(consultar(g,new URLSearchParams()).total,4);
 });
+
+test("Carnes combina especie, corte y conservación sin inventar el peso a granel",()=>{
+  const a=["Pechuga de pollo congelada 800 g","Pechuga de pavo kg","Lomo vacuno 1 kg aprox.","Camarón 500 g","Salmón filete 250 g"];
+  assert.equal(seccion("carnes",a,"tipo=pollo&corte=pechuga&conservacion=congelado&orden=kilo").filas[0].kilo,1500);
+  assert.equal(seccion("carnes",a,"orden=kilo").total,3);
+  assert.equal(seccion("carnes",a,"tipo=mariscos").total,1);
+  assert.equal(seccion("carnes",a,"tipo=pescado").total,1);
+});
+test("Limpieza separa unidades, kilos y litros incluso con dimensiones y concentrados",()=>{
+  const a=["Bolsas de basura 50 x 70 cm 10 un.","Cloro líquido 2 kg","Detergente líquido concentrado Doypack 1,5 L","Papel higiénico 50 m 12 rollos","Pack 2 x 10 un"];
+  assert.deepEqual(seccion("limpieza",a,"orden=unidad").filas.map(f=>f.unidad),[100,120]);
+  assert.equal(seccion("limpieza",a,"orden=kilo").filas[0].kilo,600);
+  assert.equal(seccion("limpieza",a,"tipo=detergente&presentacion=liquido&concentracion=concentrado&recarga=si&orden=litro").filas[0].litro,800);
+});
+test("Congelados distingue volumen, peso por porción y peso neto total",()=>{
+  const a=["Helado 1.5 L","Pack Helado 4 un de 60 g","Hamburguesa de vacuno 10 un bolsa 900 g","Papas pre fritas 2 kg"];
+  assert.equal(seccion("congelados",a,"tipo=helados&orden=litro").filas[0].litro,800);
+  assert.equal(seccion("congelados",a,"tipo=helados&presentacion=pack&orden=kilo").filas[0].kilo,5000);
+  assert.equal(seccion("congelados",a,"tipo=hamburguesas&orden=kilo").filas[0].kilo,1333);
+  assert.equal(seccion("congelados",a,"preparacion=prefrito").total,1);
+});
+
+test("Carnes distingue el calibre de los camarones del peso y excluye accesorios",()=>{
+  const nombres=["Camarón 8/12 kg","Camarón 16/20 500 g","Carbón premium 2.5 kg","Afilador de cuchillo"];
+  assert.equal(seccion("carnes",nombres).total,2);
+  assert.deepEqual(seccion("carnes",nombres,"orden=kilo").filas.map(f=>f.kilo),[2400]);
+});
+test("El filtro de un mismo artículo se adapta al pasillo de cada cadena",()=>{
+  const a=fresco("carnes","Salmón congelado 500 g");
+  const g=agrupar([[a],[{...a,id:"otra",categoria:"congelados"}]]);
+  assert.equal(consultar(g,new URLSearchParams("categoria=congelados&tipo=mar")).total,1);
+  assert.equal(consultar(g,new URLSearchParams("categoria=carnes&tipo=pescado")).total,1);
+});
