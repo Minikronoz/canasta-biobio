@@ -1,3 +1,4 @@
+import {runInNewContext} from "node:vm";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {agrupar,consultar,destacados,paginaDestacada,tiendas} from "../src/catalogo.ts";
@@ -350,4 +351,34 @@ test("El filtro de un mismo artículo se adapta al pasillo de cada cadena",()=>{
   const g=agrupar([[a],[{...a,id:"otra",categoria:"congelados"}]]);
   assert.equal(consultar(g,new URLSearchParams("categoria=congelados&tipo=mar")).total,1);
   assert.equal(consultar(g,new URLSearchParams("categoria=carnes&tipo=pescado")).total,1);
+});
+
+// Ejecutar el mismo código clásico que carga el navegador sin crear un DOM.
+const planificar = runInNewContext(readFileSync(new URL("../public/canasta.js",import.meta.url),"utf8")+"\nplanificarCompra");
+const canalesPlan = ["Local A","Local B","Web C"].map((tienda,i)=>({tienda,i,web:i===2}));
+const calcularPlan=(filas,limite=2,canales=canalesPlan)=>planificar(filas.map((costos,i)=>({nombre:"Producto "+i,cantidad:1,costos})),canales,limite);
+test("La canasta óptima compara todos los pares y la referencia completa más barata",()=>{
+  const costos=[[100,500,300],[300,100,500],[500,300,100]];
+  const par=calcularPlan(costos);
+  assert.equal(par.mejor.total,500);
+  assert.equal(par.individual.total,900);
+  assert.equal(par.mejor.webs,0);
+  assert.equal(par.mejor.tiendas.reduce((s,c)=>s+c.subtotal,0),500);
+  assert.equal(calcularPlan(costos,3).mejor.total,300);
+});
+test("Una opción incompleta no genera ahorro ni se ofrece como compra completa",()=>{
+  const costos=[[100,null,null],[null,200,null],[null,null,300]];
+  assert.equal(calcularPlan(costos).mejor,null);
+  const todo=calcularPlan(costos,3);
+  assert.equal(todo.individual,null);
+  assert.equal(todo.mejor.total,600);
+  const local=calcularPlan(costos,2,canalesPlan.slice(0,2));
+  assert.equal(local.faltantes[0].nombre,"Producto 2");
+  assert.ok(!local.mejor);
+});
+test("A igual precio se prefiere una sola tienda y luego el retiro",()=>{
+  const r=calcularPlan([[100,100,100],[null,200,200]]);
+  assert.equal(r.mejor.tiendas.length,1);
+  assert.equal(r.mejor.tiendas[0].tienda,"Local B");
+  assert.equal(r.individual.total,300);
 });

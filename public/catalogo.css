@@ -324,3 +324,21 @@ body:has(#explorar[open]){overflow:hidden}
 .barra-seccion.congelados{background:#e5edfe}
 .congelados svg{color:#bcd4ff}
 @media(max-width:380px){.barra-seccion.congelados h1{font-size:28px}}
+
+#plan-canasta {margin:18px 0;padding:15px;border-radius:16px;background:#eaf4e1;color:var(--pino);overflow-wrap:anywhere}
+#plan-canasta h3 {margin:0 0 12px;font-size:17px}
+.opciones-plan {display:flex;flex-wrap:wrap;align-items:end;gap:6px 12px;margin-bottom:6px}
+.opciones-plan label {min-width:0;flex:1 1 132px}
+.opciones-plan select {font-size:14px;width:100%;padding:8px}
+.opciones-plan label:last-child {display:flex;align-items:center;min-height:39px}
+.opciones-plan input {height:18px;width:18px;accent-color:var(--pino);margin:0}
+#plan-canasta small {font-size:12px;line-height:1.45;display:block}
+#resultado-plan {border-top:1px solid #c9dbc0;margin-top:12px;padding-top:12px;display:grid;gap:6px;font-size:14px}
+#resultado-plan p {margin:0}
+.total-plan,#resultado-plan details div {display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.total-plan strong {font-size:24px}
+#resultado-plan details {background:white;border-radius:10px;padding:10px 12px;margin:4px 0;font-size:13px}
+#resultado-plan summary {cursor:pointer;font-weight:650}
+#resultado-plan details div {padding:5px 0}
+#resultado-plan details div:has(b) {margin-top:10px;border-top:1px solid #d5e4d0;padding-top:10px}
+#resultado-plan details div>*:last-child {white-space:nowrap}
