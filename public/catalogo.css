@@ -367,3 +367,44 @@ body:has(#explorar[open]){overflow:hidden}
  .indicador-precio{padding:6px 7px;font-size:11px}
  .indicador-precio span:first-child{font-size:12px}
 }
+
+.canasta-cabecera h2{font-size:clamp(21px,6vw,26px)}
+#cerrar-canasta{flex:none}
+#presupuesto-lista{background:#eef4ea;border-radius:15px;padding:14px;margin:14px 0 10px}
+.fila-limite,.fila-gasto{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fila-limite label{font-size:14px;font-weight:650;gap:2px}
+.fila-limite small{font-size:12px;font-weight:400}
+.importe{display:flex;align-items:center;gap:4px;background:white;border:1px solid #97ae9f;border-radius:10px;width:46%;padding:0 10px}
+.importe:focus-within{outline:2px solid var(--pino)}
+#presupuesto{font-size:16px;text-align:right;width:100%;border:0;padding:9px 0;outline:0}
+.fila-gasto{margin-top:14px;font-size:14px;flex-wrap:wrap}
+#gasto-lista{font-size:21px;overflow-wrap:anywhere}
+#avance-lista{accent-color:#258259;display:block;height:10px;width:100%;margin:6px 0}
+#avance-lista[hidden]{display:none}
+#saldo-lista,#estado-exportar{font-size:13px;margin:5px 0 0;line-height:1.4}
+#presupuesto-lista.excedido{background:#ffebe5;color:#853324}
+.excedido #avance-lista{accent-color:#b3482a}
+.excedido #saldo-lista{font-weight:700}
+#exportar-lista:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#exportar-lista button{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 4px;font-weight:600;font-size:13px;min-height:42px}
+#exportar-lista svg{width:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#whatsapp-lista,#enlace-whatsapp{background:var(--pino);color:white}
+#compartir-lista{width:min(92vw,440px);border:none;border-radius:18px;color:var(--pino);padding:20px;max-height:88dvh;font-size:14px}
+#compartir-lista::backdrop{background:#0f302c80}
+#compartir-lista h2{font-size:20px;margin:0}
+#compartir-lista p{line-height:1.45}
+#mensaje-lista{width:100%;height:min(38dvh,320px);resize:vertical;border-radius:10px;border:1px solid #cbdbcd;background:#f7f9f5;color:inherit;font:inherit;line-height:1.5;padding:12px}
+#compartir-lista>div{display:flex;gap:6px;flex-wrap:wrap}
+#compartir-lista button,#enlace-whatsapp{flex:auto;padding:11px 7px;border-radius:9px;text-align:center}
+@media(max-width:380px){
+ .canasta-cabecera{padding:14px}
+ .canasta-cuerpo{padding:0 12px 24px}
+ #acciones-canasta:not([hidden]){padding:4px 12px}
+ #exportar-lista button{font-size:12px}
+ .fila-limite label{font-size:13px}
+}
+
+@media(max-width:540px){
+ .barra-detector:has(option[value="ofertas"]:checked)>*{grid-column:1/-1}
+ .barra-detector:has(option[value="ofertas"]:checked) summary{min-height:28px}
+}

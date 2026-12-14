@@ -245,7 +245,8 @@ function controlCantidad(producto, editable=false){
 function ajustarYConfirmar(producto,cambio){
   cambiarCantidad(producto,cambio);
   if(el("canasta").open)return;
-  const mensaje=el("aviso-canasta").textContent;
+  const exceso=el("presupuesto-lista").classList.contains("excedido");
+  const mensaje=el("aviso-canasta").textContent+(exceso?" · "+el("saldo-lista").textContent:"");
   if(explorar.open){avisarExtra(mensaje);return}
   clearTimeout(ocultarMensaje);
   el("confirmacion").textContent=mensaje;

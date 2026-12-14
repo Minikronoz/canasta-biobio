@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/canasta.js"></script><script defer src="/comparar.js"></script></head>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/lista.js"></script><script defer src="/canasta.js"></script><script defer src="/comparar.js"></script></head>
 <body class="inicio">
 <header><div class="wrap brand"><img src="/icon.svg" width="39" height="39" alt=""><a href="/">Canasta Biobío</a>
 <a class="directorio-link" href="/sucursales.html">Sucursales</a>
-<button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi canasta <span id="cantidad-canasta">0</span></button></div></header>
+<button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi lista de compras <span id="cantidad-canasta">0</span></button></div></header>
 <main class="wrap">
 <div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara tu compra</h1>
 <p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
@@ -98,14 +98,29 @@
 </template>
 <div id="aviso" role="status"></div><div id="bajas" hidden role="status"></div>
 <dialog id="canasta" aria-labelledby="titulo-canasta">
-  <div class="canasta-cabecera"><h2 id="titulo-canasta">Mi canasta</h2><button id="cerrar-canasta" aria-label="Cerrar mi canasta" autofocus>×</button></div>
+  <div class="canasta-cabecera"><h2 id="titulo-canasta">Mi lista de compras</h2><button id="cerrar-canasta" aria-label="Cerrar mi lista" autofocus>×</button></div>
   <div id="acciones-canasta" hidden>
     <span id="resumen-unidades"></span>
-    <button type="button" id="vaciar-canasta" aria-haspopup="dialog" aria-controls="confirmar-vaciado">Vaciar canasta</button>
+    <button type="button" id="vaciar-canasta" aria-haspopup="dialog" aria-controls="confirmar-vaciado">Vaciar lista</button>
   </div>
-  <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p><ul id="lineas-canasta"></ul>
+  <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p>
+    <section id="presupuesto-lista" aria-label="Presupuesto de la lista">
+      <div class="fila-limite">
+        <label for="presupuesto">Presupuesto máximo <small>Opcional · CLP</small></label>
+        <div class="importe"><span aria-hidden="true">$</span><input type="text" id="presupuesto" inputmode="numeric" autocomplete="off" placeholder="Sin límite" aria-describedby="saldo-lista"></div>
+      </div>
+      <div class="fila-gasto"><span>Gasto estimado</span><strong id="gasto-lista"></strong></div>
+      <progress id="avance-lista" aria-label="Presupuesto utilizado" hidden></progress>
+      <div id="saldo-lista" role="status"></div>
+    </section>
+    <div id="exportar-lista" hidden>
+      <button type="button" id="pdf-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Descargar PDF</button>
+      <button type="button" id="whatsapp-lista" aria-haspopup="dialog" aria-controls="compartir-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18 3 22l6-2a9 9 0 1 0-4-2Z M8 8q1 6 8 7"/></svg>WhatsApp</button>
+    </div>
+    <p id="estado-exportar" role="status"></p>
+    <ul id="lineas-canasta"></ul>
     <section id="plan-canasta" hidden aria-labelledby="titulo-plan">
-      <h3 id="titulo-plan">Canasta inteligente</h3>
+      <h3 id="titulo-plan">Dónde conviene comprar</h3>
       <div class="opciones-plan">
         <label>Combinar tiendas
           <select id="plan-limite"><option value="2">Hasta 2 tiendas</option><option value="todas">Sin límite</option></select>
@@ -115,10 +130,18 @@
       <small id="alcance-plan"></small>
       <div id="resultado-plan" aria-live="polite"></div>
     </section>
-    <h3 id="titulo-totales" hidden>Comparar totales</h3><div id="totales-canasta"></div></div>
+    <h3 id="titulo-totales" hidden>Gasto estimado por tienda</h3><div id="totales-canasta"></div></div>
+</dialog>
+<dialog id="compartir-lista" aria-labelledby="titulo-compartir">
+  <h2 id="titulo-compartir">Compartir mi lista</h2>
+  <p>Revisa el mensaje. Tú eliges el contacto y confirmas el envío en WhatsApp. Tu presupuesto queda fuera del mensaje.</p>
+  <textarea id="mensaje-lista" aria-label="Vista previa del mensaje" readonly></textarea>
+  <p id="estado-compartir" role="status"></p>
+  <div><button id="cerrar-compartir" autofocus>Volver</button><button id="copiar-lista">Copiar</button>
+    <a id="enlace-whatsapp" target="_blank" rel="noopener noreferrer">Abrir WhatsApp ↗</a></div>
 </dialog>
 <dialog id="confirmar-vaciado" aria-labelledby="titulo-vaciado" aria-describedby="mensaje-vaciado">
-  <h2 id="titulo-vaciado">¿Vaciar la canasta?</h2>
+  <h2 id="titulo-vaciado">¿Vaciar la lista?</h2>
   <p id="mensaje-vaciado"></p>
   <div>
     <button type="button" id="cancelar-vaciado" autofocus>Cancelar</button>
@@ -150,7 +173,7 @@
   </details>
   <select id="detector" aria-label="Detector de ofertas">
     <option value="">Todos los precios</option>
-    <option value="ofertas">Ofertas reales</option>
+    <option value="ofertas">Oportunidades de ahorro</option>
     <option value="minimo">Mínimos</option>
     <option value="habitual">Precio habitual</option>
     <option value="alto">Precio alto</option>
@@ -200,6 +223,6 @@
 <nav id="movil" aria-label="Navegación del catálogo">
   <button id="inicio-movil" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Catálogo</button>
   <button id="fav-movil" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 21 3.5 12C-2 5 7 0 12 6c5-6 14-1 8.5 6Z"/></svg>Favoritos</button>
-  <button id="cesta-movil" aria-haspopup="dialog" aria-controls="canasta" disabled><svg viewBox="0 0 24 24"><path d="M2 9h20l-3 12H5ZM6 9l5-7m7 7-5-7M10 13v4m4-4v4"/></svg>Canasta<span hidden id="unidades"></span></button>
+  <button id="cesta-movil" aria-haspopup="dialog" aria-controls="canasta" disabled><svg viewBox="0 0 24 24"><path d="M2 9h20l-3 12H5ZM6 9l5-7m7 7-5-7M10 13v4m4-4v4"/></svg>Mi lista<span hidden id="unidades"></span></button>
   <a href="/referencia.html"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>Informe</a>
 </nav><dialog id="historial" aria-labelledby="titulo-historial"><form method="dialog"><button aria-label="Cerrar historial">Cerrar</button></form><h2 id="titulo-historial"></h2><p id="resumen-historial" aria-live="polite"></p><div class="grafico"><canvas id="serie" aria-label="Evolución del precio observado en pesos chilenos" role="img"></canvas></div></dialog></body></html>
