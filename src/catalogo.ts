@@ -5,7 +5,7 @@ export const tiendas = [
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
  ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"]
 ] as const;
-export type Oferta = {precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
+export type Oferta = {precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const conPrecio = (p:Oferta|null):p is Oferta => !!p && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
@@ -82,8 +82,8 @@ export function agrupar(catalogos:Oferta[][]) {
       formato=m?m.base+":"+m.total:"";
       ofertas=ofertas.map(p=>{
         if(!p)return null;
-        const valor=m && p.precio?Math.round(p.precio*1000/m.total):null;
-        return {...p,precioKilo:m?.base==="g"?valor:null,precioLitro:m?.base==="ml"?valor:null,precioLitroPublicado:null};
+        const valor=m && p.precio?Math.round(p.precio*(m.base==="un"?1:1000)/m.total):null;
+        return {...p,precioUnidad:m?.base==="un"?valor:null,precioKilo:m?.base==="g"?valor:null,precioLitro:m?.base==="ml"?valor:null,precioLitroPublicado:null};
       });
     }
     filas.push({fresco,ofertas, formato, busqueda:texto(producto.nombre+" "+(producto.marca??""))});
@@ -122,7 +122,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const tipo=q.get("tipo"),gas=q.get("gas"),azucar=q.get("azucar"),retorno=q.get("retorno");
   const estilo=q.get("estilo"), alcohol=q.get("alcohol"), envase=q.get("envase"), pack=q.get("pack");
   const esFresco=frescos.includes(categoria??"");
-  const criterios=["tipo","venta","corte","lactosa","grasa","carne","preparacion"].filter(k=>q.get(k));
+  const criterios=["tipo","venta","corte","lactosa","grasa","carne","preparacion","conservacion","presentacion","recarga","concentracion"].filter(k=>q.get(k));
   const soloBajas=q.get("rebaja")==="1";
   const tamanos=new Set<number>();
   const palabras=texto(q.get("buscar")).split(/\s+/);
@@ -141,8 +141,10 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     const producto=ofertas.find(Boolean);
     if(!producto || (categoria && !ofertas.some(p=>pertenece(p,categoria))))continue;
     if(esFresco){
-      const f=grupo.fresco;
+      // Un mismo producto puede estar en Carnes y Congelados según la tienda.
+      const f=grupo.fresco?.categoria===categoria?grupo.fresco:fichaFresco(categoria!,texto(producto.nombre));
       if(!f || criterios.some(k=>f.filtros[k]!==q.get(k)))continue;
+      if(orden==="unidad" && f.medida?.base!=="un")continue;
       if(orden==="kilo" && f.medida?.base!=="g")continue;
       if(orden==="litro" && f.medida?.base!=="ml")continue;
     }
@@ -161,7 +163,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     if(producto.marca)marcas.set(texto(producto.marca),producto.marca.trim());
     const kilo=orden==="kilo"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioKilo || Infinity)):Infinity;
     const litro=orden==="litro"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioLitro || Infinity)):Infinity;
-    const unidad=orden==="unidad"?Math.min(...ofertas.filter(conPrecio).map(p=>p.bebida?.precioUnidad??Infinity)):Infinity;
+    const unidad=orden==="unidad"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioUnidad??p.bebida?.precioUnidad??Infinity)):Infinity;
     filas.push({producto,ofertas,precio,diferencia,kilo,litro,unidad,formato:grupo.formato,completas:grupo.ofertas});
   }
   const marca=texto(q.get("marca"));
