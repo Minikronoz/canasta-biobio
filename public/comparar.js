@@ -118,7 +118,31 @@ function botonFavorito(producto,completas){
   return fav;
 }
 
-function tarjeta({visibles,diferencia,completas}) {
+const estadosPrecio={minimo:"Mínimo histórico",bajo:"Bajo el promedio",habitual:"Precio habitual",alto:"Precio alto"};
+function indicadorPrecio(p,detalle=false){
+  const d=p.detector;
+  if(!d || !disponible(p))return null;
+  if(d.estado==="antiguo" || d.estado==="insuficiente"){
+    if(!detalle)return null;
+    return nodo("small",d.estado==="antiguo"?"Última lectura hace más de dos días.":"Faltan datos para comparar con dos días previos.");
+  }
+  if(!detalle && d.estado==="habitual" && !el("detector").value && el("orden").value!=="descuento")return null;
+  const bloque=nodo("div");
+  bloque.className="indicador-precio "+d.estado;
+  const porcentaje=Math.abs(d.variacion).toLocaleString("es-CL",{maximumFractionDigits:1})+" %";
+  const etiqueta=nodo("span",estadosPrecio[d.estado]);
+  const cambio=d.variacion===0?"Sin variación":(d.variacion<0?"−":"+")+porcentaje;
+  bloque.append(etiqueta,nodo("span",cambio+" vs. promedio"));
+  if(detalle){
+    bloque.append(nodo("span","Promedio "+moneda.format(d.promedio)+" · "+d.dias+" días con precio en los 30 anteriores"));
+    bloque.append(nodo("span","Mínimo registrado "+moneda.format(d.minimo)));
+  }else{
+    bloque.append(nodo("span",fechaBreve(p.observadoEn)+" · Prom. "+moneda.format(d.promedio)));
+  }
+  return bloque;
+}
+
+function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const ofertas=completas.map((p,i)=>visibles[i]?p:null);
   const producto=ofertas.find(Boolean);
   const ficha=nodo("article"), foto=nodo("div"), datos=nodo("div");
@@ -127,14 +151,17 @@ function tarjeta({visibles,diferencia,completas}) {
   datos.append(nodo("small",producto.marca || tiendas[ofertas.findIndex(p=>p?.id===producto.id)]),nodo("h2",producto.nombre));
   const presentes = ofertas.map((p,i)=>({p,i})).filter(o=>o.p);
   const comprables = presentes.filter(o=>disponible(o.p)).sort((a,b)=>a.p.precio-b.p.precio);
-  const mejor = comprables[0];
+  const empatadas=comprables.filter(o=>o.p.precio===comprables[0].p.precio);
+  const mejor=empatadas.sort((a,b)=>(a.p.detector?.variacion??Infinity)-(b.p.detector?.variacion??Infinity))[0];
+  const indicador=mejor && indicadorPrecio(mejor.p);
   datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : "Sin precio"));
   if(mejor){
     const iguales=comprables.filter(o=>o.p.precio===mejor.p.precio);
-    const tienda=iguales.length>1?"Mismo precio en "+iguales.length+" ofertas":tiendas[mejor.i];
-    const web=iguales.every(o=>o.p.disponibilidad==="publicado");
+    const tienda=iguales.length>1 && !indicador?"Mismo precio en "+iguales.length+" ofertas":tiendas[mejor.i];
+    const web=indicador?mejor.p.disponibilidad==="publicado":iguales.every(o=>o.p.disponibilidad==="publicado");
     datos.append(nodo("small",tienda+(web?" · Stock local sin confirmar":"")));
   }
+  if(indicador)datos.append(indicador);
   if(fresca && (mejor?.p.precioKilo || mejor?.p.precioUnidad)){
     const referencia=nodo("small",moneda.format(mejor.p.precioKilo || mejor.p.precioUnidad)+(mejor.p.precioKilo?" / kg":" / unidad"));
     referencia.className="precio-litro";
@@ -172,9 +199,10 @@ function tarjeta({visibles,diferencia,completas}) {
   if(diferencia>0){const ahorro=nodo("span","Ahorra "+moneda.format(diferencia));ahorro.className="ahorro";foto.append(ahorro)}
   if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
 
-  const comparar=nodo("button", "Ver precios ("+presentes.length+")");
+  const paraDetalle=seleccionadas?completas.map((p,i)=>({p,i})).filter(o=>o.p && seleccionadas.has(origenes[o.i])):presentes;
+  const comparar=nodo("button", "Ver precios ("+paraDetalle.length+")");
   comparar.setAttribute("aria-haspopup","dialog");
-  comparar.onclick=()=>abrirDetalle(producto,presentes);
+  comparar.onclick=()=>abrirDetalle(producto,paraDetalle);
   const acciones=nodo("div"); acciones.className="acciones";
   acciones.append(comparar,controlCantidad(producto));
   datos.append(acciones);
@@ -238,6 +266,8 @@ function abrirDetalle(producto,presentes){
     if(disponible(p)&&p.precioKilo>0)bloque.append(nodo("small",moneda.format(p.precioKilo)+" / kg · Calculado"));
     if(disponible(p)&&p.precioLitro>0) bloque.append(nodo("small",moneda.format(p.precioLitro)+" / litro · "+(p.precioLitroPublicado?"Publicado":"Calculado")));
     bloque.append(nodo("small",({publicado:"Precio web · Stock local sin confirmar",disponible:"Disponible",agotado:"Agotado",desconocida:"Sin confirmar"})[p.disponibilidad]+" · "+fecha.format(new Date(p.observadoEn))));
+    const indicador=indicadorPrecio(p,true);
+    if(indicador)bloque.append(indicador);
     detalle.append(bloque);
   });
   const historial=el("ver-historial");
@@ -319,7 +349,7 @@ function contarFiltros(){
     btn.setAttribute("aria-pressed",String(el(btn.dataset.filtro).value===btn.value));
   }
   const cantidad=[...filtrosSeccion.map(id=>el(id).value),el("marca").value.trim(),el("formato").value,
-    el("cobertura").value!=="todos",el("tiendas").querySelector("label:not([hidden]) input:not(:checked)")].filter(Boolean).length;
+    el("detector").value,el("cobertura").value!=="todos",el("tiendas").querySelector("label:not([hidden]) input:not(:checked)")].filter(Boolean).length;
   el("activos").hidden=!cantidad;
   el("activos").textContent=String(cantidad);
 }
@@ -573,7 +603,7 @@ async function mostrar(){
   contarFiltros();
   const actual=++turno;
   const q=new URLSearchParams({pagina,categoria});
-  for(const id of ["buscar","marca","formato","orden","cobertura",...filtrosSeccion])q.set(id,el(id).value);
+  for(const id of ["buscar","marca","formato","orden","cobertura","detector",...filtrosSeccion])q.set(id,el(id).value);
   if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
   if(!soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
     q.set("portada","1");
@@ -610,9 +640,11 @@ async function mostrar(){
     el("formato").replaceChildren(new Option("Todos los formatos",""),...d.formatos.map(f=>new Option(etiquetaFormato(f),f)));
     if(d.formatos.includes(formato))el("formato").value=formato;
     contarFiltros();
-    el("lista").replaceChildren(...d.filas.map(tarjeta));
+    const seleccionadas=q.get("detector")?new Set((q.get("tiendas")??origenes.join(",")).split(",")):null;
+    el("lista").replaceChildren(...d.filas.map(f=>tarjeta(f,seleccionadas)));
     el("estado").textContent=d.total?d.total.toLocaleString("es-CL")+" productos"+(fresca?({kilo:" · Con peso indicado",litro:" · Con volumen indicado",unidad:" · Con cantidad indicada"}[el("orden").value]??""):""):
       soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":
+      el("detector").value?"Sin coincidencias con este historial y los filtros elegidos. Prueba «Todos los precios».":
       enSeccion && el("rebaja").value==="1"?"Sin bajas verificadas en los últimos 14 días con estos filtros. Desactiva Rebajas para ver todos los precios.":
       fresca && ["litro","kilo","unidad"].includes(el("orden").value)?
         "Sin productos para comparar por "+el("orden").value+" con estos filtros. Elige «Comparables primero» para ver todos los formatos.":
@@ -647,6 +679,12 @@ el("inicio-movil").onclick=()=>enSeccion?location.assign("/"):navegar(false);
 el("filtros").onsubmit=e=>e.preventDefault();
 el("filtros").oninput=e=>{
   cerrarLista();
+  if(e.target===el("detector")){
+    const orden=el("orden");
+    if(["minimo","ofertas"].includes(e.target.value)){
+      if(orden.value==="comparables")orden.value="descuento";
+    }else if(orden.value==="descuento")orden.value="comparables";
+  }
   if(e.target===campo){el("marca").value="";permitirLista=true}
   if(!["orden","formato"].includes(e.target.id))el("formato").value="";
   clearTimeout(timer);turno++;pagina=1;

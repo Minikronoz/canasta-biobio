@@ -1,3 +1,4 @@
+import {diasAntes,evaluarPrecio,type Lectura} from "./detector.js";
 import {frescos} from "./frescos.js";
 import {rateLimit} from "express-rate-limit";
 import { verificarPerfil } from "./permisos.js";
@@ -101,35 +102,39 @@ const fuentes = tiendas.map(t=>t[0]);
 const web = (origen:string) => origen==="web"?"jumbo":origen.replace(/-web$/,"");
 async function cargar(){
   if (!cliente) throw new Error("Falta la conexión");
-  const inicio=new Date(diaChile(new Date()));
-  inicio.setUTCDate(inicio.getUTCDate()-13);
-  const desde=inicio.toISOString().slice(0,10);
+  const hoy=diaChile(new Date());
+  const desde=diasAntes(hoy,13);
+  const inicioSerie=diasAntes(hoy,32);
   const lotes = await Promise.all(["hualpen","collao","web"].map(async origen=>{
     const sucursalId=sucursales.get(origen);
     const filtro=sucursalId?{alcance:"sucursal",sucursalId}:{alcance:"web",sucursalId:null};
-    return await cliente.db("canasta_biobio").collection("observaciones").aggregate<Oferta & {cadena:string;precioLitroPublicado:number|null}>([
+    return await cliente.db("canasta_biobio").collection("observaciones").aggregate<Oferta & {serie:Lectura[];minimo:number|null;cadena:string;precioLitroPublicado:number|null}>([
       { $match: filtro },
       // Consolidar primero los días chilenos con más de una lectura anterior al índice diario.
       { $project: { productoId:1, fecha:fechaLocal, dia:1, observadoEn:1, categoria:1,
           precioCLP:1, precioLitroPublicado:1, disponibilidad:1 } },
-      // Para productos sin lecturas recientes basta conservar el último registro antiguo.
-      { $group: { _id: {producto:"$productoId",dia:{$cond:[{$gte:["$fecha",desde]},"$fecha",null]}}, obs: { $top: {
+      // Mantener los días antiguos para calcular el mínimo de todo el historial.
+      { $group: { _id: {producto:"$productoId",dia:"$fecha"}, obs: { $top: {
           sortBy:{fecha:-1,dia:-1,observadoEn:-1,_id:-1},
           output:{dia:"$fecha",categoria:"$categoria",precioCLP:"$precioCLP",
             precioLitroPublicado:"$precioLitroPublicado",disponibilidad:"$disponibilidad"}
       } } } },
       // Primera lectura con stock de los últimos 14 días y última lectura, incluso si se agotó.
-      { $set: { valida: { $and: [
-        {$gte:["$_id.dia",desde]}, {$eq:["$obs.disponibilidad","disponible"]}, {$gt:["$obs.precioCLP",0]}
+      { $set: { conPrecio: { $and: [
+        {$eq:["$obs.disponibilidad","disponible"]}, {$isNumber:"$obs.precioCLP"}, {$gt:["$obs.precioCLP",0]}
       ] } } },
+      { $set: { valida: {$and:["$conPrecio",{$gte:["$_id.dia",desde]}]} } },
       { $group: { _id:"$_id.producto",
+        minimo:{$min:{$cond:["$conPrecio","$obs.precioCLP",null]}},
+        serie:{$push:{$cond:[{$and:["$conPrecio",{$gte:["$_id.dia",inicioSerie]}]},
+          {dia:"$_id.dia",precio:"$obs.precioCLP"},"$$REMOVE"]}},
         obs:{$top:{sortBy:{"_id.dia":-1},output:"$obs"}},
         previo:{$top:{sortBy:{valida:-1,"_id.dia":1},output:{$cond:["$valida","$obs",null]}}}
       } },
       { $lookup: { from: "productos", localField: "_id", foreignField: "_id", as: "producto" } },
       { $unwind: "$producto" },
 
-      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", categoria:{$ifNull:["$obs.categoria","despensa"]}, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
+      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", serie:1, minimo:1, categoria:{$ifNull:["$obs.categoria","despensa"]}, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
         anterior: {$cond:[{$eq:["$previo.disponibilidad","disponible"]},
           {dia:"$previo.dia",precio:"$previo.precioCLP"},null]},
         precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
@@ -139,7 +144,8 @@ async function cargar(){
   const porOrigen=new Map<string,Oferta[]>();
   for(const [i,lote] of lotes.entries()){
     lote.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es") || a.url.localeCompare(b.url));
-    for(const p of lote){
+    for(const {minimo,serie,...p} of lote){
+      if(p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
       const origen=i===2?p["cadena"]+"-web":fuentes[i]!;
       const fila={...p, disponibilidad:i===2 && p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
         precioLitro:p["precioLitroPublicado"]??calcularPrecioLitro(p["nombre"],p["precio"])};

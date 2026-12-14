@@ -342,3 +342,28 @@ body:has(#explorar[open]){overflow:hidden}
 #resultado-plan details div {padding:5px 0}
 #resultado-plan details div:has(b) {margin-top:10px;border-top:1px solid #d5e4d0;padding-top:10px}
 #resultado-plan details div>*:last-child {white-space:nowrap}
+
+.barra-detector{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:start;gap:10px;background:#e8f1e5;padding:7px 11px;border-radius:14px;font-size:14px}
+.barra-detector summary{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:650;cursor:pointer;list-style:none}
+.barra-detector summary::-webkit-details-marker{display:none}
+.barra-detector summary span{border-radius:50%;border:1px solid currentColor;text-align:center;width:18px;font-size:12px;line-height:16px}
+.barra-detector details p{font-size:13px;line-height:1.5;max-width:78ch;margin:5px 0 10px}
+.barra-detector select{height:40px;padding:6px 8px;font-size:14px;font-weight:600}
+.barra-detector:has(option:checked:not([value=""])) select{background:var(--pino);color:white}
+.indicador-precio{display:grid;gap:2px;padding:8px 10px;margin:4px 0;border-radius:10px;font-size:12px;line-height:1.35;background:#fff4d5;color:#775008}
+.indicador-precio span:first-child{font-weight:750;font-size:13px}
+.indicador-precio.minimo{background:#e2f5de;color:#155c36}
+.indicador-precio.bajo{background:#e5f3ff;color:#155180}
+.indicador-precio.alto{background:#ffeae5;color:#953b29}
+#detalle .indicador-precio{grid-column:1/-1}
+#detalle .indicador-precio span:nth-child(2){font-weight:600}
+@media(max-width:680px){
+ .barra-detector{gap:5px;padding:5px 8px;font-size:12px;grid-template-columns:1fr minmax(0,46%)}
+ .barra-detector summary{gap:4px}
+ .barra-detector summary svg{display:none}
+ .barra-detector select{width:100%;font-size:12px;padding:4px}
+ .barra-detector details[open]{grid-column:1/-1}
+ .barra-detector details[open]+select{grid-column:1/-1}
+ .indicador-precio{padding:6px 7px;font-size:11px}
+ .indicador-precio span:first-child{font-size:12px}
+}

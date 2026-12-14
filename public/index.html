@@ -136,11 +136,27 @@
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
   <span>Filtros<span class="amplio"> y tiendas</span></span><span id="activos" hidden></span>
 </button>
-<label><span class="amplio">Orden</span><select id="orden" aria-label="Orden"><option value="comparables">Comparables primero</option><option value="ahorro">Mayor diferencia de precio</option><option value="litro">Menor precio por litro</option><option value="menor">Menor precio primero</option><option value="mayor">Mayor precio primero</option><option value="nombre">Nombre A–Z</option></select></label>
+<label><span class="amplio">Orden</span><select id="orden" aria-label="Orden"><option value="comparables">Comparables primero</option><option value="descuento">Mayor baja (%)</option><option value="ahorro">Mayor diferencia de precio</option><option value="litro">Menor precio por litro</option><option value="menor">Menor precio primero</option><option value="mayor">Mayor precio primero</option><option value="nombre">Nombre A–Z</option></select></label>
 <div class="campos" id="opciones" hidden><label>Marca<input type="search" id="marca" maxlength="100" list="marcas" autocomplete="off" placeholder="Escribe una marca"></label><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
 <label>Formato<select id="formato"><option value="">Todos los formatos</option></select></label>
 <fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Sucursales</a><button type="button" id="limpiar">Restablecer</button>
-<button type="button" id="listo">Ver resultados</button></div></form><datalist id="marcas"></datalist>
+<button type="button" id="listo">Ver resultados</button></div>
+<div class="barra-detector">
+  <details id="criterio-detector">
+    <summary><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 8l5 5 4-4 6 6m0-5v5h-5"/></svg>Detector de ofertas <span aria-hidden="true">?</span></summary>
+    <p>Comparamos el último precio de cada tienda con su promedio de los 30 días anteriores. Se usa un precio por día con disponibilidad, con al menos dos días previos y una última lectura de hace dos días o menos.</p>
+    <p>Una oferta está al menos un 5 % bajo el promedio. Si además iguala el menor precio registrado en esa tienda, es un mínimo histórico. Desde un 5 % sobre el promedio, el precio es alto. El resto es habitual.</p>
+    <p>Al filtrar se muestran los precios que cumplen el criterio. En «Ver precios» puedes comparar todas las tiendas elegidas. Las rebajas detectadas no garantizan una promoción vigente.</p>
+  </details>
+  <select id="detector" aria-label="Detector de ofertas">
+    <option value="">Todos los precios</option>
+    <option value="ofertas">Ofertas reales</option>
+    <option value="minimo">Mínimos</option>
+    <option value="habitual">Precio habitual</option>
+    <option value="alto">Precio alto</option>
+  </select>
+</div>
+</form><datalist id="marcas"></datalist>
 <section id="destacados" aria-label="Destacados del catálogo" hidden>
   <div class="selector-portada">
     <button aria-controls="rebajas" aria-pressed="true">Bajaron de precio</button>

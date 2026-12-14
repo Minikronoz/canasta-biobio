@@ -1,3 +1,4 @@
+import type {Evaluacion} from "./detector.js";
 import {frescos,fichaFresco,fueraDeSeccion} from "./frescos.js";
 import {formatoBebida} from "./precio-litro.js";
 export const tiendas = [
@@ -5,7 +6,7 @@ export const tiendas = [
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
  ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"]
 ] as const;
-export type Oferta = {precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
+export type Oferta = {detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const conPrecio = (p:Oferta|null):p is Oferta => !!p && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
@@ -123,6 +124,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const estilo=q.get("estilo"), alcohol=q.get("alcohol"), envase=q.get("envase"), pack=q.get("pack");
   const esFresco=frescos.includes(categoria??"");
   const criterios=["tipo","venta","corte","lactosa","grasa","carne","preparacion","conservacion","presentacion","recarga","concentracion"].filter(k=>q.get(k));
+  const detector=q.get("detector");
   const soloBajas=q.get("rebaja")==="1";
   const tamanos=new Set<number>();
   const palabras=texto(q.get("buscar")).split(/\s+/);
@@ -137,7 +139,14 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     }
     if(ids && !grupo.ofertas.some(p=>p && ids.has(p.id)))continue;
     if(!palabras.every(p=>grupo.busqueda.includes(p)))continue;
-    const ofertas=grupo.ofertas.map((p,i)=>seleccion.has(tiendas[i]![0])?p:null);
+    const ofertas=grupo.ofertas.map((p,i)=>{
+      if(!seleccion.has(tiendas[i]![0]))return null;
+      if(!detector)return p;
+      if(!conPrecio(p))return null;
+      const estado=p.detector?.estado;
+      if(detector==="ofertas")return estado==="minimo" || estado==="bajo"?p:null;
+      return detector===estado?p:null;
+    });
     const producto=ofertas.find(Boolean);
     if(!producto || (categoria && !ofertas.some(p=>pertenece(p,categoria))))continue;
     if(esFresco){
@@ -164,7 +173,11 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     const kilo=orden==="kilo"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioKilo || Infinity)):Infinity;
     const litro=orden==="litro"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioLitro || Infinity)):Infinity;
     const unidad=orden==="unidad"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioUnidad??p.bebida?.precioUnidad??Infinity)):Infinity;
-    filas.push({producto,ofertas,precio,diferencia,kilo,litro,unidad,formato:grupo.formato,completas:grupo.ofertas});
+    // Ordenar por la variación del precio que encabeza la tarjeta, incluso en empates.
+    const descuento=orden==="descuento"?Math.max(...ofertas.map(p=>
+      conPrecio(p) && p.precio===precio && p.detector && "variacion" in p.detector
+        ? -p.detector.variacion : -Infinity)):-Infinity;
+    filas.push({producto,ofertas,precio,diferencia,kilo,litro,unidad,descuento,formato:grupo.formato,completas:grupo.ofertas});
   }
   const marca=texto(q.get("marca"));
   const filtradas=filas.filter(f=>marcas.has(marca)?texto(f.producto.marca)===marca:texto(f.producto.marca).includes(marca));
@@ -172,6 +185,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const formato=q.get("formato");
   const resultados=formato && formatos.includes(formato)?filtradas.filter(f=>f.formato===formato):filtradas;
   resultados.sort((a,b)=>{
+    if(orden==="descuento" && a.descuento!==b.descuento)return b.descuento-a.descuento;
     if(orden==="kilo" && a.kilo!==b.kilo)return a.kilo-b.kilo;
     if(orden==="unidad" && a.unidad!==b.unidad)return a.unidad-b.unidad;
     if(orden==="litro" && a.litro!==b.litro)return a.litro-b.litro;
