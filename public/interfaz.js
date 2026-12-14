@@ -197,7 +197,7 @@ let canalesIniciales=null;
 function restaurarConsulta(){
   campo.value=(parametros.get("buscar")||"").slice(0,120);
   pagina=Math.max(1,Math.min(100000,parseInt(parametros.get("pagina"),10)||1));
-  if(!enSeccion && ["despensa","botilleria"].includes(parametros.get("categoria")))categoria=parametros.get("categoria");
+  if(!enSeccion && ["despensa","botilleria","frutas","panaderia","mascotas","higiene"].includes(parametros.get("categoria")))categoria=parametros.get("categoria");
   if(parametros.has("tiendas"))canalesIniciales=new Set(parametros.get("tiendas").split(","));
   for(const id of ["desdePrecio","hastaPrecio"]){
     const valor=parametros.get(id);

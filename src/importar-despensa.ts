@@ -1,3 +1,4 @@
+import {AccesoPendiente,revisarAcceso} from "./acceso.js";
 import {categoriaDe, ruta, muestra} from "./categorias.js";
 import { leerRetiro } from "./leer-retiro.js";
 import { load } from "cheerio/slim";
@@ -60,9 +61,11 @@ async function* paginasWeb(destino:string) {
       console.warn("::warning::Última página enlazada sin contenido (404) "+url);
       break;
     }
+    revisarAcceso(respuesta.status,"");
     if (!respuesta.ok) throw Error(cadena+" HTTP "+respuesta.status+" en "+url);
     const html=await respuesta.text();
     const $=load(html);
+    revisarAcceso(respuesta.status,$("title").text());
     const cantidad=Number($("[data-cnstrc-browse]").first().attr("data-cnstrc-num-results"));
     if(!Number.isSafeInteger(cantidad) || cantidad<1 || (total && cantidad!==total))
       throw Error("Total web inválido o cambiante en "+url);
@@ -180,5 +183,5 @@ async function importar() {
 
 importar().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "[conexión privada]") : "Falló la importación.");
-  process.exitCode = 1;
+  process.exitCode = error instanceof AccesoPendiente ? 42 : 1;
 });

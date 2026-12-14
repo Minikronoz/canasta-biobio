@@ -279,7 +279,7 @@ function abrirDetalle(producto,presentes){
 }
 const claveFav="biobio.favoritos.1";
 const favoritos=new Map();
-const categorias={despensa:"Despensa",bebidas:"Bebidas",cervezas:"Cervezas",lacteos:"Lácteos",quesos:"Quesos",cecinas:"Cecinas",carnes:"Carnes",botilleria:"Botillería",limpieza:"Limpieza",congelados:"Congelados"};
+const categorias={despensa:"Despensa",bebidas:"Bebidas",cervezas:"Cervezas",lacteos:"Lácteos",quesos:"Quesos",cecinas:"Cecinas",carnes:"Carnes",botilleria:"Botillería",limpieza:"Limpieza",congelados:"Congelados",frutas:"Frutas y verduras",panaderia:"Panadería",higiene:"Higiene",mascotas:"Mascotas"};
 let soloFav=false, turno=0, timer, categoria=esBebidas?"refrescos":enSeccion?claveSeccion:"";
 function minimo(ofertas){
   const precios=ofertas.filter(disponible).map(p=>p.precio);
@@ -356,6 +356,10 @@ function contarFiltros(){
 }
 
 const iconos={
+  frutas:"M12 8C2 3 1 14 7 21l5-1 5 1c6-7 5-18-5-13ZM12 8Q11 2 6 2M12 7Q13 1 19 2Q18 7 12 7",
+  panaderia:"M5 19v-8C-1 8 4 3 12 3s13 5 7 8v8q0 2-2 2H7q-2 0-2-2ZM8 12l2-3m3 3 2-3",
+  higiene:"M8 7h8l3 5v9H5v-9zM12 7V3H8h9l2 2M5 13h14M10 17h4",
+  mascotas:"M12 11c-3 0-9 7-6 9 2 2 4-1 6-1s4 3 6 1c3-2-3-9-6-9ZM4 7a2 2 0 1 0 .1 0M9 3a2 2 0 1 0 .1 0M15 3a2 2 0 1 0 .1 0M20 7a2 2 0 1 0 .1 0",
   "":"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   despensa:"M6 3h12v4H6zM7 7l-2 4v8q0 2 2 2h10q2 0 2-2v-8l-2-4M5 12h14M5 17h14",
   lacteos:"M5 9l4-5h9l-4 5H5v12h14V9l-3-3M14 9v12M9 4V2h9v2",

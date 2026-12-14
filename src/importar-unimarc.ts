@@ -1,3 +1,4 @@
+import {AccesoPendiente,revisarPagina} from "./acceso.js";
 import {categoriaDe, ruta, muestra} from "./categorias.js";
 import { load } from "cheerio/slim";
 import { chromium } from "playwright";
@@ -51,6 +52,7 @@ async function iniciar() {
     for (let numero = 1; numero <= paginas; numero++) {
       const url = numero === 1 ? fuente : fuente + "?page=" + numero;
       const respuesta = await pagina.goto(url, { waitUntil: "commit", timeout: 45000 });
+      await revisarPagina(pagina,respuesta);
       if (!respuesta?.ok()) throw new Error("Unimarc respondió HTTP " + respuesta?.status());
       await pagina.locator(selector).first().waitFor({timeout: 30000});
       if (numero === 1) {
@@ -103,5 +105,5 @@ async function iniciar() {
 
 iniciar().catch((error: Error) => {
   console.error(error.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "[conexión privada]"));
-  process.exitCode = 1;
+  process.exitCode = error instanceof AccesoPendiente ? 42 : 1;
 });

@@ -2,7 +2,7 @@ name: Precios de Canasta Biobío
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml', 'src/leer-retiro.ts', 'src/importar-*.ts']
+    paths: ['.github/workflows/precios.yml', 'src/leer-retiro.ts', 'src/importar-*.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
   workflow_dispatch:
     inputs:
       solo_retiro:
@@ -14,6 +14,8 @@ on:
         type: boolean
         default: false
   schedule:
+    - cron: '17 6 * * *'
+      timezone: America/Santiago
     - cron: '0 9 * * *'
       timezone: America/Santiago
 
@@ -30,11 +32,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 54
     env:
-      RETIRO: ${{ inputs.solo_retiro || false }}
+      RETIRO: ${{ inputs.solo_retiro || github.event.schedule == '17 6 * * *' }}
     strategy:
       fail-fast: false
       matrix:
-        tienda: ${{ fromJSON(inputs.solo_retiro && '["jumbo","santaisabel"]' || '["jumbo","santaisabel","unimarc","acuenta"]') }}
+        tienda: ${{ fromJSON((inputs.solo_retiro || github.event.schedule == '17 6 * * *') && '["jumbo","santaisabel"]' || '["jumbo","santaisabel","unimarc","acuenta","alvi"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -58,6 +60,7 @@ jobs:
             santaisabel) npm run santaisabel:importar -- --prueba ;;
             unimarc) npm run unimarc:importar -- --prueba ;;
             acuenta) npm run web:probar -- acuenta ;;
+            alvi) node --import tsx src/importar-alvi.ts --prueba ;;
           esac
       - name: Validar todas las páginas de Carnes sin escribir
         if: github.event_name == 'push' && matrix.tienda == 'santaisabel'
@@ -116,17 +119,37 @@ jobs:
               jumbo) npm run jumbo:importar -- --hualpen todas "--categoria=$1" ;;
               santaisabel) npm run santaisabel:importar -- todas "--categoria=$1" ;;
               unimarc) npm run unimarc:importar -- "--categoria=$1" ;;
-              acuenta) npm run web:probar -- acuenta --guardar ;;
+              acuenta) npm run web:probar -- acuenta --guardar "--categoria=$1" ;;
+              alvi) node --import tsx src/importar-alvi.ts --guardar "--categoria=$1" ;;
             esac
           }
           categorias=(despensa lacteos carnes bebidas limpieza congelados quesos cecinas)
-          if [[ "${{ matrix.tienda }}" == acuenta ]]; then categorias=(despensa); fi
+          case "${{ matrix.tienda }}" in
+            acuenta) categorias=(despensa bebidas botilleria limpieza congelados carnes lacteos yoghurt quesos cecinas frutas panaderia mascotas higiene) ;;
+            alvi) categorias=(despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
+          esac
+          echo "### ${{ matrix.tienda }} · retiro $RETIRO" >> "$GITHUB_STEP_SUMMARY"
           fallos=0
           for categoria in "${categorias[@]}"; do
             echo "::group::$categoria"
-            if ! importar "$categoria" && ! importar "$categoria"; then
+            estado=0
+            importar "$categoria" || estado=$?
+            if [[ "$estado" != 0 && "$estado" != 42 ]]; then
+              sleep 10
+              estado=0
+              importar "$categoria" || estado=$?
+            fi
+            if [[ "$estado" == 42 ]]; then
+              echo "::error::Acceso pendiente o sucursal no confirmada. Se detiene solo esta tienda."
+              echo "- $categoria · acceso pendiente o sucursal no confirmada" >> "$GITHUB_STEP_SUMMARY"
+              exit 42
+            fi
+            if [[ "$estado" != 0 ]]; then
               echo "::error::Falló $categoria"
               fallos=1
+              echo "- $categoria · error, revisar el registro" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $categoria · importación verificada" >> "$GITHUB_STEP_SUMMARY"
             fi
             echo "::endgroup::"
           done

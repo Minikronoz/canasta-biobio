@@ -465,3 +465,33 @@ test("Precio por kilo de despensa con contenido explícito",()=>{
   const [grupo]=agrupar([[{...producto("p",1450,"Sol","Arroz 500 g"),categoria:"despensa"}]]);
   assert.equal(grupo.ofertas[0].precioKilo,2900);
 });
+
+import {leerAlvi} from "../src/alvi.ts";
+import {rutasAlvi,rutasCuenta,seccion as rutaWeb} from "../src/rutas-web.ts";
+
+test("Alvi muestra solo precio regular por unidad y respeta los agotados",()=>{
+  const ficha=(slug,html)=>'<div><div><div><p>Marca</p><a href="/product/'+slug+'" title="Producto 1 kg">Producto</a></div></div>'+html+'</div>';
+  const socio='<div>Precio socio Desde 2 un $1.500 c/u</div>';
+  const agregar='<button aria-label="Agregar">Agregar</button>';
+  const regular='<div><div><p>Precio regular</p></div><div>$2.350 c/u</div></div>';
+  const html=ficha("normal",socio+regular+agregar)+ficha("club",socio+agregar)+
+    ficha("agotado",'<button disabled aria-label="Sin stock">Sin stock</button>')+
+    ficha("peso",regular.replace("c/u","por kg")+agregar);
+  const {total,items}=leerAlvi(html,1,"https://www.alvi.cl/category/abarrotes");
+  assert.equal(total,4);
+  assert.deepEqual(items.map(p=>p.offers),[{price:2350,availability:"InStock"},{price:null,availability:"OutOfStock"}]);
+  assert.equal(items[0].brand.name,"Marca");
+});
+test("No se confunden categorías de origen ni se aceptan rutas arbitrarias",()=>{
+  assert.equal(rutaWeb(rutasCuenta,["--categoria=yoghurt"])[0],"lacteos");
+  assert.equal(rutaWeb(rutasAlvi,["--categoria=botilleria"])[0],"bebidas");
+  assert.throws(()=>rutaWeb(rutasAlvi,["--categoria=constructor"]));
+  assert.throws(()=>rutaWeb(rutasCuenta,["--categoria=../"]));
+});
+
+import {revisarAcceso,AccesoPendiente} from "../src/acceso.ts";
+test("Se detiene la importación ante restricciones sin deducir el stock",()=>{
+  for(const estado of [401,403,429])assert.throws(()=>revisarAcceso(estado,""),AccesoPendiente);
+  assert.throws(()=>revisarAcceso(200,"Robot or human?"),AccesoPendiente);
+  assert.doesNotThrow(()=>revisarAcceso(200,"Despensa"));
+});
