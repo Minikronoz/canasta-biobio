@@ -1,3 +1,4 @@
+import {frescos} from "./frescos.js";
 import {rateLimit} from "express-rate-limit";
 import { verificarPerfil } from "./permisos.js";
 import {porDia,fechaLocal,diaChile} from "./dia.js";
@@ -156,7 +157,7 @@ async function cargar(){
     }
   }
   const grupos=agrupar(fuentes.map(o=>porOrigen.get(o)??[]));
-  const canalesSeccion=new Map(["cervezas","refrescos"].map(c=>[c,fuentes.filter((_,i)=>grupos.some(g=>g.ofertas[i]?.categoria===c))]));
+  const canalesSeccion=new Map(["cervezas","refrescos",...frescos].map(c=>[c,fuentes.filter((_,i)=>grupos.some(g=>g.ofertas[i]?.categoria===c))]));
   return {canalesSeccion,portada:destacados(grupos),porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
     categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
 }
@@ -243,7 +244,7 @@ app.get("/api/historial/:origen/:id", async (req, res) => {
   }
 });
 app.get("/chart.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/chart.js/dist/chart.umd.js", import.meta.url))));
-app.get(["/cervezas","/bebidas"], (_req,res)=>res.sendFile(fileURLToPath(new URL("../public/index.html",import.meta.url))));
+app.get(["/cervezas","/bebidas",...frescos.map(c=>"/"+c)], (_req,res)=>res.sendFile(fileURLToPath(new URL("../public/index.html",import.meta.url))));
 app.get("/catalogo.html", (req, res, next) => {
   if (req.query["origen"]) return next();
   res.sendFile(fileURLToPath(new URL("../public/index.html", import.meta.url)));
