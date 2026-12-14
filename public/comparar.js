@@ -205,6 +205,7 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const acciones=nodo("div"); acciones.className="acciones";
   acciones.append(comparar,controlCantidad(producto));
   datos.append(acciones);
+  if(!producto.imagen)foto.prepend(nodo("small","Sin imagen"));
   ficha.append(foto,datos); return ficha;
 }
 
@@ -503,7 +504,7 @@ function preparar(d){
   origenes=d.tiendas.map(t=>t[0]);
   tiendas=d.tiendas.map(([o,n])=>n+(o.endsWith("-web")?" · Web":""));
   if(enSeccion){
-    for(const n of d.packs??[])el("pack").add(new Option(n===1?"Individual":"Pack de "+n,n));
+    for(const n of d.packs??[])if(![...el("pack").options].some(o=>o.value===String(n)))el("pack").add(new Option(n===1?"Individual":"Pack de "+n,n));
     const canales=d.tiendas.filter(([o])=>d.canalesSeccion.includes(o));
     const botones=el("cadenas-seccion");
     const grupos=new Map([["Todas",canales.map(([o])=>o)]]);
@@ -537,7 +538,7 @@ function preparar(d){
     const btn=nodo("button",v);
     btn.prepend(iconoCategoria(k));ilustrar(btn,k);
     btn.type="button";
-    btn.setAttribute("aria-pressed",String(!k));
+    btn.setAttribute("aria-pressed",String(k===categoria));
     btn.onclick=()=>{
       if(k==="cervezas" || k==="bebidas" || Object.hasOwn(seccionesFrescas,k)){location.assign("/"+k);return}
       catalogoAbierto=true;marcasElegidas.clear();categoria=k;
@@ -591,20 +592,24 @@ async function mostrar(){
   const actual=++turno;
   const q=new URLSearchParams({pagina,categoria});
   for(const id of ["buscar","formato","orden","cobertura","detector",...filtrosSeccion])q.set(id,el(id).value);
-  if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
+  if(canalesIniciales)q.set("tiendas",[...canalesIniciales].join(","));
+  else if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
   aplicarExtras(q);
-  if(!catalogoAbierto && !enSeccion && !soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
+  if(!canalesIniciales && !catalogoAbierto && !enSeccion && !soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
     q.set("portada","1");
   document.body.classList.toggle("es-portada",q.has("portada"));
   document.body.classList.remove("cargada");
   if(!q.has("portada"))el("destacados").hidden=true;
   if(soloFav)q.set("ids",[...favoritos.keys()].join(","));
+  el("lista").setAttribute("aria-busy","true");
+  el("compartir-busqueda").disabled=true;
   el("estado").textContent="Buscando precios…";
   try{
     const d=await pedir(q);
     if(actual!==turno)return;
     if(!tiendas.length){
       preparar(d);
+      restaurarCanales();
       const ids=[...new Set([...favoritos.keys(),...lineasCanasta.map(l=>l.id)])].filter(id=>/^[0-9a-f]{24}$/.test(id));
       for(let i=0;i<ids.length;i+=100){
         const listas=await pedir(new URLSearchParams({modo:"listas",ids:ids.slice(i,i+100).join(",")}));
@@ -624,6 +629,7 @@ async function mostrar(){
     alertas();
     sugerencias(d);
     finalizarVista(d,q);
+    el("compartir-busqueda").disabled=false;
     if(d.portada)presentarPortada(d.portada);
     pagina=d.pagina;
     pintarMarcas(d.marcas);
@@ -646,6 +652,7 @@ async function mostrar(){
     el("siguiente").disabled=pagina>=d.paginas;
   }catch(error){
     if(actual!==turno)return;
+    el("lista").setAttribute("aria-busy","false");
     el("listo").textContent="Cerrar filtros";
     el("destacados").hidden=true;
     el("lista").replaceChildren();
