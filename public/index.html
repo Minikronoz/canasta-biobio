@@ -103,7 +103,19 @@
     <span id="resumen-unidades"></span>
     <button type="button" id="vaciar-canasta" aria-haspopup="dialog" aria-controls="confirmar-vaciado">Vaciar canasta</button>
   </div>
-  <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p><ul id="lineas-canasta"></ul><h3 id="titulo-totales" hidden>Comparar totales</h3><div id="totales-canasta"></div></div>
+  <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p><ul id="lineas-canasta"></ul>
+    <section id="plan-canasta" hidden aria-labelledby="titulo-plan">
+      <h3 id="titulo-plan">Canasta inteligente</h3>
+      <div class="opciones-plan">
+        <label>Combinar tiendas
+          <select id="plan-limite"><option value="2">Hasta 2 tiendas</option><option value="todas">Sin límite</option></select>
+        </label>
+        <label><input type="checkbox" id="plan-local">Solo retiro local</label>
+      </div>
+      <small id="alcance-plan"></small>
+      <div id="resultado-plan" aria-live="polite"></div>
+    </section>
+    <h3 id="titulo-totales" hidden>Comparar totales</h3><div id="totales-canasta"></div></div>
 </dialog>
 <dialog id="confirmar-vaciado" aria-labelledby="titulo-vaciado" aria-describedby="mensaje-vaciado">
   <h2 id="titulo-vaciado">¿Vaciar la canasta?</h2>
