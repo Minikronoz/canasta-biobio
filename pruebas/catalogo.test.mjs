@@ -1,3 +1,4 @@
+import {evaluarPrecio} from "../src/detector.ts";
 import {runInNewContext} from "node:vm";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -381,4 +382,39 @@ test("A igual precio se prefiere una sola tienda y luego el retiro",()=>{
   assert.equal(r.mejor.tiendas.length,1);
   assert.equal(r.mejor.tiendas[0].tienda,"Local B");
   assert.equal(r.individual.total,300);
+});
+
+test("El detector usa los 30 días anteriores, sin el día evaluado ni días sin precio",()=>{
+  const dia="2026-12-14";
+  const serie=[{dia,precio:600},{dia:"2026-11-13",precio:100},{dia:"2026-11-14",precio:900},
+    {dia:"2026-12-11",precio:1100},{dia:"2026-12-12",precio:0}];
+  assert.deepEqual(evaluarPrecio(dia,dia,600,100,serie),{estado:"bajo",dias:2,promedio:1000,minimo:100,variacion:-40});
+  assert.equal(evaluarPrecio(dia,dia,600,600,serie).estado,"minimo");
+  assert.equal(evaluarPrecio(dia,dia,600,600,serie.slice(3)).estado,"insuficiente");
+  assert.equal(evaluarPrecio(dia,"2026-12-11",600,600,serie).estado,"antiguo");
+  assert.equal(evaluarPrecio(dia,dia,null,600,serie),null);
+});
+test("El mínimo constante no se promociona y el umbral del 5% se aplica en ambas direcciones",()=>{
+  const evaluar=precio=>evaluarPrecio("2026-12-14","2026-12-13",precio,Math.min(1000,precio),
+    [{dia:"2026-12-10",precio:1000},{dia:"2026-12-11",precio:1000}]).estado;
+  assert.deepEqual([950,951,1000,1049,1050].map(evaluar),["minimo","habitual","habitual","habitual","alto"]);
+});
+test("El detector aplica el filtro por tienda y conserva el resto de precios para la canasta",()=>{
+  const a={...producto("a",950),detector:{estado:"minimo",variacion:-5}};
+  const b={...producto("b",800),detector:{estado:"alto",variacion:12}};
+  const otro={...producto("c",1200,"Sol","Harina 1 kg"),detector:{estado:"bajo",variacion:-20}};
+  const g=agrupar([[a,otro],[b]]);
+  const ofertas=consultar(g,new URLSearchParams("detector=ofertas&orden=descuento"));
+  assert.deepEqual(ofertas.filas.map(f=>f.precio),[1200,950]);
+  assert.equal(ofertas.filas[1].completas[1].precio,800);
+  assert.equal(consultar(g,new URLSearchParams("detector=ofertas&tiendas=collao")).total,0);
+  assert.equal(consultar(g,new URLSearchParams("detector=alto&tiendas=collao")).total,1);
+});
+
+test("El orden por baja coincide con la oferta visible más barata y resuelve empates",()=>{
+  const oferta=(id,precio,nombre,variacion)=>({...producto(id,precio,"Sol",nombre),detector:{estado:"minimo",variacion}});
+  const g=agrupar([[oferta("a",900,"Pan 1 kg",-10),oferta("b",1000,"Harina 1 kg",-20)],
+    [oferta("c",1200,"Pan 1 kg",-50),oferta("d",1000,"Harina 1 kg",-25)]]);
+  const r=consultar(g,new URLSearchParams("orden=descuento&detector=ofertas"));
+  assert.deepEqual(r.filas.map(f=>f.descuento),[25,10]);
 });
