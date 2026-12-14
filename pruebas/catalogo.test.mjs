@@ -437,3 +437,31 @@ test("Una lista incompleta se comparte sin inventar un precio",()=>{
   const texto=utilidadesLista.textoParaCompartir({fecha:"14 dic",grupos:[{tienda:"Productos",productos:[{nombre:"Queso",cantidad:1}]}],nota:"Precios referenciales"});
   assert.match(texto,/1 × Queso/);assert.match(texto,/Sin estimación completa/);assert.doesNotMatch(texto,/\$|undefined/);
 });
+
+test("La búsqueda unifica medidas, acentos y guiones y evita coincidencias parciales",()=>{
+  const nombres=["Arroz Tucapel 1kg","Arroz Sol 1000 g","Arroz Sur 1 kg","Arroz Sol 1.5 kg","Leche sin lactosa 1000 ml","Coca-Cola 1 L","Aceituna sin carozo"];
+  const datos=agrupar([nombres.map((n,i)=>producto(String(i),1500,"Marca",n))]);
+  const busca=buscar=>consultar(datos,new URLSearchParams({buscar}));
+  for(const q of ["arroz 1 kg","arroz 1kg","arroz 1000g","aroz 1 kg"])assert.equal(busca(q).total,3);
+  assert.equal(busca("leche sin lactosa 1l").total,1);
+  assert.equal(busca("coca cola").total,1);
+  assert.equal(busca("aroz").correccion,"arroz");
+  assert.equal(busca("arr").total,4);
+});
+test("Las marcas se combinan y el rango solo considera los precios elegibles",()=>{
+  assert.equal(buscar("marcas=Sol&marcas=Sur").total,2);
+  assert.equal(buscar("marcas=Sol&hastaPrecio=1000").filas[0].precio,910);
+  assert.equal(buscar("desdePrecio=1500").total,0);
+  assert.equal(buscar("formato=g:37").total,0);
+  assert.equal(buscar("cobertura=cadenas").total,1);
+});
+test("El retiro y la web de la misma cadena no cuentan como dos supermercados",()=>{
+  const datos=agrupar([[producto("x",900)],[],[],[],[],[],[producto("y",800)]]);
+  assert.equal(consultar(datos,new URLSearchParams("cobertura=cadenas")).total,0);
+  assert.equal(consultar(datos,new URLSearchParams("local=1")).filas[0].precio,900);
+});
+
+test("Precio por kilo de despensa con contenido explícito",()=>{
+  const [grupo]=agrupar([[{...producto("p",1450,"Sol","Arroz 500 g"),categoria:"despensa"}]]);
+  assert.equal(grupo.ofertas[0].precioKilo,2900);
+});

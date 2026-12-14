@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/lista.js"></script><script defer src="/canasta.js"></script><script defer src="/comparar.js"></script></head>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/lista.js"></script><script defer src="/canasta.js"></script><link rel="stylesheet" href="/interfaz.css"><script defer src="/interfaz.js"></script><script defer src="/comparar.js"></script></head>
 <body class="inicio">
 <header><div class="wrap brand"><img src="/icon.svg" width="39" height="39" alt=""><a href="/">Canasta Biobío</a>
-<a class="directorio-link" href="/sucursales.html">Sucursales</a>
-<button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi lista de compras <span id="cantidad-canasta">0</span></button></div></header>
+<a class="menu" href="/?catalogo=1">Catálogo</a><a class="menu" href="/sucursales.html">Tiendas</a><a class="menu" href="/referencia.html">Informe</a>
+<button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi lista <span id="cantidad-canasta">0</span></button></div></header>
 <main class="wrap">
-<div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara tu compra</h1>
+<div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara precios en el Biobío</h1>
 <p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
-<a href="/referencia.html">Ver la canasta de 15 básicos ↗</a></div><img src="/mercado.svg" alt=""></div>
+<a href="/?catalogo=1">Explorar catálogo →</a></div><img src="/mercado.svg" alt=""></div>
 <template id="cabecera-frescos">
   <div class="barra-seccion">
-    <a href="/">← Volver al catálogo</a>
+    <a href="/?catalogo=1">← Volver al catálogo</a>
     <h1></h1><p></p>
     <svg aria-hidden="true" viewBox="0 0 160 120" fill="none" stroke="#143f35" stroke-width="3" stroke-linejoin="round">
       <circle cx="82" cy="60" r="56" fill="currentColor" stroke="none"/>
@@ -57,7 +57,7 @@
 </template>
 <template id="cabecera-bebidas">
   <div class="barra-seccion fresca">
-    <a href="/">← Volver al catálogo</a>
+    <a href="/?catalogo=1">← Volver al catálogo</a>
     <h1>Bebidas</h1>
     <p>Compara aguas, jugos y bebidas por litro o por envase. Los precios web no garantizan stock en tu sucursal.</p>
     <svg aria-hidden="true" viewBox="0 0 160 120" fill="none" stroke="#143f35" stroke-width="3" stroke-linejoin="round">
@@ -75,7 +75,7 @@
 </template>
 <template id="cabecera-cerveza">
   <div class="barra-seccion">
-    <a href="/">← Volver al catálogo</a>
+    <a href="/?catalogo=1">← Volver al catálogo</a>
     <h1>Cervezas</h1>
     <p>Compara el precio por litro y por unidad. Los precios web no garantizan stock en tu sucursal.</p>
     <svg aria-hidden="true" viewBox="0 0 160 120" fill="none" stroke="#143f35" stroke-width="3" stroke-linejoin="round">
@@ -150,7 +150,7 @@
 </dialog>
 <form id="filtros"><div class="busqueda"><div class="buscador"><input type="search" aria-label="Producto" role="combobox" aria-autocomplete="list" aria-controls="sugerencias" aria-expanded="false" autocomplete="off" id="buscar" maxlength="120" placeholder="Busca arroz, aceite, leche…"><ul role="listbox" aria-label="Sugerencias de búsqueda" id="sugerencias" hidden></ul></div>
 <button id="favoritos" type="button" aria-pressed="false">♥ Favoritos</button></div>
-<div class="carrusel">
+<h2 class="solo-inicio">Explora por categoría</h2><div class="carrusel">
   <button type="button" id="retroceder" aria-label="Categorías anteriores" aria-controls="categorias" hidden>‹</button>
   <div id="categorias" role="group" aria-label="Categorías"></div>
   <button type="button" id="avanzar" aria-label="Más categorías" aria-controls="categorias" hidden>›</button>
@@ -160,10 +160,16 @@
   <span>Filtros<span class="amplio"> y tiendas</span></span><span id="activos" hidden></span>
 </button>
 <label><span class="amplio">Orden</span><select id="orden" aria-label="Orden"><option value="comparables">Comparables primero</option><option value="descuento">Mayor baja (%)</option><option value="ahorro">Mayor diferencia de precio</option><option value="litro">Menor precio por litro</option><option value="menor">Menor precio primero</option><option value="mayor">Mayor precio primero</option><option value="nombre">Nombre A–Z</option></select></label>
-<div class="campos" id="opciones" hidden><label>Marca<input type="search" id="marca" maxlength="100" list="marcas" autocomplete="off" placeholder="Escribe una marca"></label><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
+<dialog class="campos" id="opciones" aria-labelledby="titulo-filtros">
+  <div class="fila-panel"><h2 id="titulo-filtros">Filtros y tiendas</h2><button id="cerrar-panel" type="button" aria-label="Cerrar filtros">×</button></div>
+  <div class="rango"><label>Desde ($)<input type="number" min="0" inputmode="numeric" id="desdePrecio" placeholder="0"></label>
+  <label>Hasta ($)<input type="number" min="0" inputmode="numeric" id="hastaPrecio" placeholder="Sin límite"></label></div>
+  <small role="status" id="error-rango"></small>
+  <label class="check"><input type="checkbox" id="local">Solo retiro local</label>
+  <label class="check"><input type="checkbox" id="disponible">Solo con precio disponible</label><label>Marca<input type="search" id="marca" maxlength="100" autocomplete="off" placeholder="Escribe una marca"></label><div id="marcas" role="group" aria-label="Marcas"></div><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="cadenas">Con precio en dos o más cadenas</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
 <label>Formato<select id="formato"><option value="">Todos los formatos</option></select></label>
-<fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Sucursales</a><button type="button" id="limpiar">Restablecer</button>
-<button type="button" id="listo">Ver resultados</button></div>
+<fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Sucursales</a><div class="fila-panel pie-panel"><button type="button" id="limpiar">Restablecer</button>
+<button type="button" id="listo">Ver resultados</button></div></dialog>
 <div class="barra-detector">
   <details id="criterio-detector">
     <summary><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 8l5 5 4-4 6 6m0-5v5h-5"/></svg>Detector de ofertas <span aria-hidden="true">?</span></summary>
@@ -179,7 +185,13 @@
     <option value="alto">Precio alto</option>
   </select>
 </div>
-</form><datalist id="marcas"></datalist>
+</form>
+<div id="chips"></div>
+<section class="solo-inicio"><h2>Por supermercado</h2><div id="accesos"></div></section>
+<section id="oportunidades" class="solo-inicio" hidden>
+<div class="fila-panel"><h2>Oportunidades de ahorro</h2><a href="/?ofertas=1">Ver más →</a></div>
+<p>Al menos un 5 % bajo el promedio de los 30 días anteriores en esa tienda.</p>
+<div class="comparaciones" id="minimos"></div></section>
 <section id="destacados" aria-label="Destacados del catálogo" hidden>
   <div class="selector-portada">
     <button aria-controls="rebajas" aria-pressed="true">Bajaron de precio</button>
@@ -198,7 +210,9 @@
     <button type="button" class="ver-mas" data-tipo="ahorros" aria-label="Ver más ahorros entre supermercados" aria-haspopup="dialog">Ver más <span aria-hidden="true">→</span></button>
   </section>
 </section>
-<p role="status" id="estado">Cargando precios…</p><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main>
+<a class="solo-inicio basicos" href="/referencia.html"><strong>Canasta de 15 básicos</strong><span id="ultimo-total">Compara los totales por tienda</span><b>Ver informe →</b></a>
+<div id="corregida"></div><div class="fila-panel resultados"><p role="status" id="estado">Cargando precios…</p>
+<div id="vista"><button type="button" id="lista-filas" aria-pressed="false">Lista</button><button type="button" id="grilla" aria-pressed="false">Cuadrícula</button></div></div><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main><footer class="wrap"><strong>Canasta Biobío</strong><span>Comparador independiente de precios. Verifica precio y disponibilidad en cada tienda.</span><a href="/sucursales.html">Sucursales</a><a href="/referencia.html">Informe</a></footer>
 <dialog id="explorar" aria-labelledby="titulo-explorar">
   <div class="cabecera-explorar">
     <div><h2 id="titulo-explorar"></h2><button id="cerrar-explorar" aria-label="Cerrar destacados" autofocus>×</button></div>
@@ -221,8 +235,9 @@
 </dialog>
 <div id="confirmacion" role="status"></div>
 <nav id="movil" aria-label="Navegación del catálogo">
-  <button id="inicio-movil" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Catálogo</button>
+  <button id="inicio-movil" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Inicio</button>
   <button id="fav-movil" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 21 3.5 12C-2 5 7 0 12 6c5-6 14-1 8.5 6Z"/></svg>Favoritos</button>
   <button id="cesta-movil" aria-haspopup="dialog" aria-controls="canasta" disabled><svg viewBox="0 0 24 24"><path d="M2 9h20l-3 12H5ZM6 9l5-7m7 7-5-7M10 13v4m4-4v4"/></svg>Mi lista<span hidden id="unidades"></span></button>
+  <a href="/sucursales.html"><svg viewBox="0 0 24 24"><path d="M3 10l2-7h14l2 7H3zm2 0v11h14V10m-9 11v-7h4v7"/></svg>Tiendas</a>
   <a href="/referencia.html"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>Informe</a>
 </nav><dialog id="historial" aria-labelledby="titulo-historial"><form method="dialog"><button aria-label="Cerrar historial">Cerrar</button></form><h2 id="titulo-historial"></h2><p id="resumen-historial" aria-live="polite"></p><div class="grafico"><canvas id="serie" aria-label="Evolución del precio observado en pesos chilenos" role="img"></canvas></div></dialog></body></html>
