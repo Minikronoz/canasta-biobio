@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/lista.js"></script><script defer src="/canasta.js"></script><link rel="stylesheet" href="/interfaz.css"><script defer src="/interfaz.js"></script><script defer src="/comparar.js"></script></head>
-<body class="inicio">
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#113e35"><title>Comparar precios · Canasta Biobío</title><link rel="stylesheet" href="/catalogo.css"><script defer src="/chart.js"></script><script defer src="/historial.js"></script><script defer src="/lista.js"></script><script defer src="/canasta.js"></script><link rel="stylesheet" href="/interfaz.css"><script defer src="/interfaz.js"></script><script defer src="/comparar.js"></script><meta name="description" content="Compara precios por marca, formato y supermercado en el Biobío. Consulta el historial y calcula el costo de tu lista."><meta property="og:description" content="Compara precios por marca, formato y supermercado en el Biobío. Consulta el historial y calcula el costo de tu lista."><link rel="stylesheet" href="/comun.css"><script defer src="/comun.js"></script></head>
+<body class="inicio"><a class="saltar" href="#contenido">Saltar al contenido</a>
 <header><div class="wrap brand"><img src="/icon.svg" width="39" height="39" alt=""><a href="/">Canasta Biobío</a>
 <a class="menu" href="/?catalogo=1">Catálogo</a><a class="menu" href="/sucursales.html">Tiendas</a><a class="menu" href="/referencia.html">Informe</a>
 <button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi lista <span id="cantidad-canasta">0</span></button></div></header>
-<main class="wrap">
+<main id="contenido" tabindex="-1" class="wrap">
 <div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara precios en el Biobío</h1>
 <p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
 <a href="/?catalogo=1">Explorar catálogo →</a></div><img src="/mercado.svg" alt=""></div>
@@ -148,7 +148,7 @@
     <button type="button" id="aceptar-vaciado">Sí, vaciar</button>
   </div>
 </dialog>
-<form id="filtros"><div class="busqueda"><div class="buscador"><input type="search" aria-label="Producto" role="combobox" aria-autocomplete="list" aria-controls="sugerencias" aria-expanded="false" autocomplete="off" id="buscar" maxlength="120" placeholder="Busca arroz, aceite, leche…"><ul role="listbox" aria-label="Sugerencias de búsqueda" id="sugerencias" hidden></ul></div>
+<form id="filtros"><div class="busqueda"><div class="buscador"><input type="search" enterkeyhint="search" aria-label="Producto" role="combobox" aria-autocomplete="list" aria-controls="sugerencias" aria-expanded="false" autocomplete="off" id="buscar" maxlength="120" placeholder="Busca arroz, aceite, leche…"><ul role="listbox" aria-label="Sugerencias de búsqueda" id="sugerencias" hidden></ul></div>
 <button id="favoritos" type="button" aria-pressed="false">♥ Favoritos</button></div>
 <h2 class="solo-inicio">Explora por categoría</h2><div class="carrusel">
   <button type="button" id="retroceder" aria-label="Categorías anteriores" aria-controls="categorias" hidden>‹</button>
@@ -211,8 +211,10 @@
   </section>
 </section>
 <a class="solo-inicio basicos" href="/referencia.html"><strong>Canasta de 15 básicos</strong><span id="ultimo-total">Compara los totales por tienda</span><b>Ver informe →</b></a>
-<div id="corregida"></div><div class="fila-panel resultados"><p role="status" id="estado">Cargando precios…</p>
-<div id="vista"><button type="button" id="lista-filas" aria-pressed="false">Lista</button><button type="button" id="grilla" aria-pressed="false">Cuadrícula</button></div></div><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main><footer class="wrap"><strong>Canasta Biobío</strong><span>Comparador independiente de precios. Verifica precio y disponibilidad en cada tienda.</span><a href="/sucursales.html">Sucursales</a><a href="/referencia.html">Informe</a></footer>
+<div id="mensaje-enlace" role="status"></div><div id="corregida"></div><div class="fila-panel resultados"><p role="status" id="estado">Cargando precios…</p>
+<button id="compartir-busqueda" type="button">Copiar enlace</button><div id="vista"><button type="button" id="lista-filas" aria-pressed="false">Lista</button><button type="button" id="grilla" aria-pressed="false">Cuadrícula</button></div></div><div id="sin-resultados" hidden><button id="reiniciar" type="button">Limpiar búsqueda y filtros</button></div><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main><footer class="wrap pie"><strong>Canasta Biobío</strong><span>Comparador independiente de precios del Gran Concepción</span>
+<nav aria-label="Proyecto"><a href="/proyecto.html">Sobre nosotros</a><a href="/proyecto.html#metodologia">Metodología</a><a href="/proyecto.html#privacidad">Privacidad</a></nav></footer>
+<button type="button" id="subir" aria-label="Volver arriba" hidden>↑</button>
 <dialog id="explorar" aria-labelledby="titulo-explorar">
   <div class="cabecera-explorar">
     <div><h2 id="titulo-explorar"></h2><button id="cerrar-explorar" aria-label="Cerrar destacados" autofocus>×</button></div>

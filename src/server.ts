@@ -175,6 +175,19 @@ function datos(){
   }
   return cache;
 }
+app.get("/api/tiendas",async(_req,res)=>{
+  try{
+    const {activas,porOrigen}=await datos();
+    const hoy=diaChile(new Date());
+    const canales=activas.map(([origen,nombre])=>{
+      const productos=(porOrigen.get(origen)??[]).filter(p=>!p.muestra);
+      const ultima=productos.reduce((d,p)=>p.observadoEn>d?p.observadoEn:d,"");
+      const conPrecio=productos.filter(p=>["disponible","publicado"].includes(p.disponibilidad)&&Number(p.precio)>0);
+      return {origen,nombre,ultima,conPrecio:conPrecio.length,delDia:conPrecio.filter(p=>p.observadoEn===hoy).length};
+    });
+    res.set("Cache-Control","public, max-age=60").json({hoy,canales});
+  }catch(e){registrarError(e);res.sendStatus(503)}
+});
 app.get("/api/productos",async(req,res)=>{
   const origen=req.query["origen"]??"hualpen";
   if(typeof origen!=="string" || (origen!=="web" && !tiendas.some(([o])=>o===origen)))return res.sendStatus(400);
@@ -252,9 +265,17 @@ app.get("/api/historial/:origen/:id", async (req, res) => {
 app.get("/pdf-lib.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/pdf-lib/dist/pdf-lib.esm.min.js", import.meta.url))));
 app.get("/chart.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/chart.js/dist/chart.umd.js", import.meta.url))));
 app.get(["/cervezas","/bebidas",...frescos.map(c=>"/"+c)], (_req,res)=>res.sendFile(fileURLToPath(new URL("../public/index.html",import.meta.url))));
-app.get("/catalogo.html", (req, res, next) => {
-  if (req.query["origen"]) return next();
-  res.sendFile(fileURLToPath(new URL("../public/index.html", import.meta.url)));
+app.get("/catalogo.html",(req,res)=>{
+  const origen=req.query["origen"]==="web"?"jumbo-web":req.query["origen"];
+  const q=new URLSearchParams({catalogo:"1"});
+  if(typeof origen==="string" && fuentes.some(o=>o===origen))q.set("tiendas",origen);
+  res.redirect(301,"/?"+q);
+});
+const sitio="https://canasta-biobio.onrender.com";
+app.get("/robots.txt",(_req,res)=>res.type("text").send("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: "+sitio+"/sitemap.xml\n"));
+app.get("/sitemap.xml",(_req,res)=>{
+  const rutas=["/","/?catalogo=1","/sucursales.html","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
+  res.type("application/xml").send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rutas.map(r=>"<url><loc>"+sitio+r+"</loc></url>").join("")+"</urlset>");
 });
 app.use(express.static(fileURLToPath(new URL("../public/", import.meta.url))));
 app.use(((err, _req, res, next)=>{

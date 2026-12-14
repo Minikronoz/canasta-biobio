@@ -1,13 +1,50 @@
-async function mostrarFecha(estado) {
-  try {
-    const respuesta = await fetch("/api/" + estado.dataset.actualizacion + "/actualizacion");
-    if (!respuesta.ok) throw new Error();
-    const { observadoEn } = await respuesta.json();
-    estado.textContent = observadoEn ? "Última observación: " + new Intl.DateTimeFormat("es-CL", {
-      dateStyle: "medium", timeZone: "UTC"
-    }).format(new Date(observadoEn)) : "Sin observaciones registradas.";
-  } catch {
-    estado.textContent = "Fecha de actualización no disponible.";
-  }
+const cadenas={
+  jumbo:["Jumbo","https://www.jumbo.cl/"],
+  "santa-isabel":["Santa Isabel","https://www.santaisabel.cl/"],
+  unimarc:["Unimarc","https://www.unimarc.cl/"],
+  acuenta:["aCuenta","https://www.acuenta.cl/"],
+  lider:["Líder","https://www.lider.cl/"],
+  tottus:["Tottus","https://www.tottus.cl/"]
+};
+const cadena=o=>o==="hualpen"?"jumbo":o==="collao"?"santa-isabel":o.replace(/-web$/,"");
+function crear(tag,texto){
+  const n=document.createElement(tag);
+  if(texto)n.textContent=texto;
+  return n;
 }
-document.querySelectorAll("[data-actualizacion]").forEach(mostrarFecha);
+async function cargarDirectorio(){
+  const respuesta=await fetch("/api/tiendas");
+  if(!respuesta.ok)throw Error();
+  const {hoy,canales}=await respuesta.json();
+  const fecha=d=>d.split("-").reverse().join("/");
+  const cantidad=n=>n.toLocaleString("es-CL");
+  const lista=document.querySelector("#supermercados");
+  for(const [clave,[nombre,url]] of Object.entries(cadenas)){
+    const grupo=canales.filter(c=>cadena(c.origen)===clave);
+    if(!grupo.length)continue;
+    const ficha=crear("article"),titulo=crear("div"),oficial=crear("a","Sitio oficial ↗");
+    oficial.href=url;
+    titulo.className="linea";
+    titulo.append(crear("h2",nombre),oficial);
+    ficha.dataset.cadena=clave;
+    ficha.append(titulo);
+    for(const c of grupo){
+      const web=c.origen.endsWith("-web");
+      const zona=crear("div"),ver=crear("a",web?"Ver precios web →":"Ver precios de retiro →");
+      zona.className="canal";
+      ver.href="/?catalogo=1&disponible=1&tiendas="+c.origen;
+      zona.append(crear("strong",web?"Web general":"Retiro · "+c.nombre));
+      const local=document.querySelector('[data-actualizacion="'+c.origen+'"]');
+      if(local)zona.append(crear("small",local.previousElementSibling.textContent));
+      const actualizado=c.ultima?"Última lectura · "+fecha(c.ultima):"Sin lecturas";
+      const estado=crear("small",actualizado);
+      if(c.ultima!==hoy)estado.className="pendiente";
+      zona.append(crear("p",cantidad(c.conPrecio)+" productos con precio · "+cantidad(c.delDia)+" de hoy"),estado,ver);
+      ficha.append(zona);
+      if(local)local.textContent=actualizado;
+    }
+    lista.append(ficha);
+  }
+  document.querySelector("#estado-red").textContent="Actualización al "+fecha(hoy)+" · Los precios web no confirman disponibilidad en tu sucursal.";
+}
+cargarDirectorio().catch(()=>document.querySelector("#estado-red").textContent="No se pudieron consultar las tiendas. Recarga la página para intentarlo otra vez.");

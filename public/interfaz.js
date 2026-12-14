@@ -147,6 +147,7 @@ async function ofertasInicio(){
   el("oportunidades").hidden=!d.filas.length;
 }
 function finalizarVista(d,q){
+  reflejarConsulta(q,d);
   document.body.classList.add("cargada");
   el("listo").textContent=d.total===1?"Ver 1 resultado":"Ver "+d.total.toLocaleString("es-CL")+" resultados";
   el("corregida").replaceChildren();
@@ -161,6 +162,7 @@ function finalizarVista(d,q){
   }
 }
 function iniciarInterfaz(){
+  restaurarConsulta();
   const barra=document.querySelector(".brand");
   barra.querySelector(".menu").before(document.querySelector(".busqueda"));
   barra.lastElementChild.before(el("favoritos"));
@@ -188,4 +190,62 @@ function iniciarInterfaz(){
     vista(id==="lista-filas");
     try{localStorage.setItem("vista",id)}catch{}
   };
+}
+
+// La URL solo conserva filtros públicos. Las listas personales nunca se serializan.
+let canalesIniciales=null;
+function restaurarConsulta(){
+  campo.value=(parametros.get("buscar")||"").slice(0,120);
+  pagina=Math.max(1,Math.min(100000,parseInt(parametros.get("pagina"),10)||1));
+  if(!enSeccion && ["despensa","botilleria"].includes(parametros.get("categoria")))categoria=parametros.get("categoria");
+  if(parametros.has("tiendas"))canalesIniciales=new Set(parametros.get("tiendas").split(","));
+  for(const id of ["desdePrecio","hastaPrecio"]){
+    const valor=parametros.get(id);
+    if(/^\d{1,10}$/.test(valor))el(id).value=valor;
+  }
+  for(const id of ["local","disponible"])el(id).checked=parametros.get(id)==="1";
+  for(const id of ["formato","orden","cobertura","detector",...filtrosSeccion]){
+    const valor=parametros.get(id);
+    if(!valor)continue;
+    if(id==="formato" && /^(g|ml|un|envase):[0-9.:]{1,25}$/.test(valor))el(id).add(new Option(etiquetaFormato(valor),valor));
+    if(id==="pack" && /^\d{1,3}$/.test(valor))el(id).add(new Option(valor,valor));
+    if([...el(id).options].some(o=>o.value===valor))el(id).value=valor;
+  }
+  for(const m of parametros.getAll("marcas"))if(m.length<=100)marcasElegidas.add(m);
+  el("compartir-busqueda").onclick=async()=>{
+    const aviso=el("mensaje-enlace");
+    try{await navigator.clipboard.writeText(location.href);aviso.textContent="Enlace copiado con los filtros seleccionados."}
+    catch{aviso.textContent="Copia la dirección desde el navegador."}
+  };
+  el("reiniciar").onclick=()=>el("limpiar").click();
+}
+function restaurarCanales(){
+  if(canalesIniciales){
+    for(const c of el("tiendas").querySelectorAll("input"))c.checked=!c.parentNode.hidden&&canalesIniciales.has(c.value);
+    canalesIniciales=null;
+  }
+  aplicarExtras(new URLSearchParams());
+  contarFiltros();
+}
+function reflejarConsulta(q,d){
+  const inicio=q.has("portada");
+  const url=new URL(location.pathname,location.origin);
+  const params=url.searchParams;
+  if(!inicio){
+    if(!enSeccion)params.set("catalogo","1");
+    for(const [k,v] of q){
+      if(["ids","pagina","tiendas"].includes(k)||!v||k==="categoria"&&enSeccion||k==="cobertura"&&v==="todos")continue;
+      if(k==="orden"&&v===([...el("orden").options].find(o=>o.defaultSelected)?.value??"comparables"))continue;
+      params.append(k,v);
+    }
+    const checks=[...el("tiendas").querySelectorAll("label:not([hidden]) input")];
+    if(checks.some(c=>!c.checked))params.set("tiendas",checks.filter(c=>c.checked).map(c=>c.value).join(","));
+    if(!soloFav && d.pagina>1)params.set("pagina",String(d.pagina));
+  }
+  if(location.href!==url.href)history.replaceState(null,"",url);
+  el("compartir-busqueda").hidden=inicio||soloFav;
+  el("mensaje-enlace").textContent="";
+  el("sin-resultados").hidden=inicio||!!d.total;
+  el("lista").setAttribute("aria-busy","false");
+  if(!enSeccion)document.title=(inicio?"Compara precios":soloFav?"Favoritos":campo.value.trim()||"Catálogo")+" · Canasta Biobío";
 }

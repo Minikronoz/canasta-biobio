@@ -9,7 +9,7 @@ function nodo(tag, texto) {
 function calcularDia(tienda, dia, cantidad) {
   const precios = Array(cantidad).fill(null);
   for (const registro of tienda.precios) {
-    if (registro.dia === dia) precios[registro.item] = registro.precio;
+    if (registro.dia === dia) precios[registro.item] = registro.precio>0 ? registro.precio : null;
   }
   const validos = precios.filter(p => Number.isFinite(p) && p > 0);
   return { precios, cubiertos: validos.length, total: validos.length === cantidad ? validos.reduce((a,b) => a+b,0) : null };
@@ -22,8 +22,27 @@ async function iniciar() {
     el("estado").textContent = "Aún no hay observaciones para estos básicos.";
     return;
   }
+  const serie=tiendas.map(t=>{
+    const porDia=new Map(fechas.map(d=>[d,[]]));
+    for(const p of t.precios)porDia.get(p.dia)?.push(p);
+    return new Map(fechas.map(d=>[d,calcularDia({precios:porDia.get(d)},d,basicos.length)]));
+  });
+  function variacion(i,dia,dias){
+    const d=new Date(dia);
+    d.setUTCDate(d.getUTCDate()-dias);
+    const previo=serie[i].get(d.toISOString().slice(0,10))?.total;
+    const actual=serie[i].get(dia)?.total;
+    if(!actual||!previo)return "Sin comparación";
+    return (actual/previo-1).toLocaleString("es-CL",{style:"percent",maximumFractionDigits:1,signDisplay:"exceptZero"});
+  }
   el("dia").replaceChildren(...fechas.map(d => new Option(fecha(d), d)));
   el("tienda").replaceChildren(...tiendas.map((t,i) => new Option(t.nombre, String(i))));
+  function elegirCompleta(){
+    const totales=serie.map(m=>m.get(el("dia").value)?.total??Infinity);
+    const indice=totales.indexOf(Math.min(...totales));
+    if(indice>=0)el("tienda").value=String(indice);
+  }
+  elegirCompleta();
   function actualizarDesde() {
     const anteriores = fechas.filter(d => d < el("dia").value);
     el("desde").replaceChildren(...anteriores.map(d => new Option(fecha(d), d)));
@@ -31,17 +50,32 @@ async function iniciar() {
     if (!anteriores.length) el("desde").add(new Option("Sin fecha anterior", ""));
   }
   function mostrar() {
-    const resultados = tiendas.map(t => calcularDia(t, el("dia").value, basicos.length));
+    const dia=el("dia").value;
+    const resultados=serie.map(m=>m.get(dia));
     const totales = resultados.map(r => r.total).filter(t => t !== null);
     el("diferencia").textContent = totales.length >= 2 ? "Diferencia entre el mayor y el menor total completo · " + pesos.format(Math.max(...totales)-Math.min(...totales)) : "Se necesitan dos listas completas para comparar totales.";
-    el("resultados").replaceChildren(...resultados.map((r,i) => {
+    el("resultados").replaceChildren(...resultados.map((r,i)=>({r,i})).sort((a,b)=>(a.r.total??Infinity)-(b.r.total??Infinity)||b.r.cubiertos-a.r.cubiertos).map(({r,i}) => {
       const tarjeta = document.createElement("article");
       tarjeta.append(nodo("h3", tiendas[i].nombre), nodo("b", r.total === null ? "Sin total completo" : pesos.format(r.total)), nodo("small", r.cubiertos+" de "+basicos.length+" precios"));
+      if(r.total!==null && totales.length>1 && r.total===Math.min(...totales)){
+        tarjeta.className="ganadora";
+        tarjeta.prepend(nodo("strong",totales.filter(t=>t===r.total).length>1?"Empate en menor total":"Menor total"));
+      }
+      const ultima=fechas.find(d=>d<=dia && serie[i].get(d).total!==null);
+      if(ultima===dia){
+        tarjeta.append(nodo("small","Completa · "+fecha(dia)));
+      }else if(ultima){
+        const acceso=nodo("button","Última completa · "+fecha(ultima));
+        acceso.onclick=()=>{el("dia").value=ultima;el("tienda").value=String(i);actualizarDesde();mostrar()};
+        tarjeta.append(acceso);
+      }else tarjeta.append(nodo("small","Sin canasta completa hasta esta fecha"));
+      tarjeta.append(nodo("small","7 días · "+variacion(i,dia,7)),nodo("small","30 días · "+variacion(i,dia,30)));
       return tarjeta;
     }));
     const indice = Number(el("tienda").value);
     const desde = el("desde").value;
-    const anterior = calcularDia(tiendas[indice], desde, basicos.length);
+    const anterior=serie[indice].get(desde)??{precios:basicos.map(()=>null)};
+    const cambios=[];
     el("col-desde").textContent = desde ? fecha(desde) : "Anterior";
     el("col-hasta").textContent = fecha(el("dia").value);
     const filtro = el("variacion").value;
@@ -50,8 +84,8 @@ async function iniciar() {
     basicos.forEach((nombre,i) => {
       const precio = resultados[indice].precios[i];
       const previo = anterior.precios[i];
-      const delta = precio !== null && previo !== null ? precio - previo : null;
-      if (delta !== null) comparables++;
+      const delta = precio > 0 && previo > 0 ? precio - previo : null;
+      if (delta !== null){comparables++;if(delta)cambios.push({nombre,delta})}
       const direccion = delta > 0 ? "alza" : delta < 0 ? "baja" : "";
       if (filtro !== "todos" && !(direccion && (filtro === "cambios" || filtro === direccion))) return;
       const fila = document.createElement("tr");
@@ -71,16 +105,26 @@ async function iniciar() {
       }
       fila.append(nodo("td",nombre), celda, nodo("td", previo === null ? "Sin precio" : pesos.format(previo)),
         nodo("td", precio === null ? "Sin precio" : pesos.format(precio)), cambio);
+      for(const [j,td] of Array.from(fila.cells).entries())td.dataset.titulo=el("detalle").closest("table").tHead.rows[0].cells[j].textContent;
       filas.push({ fila, magnitud: delta === null ? -1 : Math.abs(delta) });
     });
     if (el("orden-cambio").value === "magnitud") filas.sort((a, b) => b.magnitud - a.magnitud);
     el("detalle").replaceChildren(...filas.map(item => item.fila));
+    cambios.sort((a,b)=>a.delta-b.delta);
+    const resumen=el("extremos");
+    resumen.replaceChildren();
+    for(const [nombre,item,signo] of [["Mayor baja",cambios[0],-1],["Mayor alza",cambios.at(-1),1]]){
+      const bloque=nodo("div","");
+      bloque.className=signo<0?"baja":"alza";
+      bloque.append(nodo("strong",nombre),nodo("span",item && item.delta*signo>0?item.nombre+" · "+pesos.format(Math.abs(item.delta)):comparables?"Sin cambios en esta dirección":"Sin datos comparables"));
+      resumen.append(bloque);
+    }
     const aviso = el("sin-coincidencias");
     aviso.hidden = filas.length > 0;
     aviso.textContent = comparables ? "Ningún producto coincide con esta variación." : "Faltan precios comparables entre las dos fechas para esta tienda.";
   }
   actualizarDesde();
-  el("dia").onchange = () => { actualizarDesde(); mostrar(); };
+  el("dia").onchange = () => { elegirCompleta(); actualizarDesde(); mostrar(); };
   el("desde").onchange = mostrar;
   el("tienda").onchange = mostrar;
   el("variacion").onchange = mostrar;
@@ -90,9 +134,9 @@ async function iniciar() {
   el("informe").hidden = false;
   const dias = [...fechas].reverse();
   new Chart(el("tendencia"), {type:"line", data:{labels:dias.map(fecha),datasets:tiendas.map((t,i) => ({
-    label:t.nombre, data:dias.map(d => calcularDia(t,d,basicos.length).total),
+    label:t.nombre, data:dias.map(d => serie[i].get(d).total),
     borderColor:["#14634d","#aa482a","#325d9b","#865798","#876518"][i], spanGaps:false,
-  }))},options:{responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v => pesos.format(v)}}}}});
+  }))},options:{animation:false,onClick:(_,puntos)=>{const punto=puntos[0];if(!punto)return;el("dia").value=dias[punto.index];el("tienda").value=String(punto.datasetIndex);actualizarDesde();mostrar();el("dia").focus()},responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v => pesos.format(v)}}}}});
 }
 iniciar().catch(() => {
   el("estado").hidden = false;

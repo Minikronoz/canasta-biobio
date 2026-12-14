@@ -1,0 +1,77 @@
+html{scroll-padding-top:110px}
+:focus-visible{outline:3px solid #cc6805;outline-offset:3px}
+.saltar{position:fixed;top:-120px;left:12px;background:white;padding:12px;z-index:30}
+.saltar:focus{top:8px}
+body:not(.inicio)>header{position:sticky;top:0;z-index:8}
+.brand nav,.pie nav,.linea{display:flex;align-items:center;gap:18px}
+.brand nav{margin-left:auto}
+.brand nav a,.pie a{font:600 15px "Segoe UI",sans-serif;letter-spacing:0}
+.brand nav a[aria-current]{color:#d9fa79}
+.ceja{font-weight:750;letter-spacing:2px;font-size:12px;color:#426957;margin:32px 0 8px}
+.ceja+h1{margin:0 0 14px;font-size:clamp(32px,5vw,54px)}
+.linea{justify-content:space-between;flex-wrap:wrap}
+#supermercados,#resultados,#extremos{display:grid;gap:14px;margin:20px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+#supermercados article,#informe #resultados article,#extremos>div,.controles-precios{padding:20px;border:1px solid #d2e1d6;background:white;border-radius:19px}
+#supermercados .linea h2{font:800 25px "Segoe UI",sans-serif;letter-spacing:-1px;color:#157044;margin:0}
+#supermercados [data-cadena=santa-isabel] h2,#supermercados [data-cadena=unimarc] h2{color:#bb3024}
+#supermercados [data-cadena=acuenta] h2{color:#683694}
+.canal{margin-top:14px;padding-top:14px;border-top:1px solid #dee8db;display:grid;gap:6px}
+.canal p{margin:0;font-size:15px}
+.canal a,.linea a,#supermercados small,.pie{font-size:14px}
+.canal a{background:#e4f2db;width:fit-content;font-weight:650;border-radius:12px;padding:12px;margin-top:5px}
+.pendiente{color:#8a4812}
+.referencia #resultados{grid-template-columns:repeat(auto-fit,minmax(198px,1fr));gap:10px}
+#informe #resultados article{display:flex;flex-direction:column;gap:7px;padding:15px}
+#informe #resultados .ganadora{background:#e1f2d8;border-color:#76a971}
+#resultados article strong,.canal strong{font-size:15px}
+#resultados article h3{margin:0;font-size:16px}
+#resultados article b{font-size:20px}
+#resultados button{padding:6px;margin:5px 0;font-size:13px}
+#extremos>div{display:grid;gap:5px;font-size:15px}
+#extremos .baja{background:#e3f2de;color:#155338}
+#extremos .alza{background:#ffede5;color:#8e3418}
+#informe .controles-precios{gap:12px}
+.lectura{max-width:815px;line-height:1.65}
+.lectura h1{line-height:1.12}
+footer.pie{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;border-top:1px solid #ccd9cd;margin-top:36px;padding-block:30px}
+.pie nav{flex-wrap:wrap;margin:0;gap:12px}
+#subir{position:fixed;bottom:20px;right:16px;border-radius:50%;background:#123e35;color:white;width:44px;height:44px;font-size:23px;box-shadow:0 4px 16px #123e3530;z-index:5}
+#compartir-busqueda{font-size:13px;margin-left:auto;padding:7px}
+.es-portada #compartir-busqueda,.es-portada #sin-resultados{display:none}
+.sin-foto{opacity:.45;object-fit:contain}
+#lista[aria-busy=true]{opacity:.45;pointer-events:none}
+#lista[aria-busy=true]:empty:before{content:"";display:block;min-height:240px;border-radius:18px;background:#d4e1d3}
+@media(prefers-reduced-motion:no-preference){
+ button,.canal a,#lista{transition:background-color .18s,opacity .18s,box-shadow .18s}
+ .comparaciones article:hover,.canal a:hover{box-shadow:0 4px 15px #123e351a}
+ @keyframes entrar{from{opacity:.3;transform:translateY(6px)}}
+ #opciones[open],#canasta[open],#detalle[open]{animation:entrar .18s ease-out}
+}
+@media(max-width:680px){
+ body:not(.inicio) .brand{height:auto;padding-block:10px;flex-wrap:wrap}
+ .brand nav{width:100%;justify-content:space-between;margin:0;padding:6px 0 0}
+ .brand nav a{font-size:14px}
+ #supermercados,#extremos{grid-template-columns:1fr}
+ .referencia #resultados{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #informe #resultados article{padding:12px;overflow-wrap:anywhere}
+ #informe #resultados article b{font-size:17px}
+ #informe .controles-precios{display:grid;grid-template-columns:1fr;padding:12px}
+ .inicio #subir{bottom:calc(82px + env(safe-area-inset-bottom))}
+ .resultados{flex-wrap:wrap}
+ .resultados #estado{flex:1 0 50%}
+ .resultados #vista{margin-left:auto}
+ .inicio .resultados #compartir-busqueda{order:1;margin-left:0}
+ .pie nav a{font-size:14px}
+}
+@media(max-width:360px){.referencia #resultados{grid-template-columns:1fr}}
+
+@media(max-width:680px){
+ .referencia .tabla-precios table{min-width:0;width:100%;display:block}
+ .tabla-precios thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .tabla-precios tbody{display:grid;gap:12px}
+ .tabla-precios tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:14px;background:white;border:1px solid #d2e1d6;border-radius:16px}
+ .referencia .tabla-precios td{padding:5px;text-align:left;overflow-wrap:anywhere;border:0;white-space:normal}
+ .tabla-precios td:is(:first-child,:nth-child(2),:last-child){grid-column:1/-1}
+ .tabla-precios td:first-child{font-size:16px;font-weight:700}
+ .tabla-precios td:is(:nth-child(3),:nth-child(4)):before{display:block;content:attr(data-titulo);color:#456359;font-size:12px}
+}
