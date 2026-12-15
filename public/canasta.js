@@ -3,17 +3,15 @@ const ofertasPorId = new Map();
 let lineasCanasta = [];
 
 function iniciarCanasta(filas) {
+  iniciarMisListas();
   iniciarLista();
   const panel = el("canasta");
   const limite = el("plan-limite");
-  try {
-    limite.value = sessionStorage.getItem("canasta.limite") === "todas" ? "todas" : "2";
-  } catch { /* Las preferencias son opcionales. */ }
   limite.onchange = () => {
-    try {
-      sessionStorage.setItem("canasta.limite", limite.value);
-    } catch { /* Mantener los controles operativos sin almacenamiento. */ }
+    listaActiva.limite=limite.value;
+    persistirListas();
     dibujarTotales();
+    pintarComparacion();
   };
   const abrir = el("abrir-canasta");
   el("cesta-movil").disabled = false;
@@ -45,24 +43,11 @@ function iniciarCanasta(filas) {
   for (const {ofertas} of filas) {
     for (const producto of ofertas.filter(Boolean)) ofertasPorId.set(producto.id, ofertas);
   }
-  try {
-    const guardadas = JSON.parse(localStorage.getItem(claveCanasta) ?? "[]");
-    if (Array.isArray(guardadas)) {
-      lineasCanasta = guardadas.filter(l => l && typeof l.id === "string" && typeof l.nombre === "string"
-        && Number.isSafeInteger(l.cantidad) && l.cantidad > 0);
-    }
-  } catch {
-    el("aviso-canasta").textContent = "No se pudo leer la lista guardada.";
-  }
   dibujarCanasta();
 }
 
 function guardarCanasta(mensaje) {
-  try {
-    localStorage.setItem(claveCanasta, JSON.stringify(lineasCanasta));
-  } catch {
-    mensaje += " La lista solo estará disponible en esta pestaña.";
-  }
+  persistirListas();
   el("aviso-canasta").textContent = mensaje;
   dibujarCanasta();
 }
@@ -80,7 +65,7 @@ function cambiarCantidad(producto, cambio) {
   if (!cantidad) lineasCanasta = lineasCanasta.filter(l => l !== linea);
   else if (linea) linea.cantidad = cantidad;
   else lineasCanasta.push({id: producto.id, nombre: producto.nombre, cantidad});
-  guardarCanasta(cantidad ? producto.nombre + " · En la lista · " + cantidad : "Se quitó " + producto.nombre + ".");
+  guardarCanasta(cantidad ? producto.nombre + " · " + listaActiva.nombre + " · " + cantidad : "Se quitó " + producto.nombre + ".");
 }
 
 function actualizarControl(control) {
@@ -114,6 +99,7 @@ function dibujarCanasta() {
   el("unidades").hidden = !unidades;
   el("unidades").textContent = unidades;
   dibujarTotales();
+  pintarComparacion();
 }
 
 function dibujarLineas(lista) {

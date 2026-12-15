@@ -38,13 +38,13 @@ function actualizarPresupuesto(plan) {
 function datosParaExportar() {
   const fecha = new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",dateStyle:"medium"}).format(new Date());
   const grupos = planActual?.tiendas ?? [{tienda:"Productos", productos:lineasCanasta.map(({nombre,cantidad})=>({nombre,cantidad}))}];
-  return {fecha, grupos, total:planActual?.total,
+  return {nombre:listaActiva.nombre,fecha, grupos, total:planActual?.total,
     nota:"Precios referenciales en CLP. Sin traslado ni despacho." +
       (planActual?.webs ? " Los precios web no confirman stock local." : "")};
 }
 
-function textoParaCompartir({fecha,grupos,total,nota}) {
-  const partes = ["Mi lista de compras · Canasta Biobío", fecha];
+function textoParaCompartir({nombre="Mi lista de compras",fecha,grupos,total,nota}) {
+  const partes = [nombre+" · Canasta Biobío", fecha];
   for (const grupo of grupos) {
     partes.push("", grupo.tienda + (grupo.subtotal == null ? "" : " · " + moneda.format(grupo.subtotal)));
     for (const p of grupo.productos) {
@@ -57,18 +57,12 @@ function textoParaCompartir({fecha,grupos,total,nota}) {
 
 function iniciarLista() {
   const campo = el("presupuesto");
-  try {
-    const guardado = leerPresupuesto(localStorage.getItem(clavePresupuesto) ?? "");
-    if (guardado) campo.value = guardado.toLocaleString("es-CL");
-  } catch { /* Se puede usar sin almacenamiento. */ }
   campo.oninput = () => {
     actualizarPresupuesto(planActual);
     const valor = leerPresupuesto(campo.value);
     if (Number.isNaN(valor)) return;
-    try {
-      if (valor) localStorage.setItem(clavePresupuesto,String(valor));
-      else localStorage.removeItem(clavePresupuesto);
-    } catch { el("saldo-lista").textContent += " El límite no se pudo guardar en este dispositivo."; }
+    listaActiva.presupuesto=valor;
+    persistirListas();
   };
   campo.onfocus = () => {
     if (leerPresupuesto(campo.value)) campo.value = campo.value.replaceAll(".","");

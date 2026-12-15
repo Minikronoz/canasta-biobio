@@ -655,11 +655,12 @@ async function mostrar(){
       void resumenBasicos().catch(()=>{});
     }
     if(inicial){
-      const ids=[...new Set([...favoritos.keys(),...lineasCanasta.map(l=>l.id)])].filter(id=>/^[0-9a-f]{24}$/.test(id));
+      const ids=[...new Set([...favoritos.keys(),...misListas.flatMap(lista=>lista.lineas.map(l=>l.id))])].filter(id=>/^[0-9a-f]{24}$/.test(id));
       for(let i=0;i<ids.length;i+=100){
         const listas=await pedir(new URLSearchParams({modo:"listas",ids:ids.slice(i,i+100).join(",")}));
         listas.forEach(registrar);
       }
+      dibujarLineas(el("lineas-canasta"));
       dibujarCanasta();
       if(actual!==turno){alertas();return}
     }

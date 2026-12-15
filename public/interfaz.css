@@ -191,3 +191,47 @@ body:has(#opciones[open]){overflow:hidden}
 @media(max-width:680px){
  #opciones :is(select,input:not([type=checkbox])){font-size:16px}
 }
+
+/* Listas del dispositivo */
+.gestor-listas{padding:14px 24px 4px;background:#f5f7f1}
+.fila-listas,.edicion-listas,#ciclo-lista:not([hidden]){display:flex;align-items:center;gap:10px}
+.fila-listas select{min-width:0;flex:1;font-weight:650;text-overflow:ellipsis}
+#nueva-lista,#guardar-lista,#aceptar-lista,#completar-lista{background:#123e35;color:white;font-weight:650;white-space:nowrap}
+.edicion-listas button{background:transparent;border:none;padding:8px 4px;color:#19634a;font-size:14px;font-weight:600;min-height:38px}
+.edicion-listas #eliminar-lista{color:#a33325;margin-left:auto}
+.edicion-listas button:hover{text-decoration:underline}
+#aviso-canasta:empty{display:none}
+#aviso-guardado{color:#96341c;font-size:14px}
+#ciclo-lista{margin:12px 0;padding:14px;border-radius:16px;background:#fff3d8;justify-content:space-between;font-size:15px}
+#ciclo-lista small{display:block;font-size:13px;margin-top:5px}
+#completar-lista{font-size:13px;padding:10px}
+#completar-lista:disabled{opacity:.5}
+#comparacion-lista{font-size:14px;line-height:1.5}
+#pendientes-lista{margin-top:12px;background:#fff3d8;border-color:#e4c383;font-weight:650}
+.modal-lista{width:min(400px,94vw);max-width:94vw;max-height:92dvh;padding:24px;border:0;border-radius:22px;color:#123e35}
+.modal-lista::backdrop{background:#06271f80}
+.modal-lista h2{margin:0 0 20px;font:700 26px Georgia,serif}
+#datos-lista label:not([hidden]){display:grid;gap:7px;margin-top:16px;font-size:14px;font-weight:650}
+#datos-lista label[hidden]{display:none}
+#datos-lista :is(input,select){width:100%;min-width:0;font-size:16px}
+.modal-lista p{font-size:14px;line-height:1.55;color:#446457;overflow-wrap:anywhere}
+.modal-lista .fila-listas button{flex:1;font-size:14px;min-height:44px;padding:10px 6px}
+@media(max-width:560px){
+ .gestor-listas{padding:10px 12px 0}
+ .fila-listas select{font-size:16px}
+ .modal-lista{padding:18px}
+}
+@media(max-height:560px){
+ #canasta[open]{display:block;overflow:auto}
+ .canasta-cuerpo{overflow:visible}
+}
+
+#datos-lista{display:block;background:none;padding:0}
+#datos-lista .fila-listas{margin-top:20px}
+#canasta #frecuencia-actual{font-size:16px}
+#canasta .gestor-listas button,#canasta #completar-lista{font-size:14px}
+#canasta .gestor-listas #selector-listas{width:0}
+@media(max-width:360px){
+ #ciclo-lista:not([hidden]){flex-wrap:wrap}
+ #canasta .gestor-listas button{font-size:13px}
+}
