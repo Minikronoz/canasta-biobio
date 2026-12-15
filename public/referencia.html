@@ -3,19 +3,19 @@
 <body><a class="saltar" href="#contenido">Saltar al contenido</a><header><div class="wrap brand"><img src="/icon.svg" width="34" height="34" alt=""><a href="/">Canasta Biobío</a>
  <nav aria-label="Principal"><a href="/?catalogo=1">Catálogo</a><a href="/sucursales.html">Tiendas</a><a href="/referencia.html">Informe</a></nav></div></header>
 <main id="contenido" tabindex="-1" class="wrap referencia"><p class="ceja">INFORME DE PRECIOS</p><h1>Canasta de básicos</h1><p>Comparamos un envase de cada básico con la misma marca, variedad y formato. Solo sumamos los 15 precios web si corresponden al día elegido.</p>
-<nav class="tipo-canasta" aria-label="Elegir canasta">
-<a href="?canasta=universal">Universal · 5 tiendas</a>
+<div class="barra-informe"><nav class="tipo-canasta" aria-label="Elegir canasta">
+<a href="?canasta=universal">Universal</a>
 <a href="?canasta=original">Original</a>
-</nav>
+</nav><label>Fecha del informe <select id="dia" disabled></select></label></div>
 <details class="reemplazos"><summary>¿Qué cambia entre las dos canastas?</summary>
 <p>Comparten 12 productos. Para comparar las cinco tiendas, la universal usa estos tres reemplazos fijos.</p>
 <ul><li>Aceite vegetal Natura de 900 ml → Aceite de maravilla Chef de 1 L</li>
 <li>Atún en agua Robinson Crusoe de 140 g → Porotos negros Banquete de 1 kg</li>
 <li>Crema de choclo Maggi de 79 g → Crema de espárragos Maggi de 68 g</li></ul>
 <p>Los totales y las variaciones se calculan por separado para cada canasta.</p></details>
-<p id="estado" role="status">Cargando observaciones…</p>
-<section id="informe" hidden><label>Fecha del informe <select id="dia"></select></label>
-<h2>Canasta completa · 15 productos</h2><p id="diferencia" aria-live="polite"></p><div id="resultados"></div>
+<p id="estado" role="status">Buscando precios de la canasta…</p>
+<section id="informe" hidden>
+<h2>Comparación de los 15 básicos</h2><p id="diferencia" aria-live="polite"></p><div id="resultados"></div>
 <section id="comunes" hidden aria-labelledby="titulo-comunes">
 <h2 id="titulo-comunes"></h2><p>Subtotal de los mismos productos con precio en las cinco tiendas para la fecha elegida. La selección puede cambiar según el día.</p>
 <ol id="subtotales"></ol><details><summary>Ver productos incluidos</summary><ul id="incluidos"></ul></details>

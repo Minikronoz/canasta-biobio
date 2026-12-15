@@ -156,7 +156,8 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const indicador=mejor && indicadorPrecio(mejor.p);
   datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : "Sin precio"));
   if(mejor){
-    datos.append(nodo("small",tiendas[mejor.i]+" · "+fechaBreve(mejor.p.observadoEn)));
+    const lugar=empatadas.length>1 && empatadas.every(o=>o.p.observadoEn===mejor.p.observadoEn)?empatadas.length+" tiendas":tiendas[mejor.i];
+    datos.append(nodo("small",lugar+" · "+fechaBreve(mejor.p.observadoEn)));
   }
   if(indicador)datos.append(indicador);
   if((mejor?.p.precioKilo || mejor?.p.precioUnidad)){
@@ -200,6 +201,7 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const cantidad=paraDetalle.length;
   const comparar=nodo("button",cantidad>1?"Comparar ("+cantidad+")":"Ver detalle");
   comparar.setAttribute("aria-haspopup","dialog");
+  comparar.setAttribute("aria-label",comparar.textContent+" · "+producto.nombre);
   comparar.onclick=()=>abrirDetalle(producto,paraDetalle);
   const acciones=nodo("div"); acciones.className="acciones";
   acciones.append(comparar,controlCantidad(producto));
@@ -258,10 +260,17 @@ function abrirDetalle(producto,presentes){
   const precio=({p})=>disponible(p)?p.precio:Infinity;
   presentes.sort((a,b)=>precio(a)-precio(b));
   detalle.append(nodo("small","Precios web. La disponibilidad puede variar en tienda."));
+  const precios=presentes.filter(o=>disponible(o.p));
+  const comparar=precios.length>1 && precios.every(o=>o.p.observadoEn===precios[0].p.observadoEn);
   for(const {p,i} of presentes){
     const seccion=nodo("section"),fila=nodo("div"),nombre=nodo("a",tiendas[i]);
     seccion.className="cadena-detalle";
     fila.className="precio-cadena";
+    nombre.setAttribute("aria-label","Ver producto en "+tiendas[i]+" (nueva pestaña)");
+    if(comparar && disponible(p) && p.precio===precios[0].p.precio){
+      seccion.classList.add("mejor-precio");
+      seccion.append(nodo("strong",precios.at(-1).p.precio===p.precio?"Mismo precio":"Menor precio"));
+    }
     nombre.href=p.url; nombre.target="_blank"; nombre.rel="noopener";
     fila.append(nombre,nodo("b",disponible(p)?moneda.format(p.precio):p.disponibilidad==="agotado"?"Agotado":"Sin precio"));
     const unidad=p.precioKilo?"kg":p.precioLitro?"litro":p.precioUnidad?"unidad":"";
@@ -606,6 +615,8 @@ campo.onkeydown=e=>{
 };
 async function mostrar(){
   contarFiltros();
+  el("reintentar").hidden=true;
+  el("sin-resultados").hidden=true;
   const actual=++turno;
   const q=new URLSearchParams({pagina,categoria});
   for(const id of ["buscar","formato","orden","cobertura","detector",...filtrosSeccion])q.set(id,el(id).value);
@@ -615,6 +626,7 @@ async function mostrar(){
   if(!canalesIniciales && !catalogoAbierto && !enSeccion && !soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
     q.set("portada","1");
   document.body.classList.toggle("es-portada",q.has("portada"));
+  if(!enSeccion)document.querySelector(".portada").hidden=!q.has("portada");
   document.body.classList.remove("cargada");
   if(!q.has("portada"))el("destacados").hidden=true;
   if(soloFav)q.set("ids",[...favoritos.keys()].join(","));
@@ -686,6 +698,7 @@ async function mostrar(){
   }catch(error){
     if(actual!==turno)return;
     el("lista").setAttribute("aria-busy","false");
+    el("reintentar").hidden=false;
     el("listo").textContent="Cerrar filtros";
     document.body.classList.remove("cargada");
     el("destacados").hidden=true;
@@ -697,6 +710,7 @@ try{
  for(const [id,p] of JSON.parse(localStorage.getItem(claveFav)??"[]"))
    if(/^[0-9a-f]{24}$/.test(id)&&(p===null||Number.isSafeInteger(p)))favoritos.set(id,p);
 }catch{}
+el("reintentar").onclick=()=>mostrar();
 el("favoritos").onclick=()=>{soloFav=!soloFav;pagina=1;mostrar();window.scrollTo(0,0)};
 function navegar(favoritos){
   if(soloFav!==favoritos){
@@ -708,7 +722,7 @@ function navegar(favoritos){
   abrirFiltros(false);
   el("filtros").scrollIntoView();
 }
-el("fav-movil").onclick=()=>navegar(true);
+el("fav-movil").onclick=()=>navegar(!soloFav);
 el("inicio-movil").onclick=()=>location.assign("/");
 el("filtros").onsubmit=e=>e.preventDefault();
 el("filtros").oninput=e=>{

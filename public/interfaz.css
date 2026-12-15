@@ -79,7 +79,8 @@ body:has(#opciones[open]){overflow:hidden}
 }
 @media(max-width:680px){
  .brand .menu,.brand #favoritos,.inicio .brand #abrir-canasta{display:none}
- .brand:after{content:"Biobío";font-size:13px;font-weight:500}
+ .inicio .brand a[href="/?catalogo=1"]{display:inline-flex;align-items:center;padding:0 12px;min-height:40px;background:#ffffff18;border-radius:12px}
+
  .brand img{display:block;width:30px;height:30px}
  .brand{font-size:18px}
  #movil{grid-template-columns:repeat(5,1fr)}
@@ -158,3 +159,35 @@ body:has(#opciones[open]){overflow:hidden}
 
 #accesos [data-cadena=alvi],#supermercados [data-cadena=alvi] .linea h2{color:#224787}
 @media(min-width:761px){#accesos{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}}
+
+.brand .menu[aria-current]{color:var(--lima)}
+#titulo-catalogo{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.solo-inicio.basicos{margin:20px 0 24px;background:#123e35;color:white;padding:18px 22px;text-decoration:none}
+.basicos b{color:var(--lima)}
+.basicos span{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.basicos:hover b{text-decoration:underline}
+#vista button,#compartir-busqueda:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#reintentar{margin-bottom:20px}
+@media(max-width:680px){
+ .solo-inicio.basicos{padding:16px;gap:6px;margin:16px 0 22px}
+ .basicos strong{font-size:20px}
+ .basicos span{font-size:14px}
+ .basicos b{margin-top:4px}
+ #vista span,#compartir-busqueda span{display:none}
+ .inicio #vista button,.inicio .resultados #compartir-busqueda{min-width:40px;min-height:40px;padding:6px}
+ .inicio .resultados #estado{flex:1 1 100px;font:700 16px "Segoe UI",sans-serif;letter-spacing:0}
+ .inicio .resultados #vista{margin-left:0}
+ .inicio #accesos{display:flex;flex-wrap:wrap}
+ #accesos button{flex:1 1 28%;min-width:0;letter-spacing:-.35px;padding:12px 3px;font-size:14px}
+ .inicio .portada h1{max-width:65%;width:65%;overflow-wrap:normal}
+ .inicio .portada img{width:32%;right:2%;top:30px}
+}
+
+#opciones #tiendas label:not([hidden]){min-height:40px}
+#opciones #tiendas legend{font-weight:600;font-size:15px}
+#opciones #tiendas{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+#opciones #tiendas label:has(:checked){background:#eff6eb;border-radius:9px;padding-inline:6px}
+#opciones #tiendas label:not(:has(:checked)){padding-inline:6px}
+@media(max-width:680px){
+ #opciones :is(select,input:not([type=checkbox])){font-size:16px}
+}
