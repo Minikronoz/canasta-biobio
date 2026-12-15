@@ -516,3 +516,38 @@ test("Renueva en segundo plano, comparte la carga y limita la antigüedad",async
   resolver("tercera");
   assert.equal(await siguiente,"tercera");
 });
+
+import {obtenerReferencia} from "../src/referencia.ts";
+test("Informe web: distingue las dos variedades Tucapel y rechaza envases, marcas y fichas ambiguas",async()=>{
+  const arroz={nombre:"Arroz Grado 2 Grano Largo Bolsa 1 kg Tucapel",cadena:"acuenta",marca:"Tucapel"};
+  const url="https://www.acuenta.cl/p/arroz-grado-2-grano-largo-bolsa-1-kg-tucapel-";
+  const harina={cadena:"alvi",marca:"Mont Blanc",nombre:"Harina Mont Blanc sin polvos 1 Kg"};
+  const fichas=[{...arroz,url:url+"2413"},{...arroz,url:url+"2411"},
+    {...harina,url:"a"},{...harina,url:"b"},
+    {cadena:"alvi",nombre:"Aceite vegetal botella",marca:"natura",url:"otro"},
+    {cadena:"alvi",nombre:"Azúcar blanca Iansa 1 Kg",marca:"Otra",url:"c"},
+    {cadena:"alvi",nombre:"Levadura seca Collico 250 g",marca:"Collico",url:"d"}];
+  const db={collection:()=>({find:()=>({toArray:()=>fichas}),aggregate:([{$match}])=>{
+    assert.equal($match.alcance,"web");assert.equal($match.sucursalId,null);
+    return {toArray:()=>[]};
+  }})};
+  const {tiendas,basicos}=await obtenerReferencia(db);
+  assert.equal(basicos.length,15);
+  assert.equal(tiendas.length,5);
+  assert.equal(tiendas.find(t=>t.nombre==="aCuenta").productos[0].url,url+"2411");
+  assert.equal(tiendas.find(t=>t.nombre==="Alvi").productos.filter(Boolean).length,0);
+});
+
+test("La canasta universal cambia solo tres básicos y conserva la original",async()=>{
+  const db={collection:()=>({find:()=>({toArray:()=>[]}),aggregate:()=>({toArray:()=>[]})})};
+  const original=await obtenerReferencia(db);
+  const universal=await obtenerReferencia(db,"universal");
+  assert.equal(original.canasta,"original");
+  assert.equal(universal.basicos.length,15);
+  assert.equal(new Set(universal.basicos).size,15);
+  assert.deepEqual(universal.basicos.filter((b,i)=>b!==original.basicos[i]),[
+    "Aceite de maravilla Chef · 1 L","Porotos negros Banquete · 1 kg","Crema de espárragos Maggi · 68 g"
+  ]);
+  assert.deepEqual(original.basicos,(await obtenerReferencia(db,"original")).basicos);
+  assert.ok(universal.tiendas.every(t=>t.productos.length===15&&t.precios.length===0));
+});

@@ -85,3 +85,21 @@ footer.pie{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;bo
 #detalle .cadena-detalle>small{color:#45655d;font-size:13px;line-height:1.45}
 .cadena-detalle summary{cursor:pointer;font-weight:600;font-size:13px;color:#19674e;padding:9px 0}
 .cadena-detalle details[open]{background:#f7faf6;border-radius:10px;padding:0 10px}
+
+.referencia #comunes{padding:20px;border:1px solid #d2e1d6;background:white;border-radius:16px;margin:24px 0}
+#comunes h2{margin-top:0}
+#subtotales{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));list-style:none;gap:8px;padding:0}
+#subtotales li{display:flex;flex-direction:column;gap:5px;padding:12px;background:#f2f7ef;border-radius:10px;font-size:15px}
+#subtotales b{font-size:19px}
+#incluidos{columns:260px}
+#incluidos li{break-inside:avoid}
+#resultados details,#comunes details{font-size:14px}
+#resultados ul,#incluidos{padding-left:18px}
+#resultados li,#incluidos li{margin-bottom:6px}
+#resultados summary,#comunes summary{cursor:pointer;font-weight:600}
+
+.tipo-canasta{display:inline-flex;flex-wrap:wrap;gap:4px;background:#e5eee1;border-radius:14px;padding:4px}
+.tipo-canasta a{padding:12px 14px;text-decoration:none;font-size:14px;font-weight:600;border-radius:10px}
+.tipo-canasta a[aria-current]{color:white;background:#123e35}
+.reemplazos{margin:14px 0 24px;font-size:14px;line-height:1.6}
+.reemplazos summary{cursor:pointer;font-weight:600}

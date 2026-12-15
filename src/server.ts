@@ -67,10 +67,12 @@ function limitar(limit:number) {
 // /api/estado ya respondió arriba y no consume cuota.
 app.use("/api",limitar(120));
 app.use(["/api/productos","/api/referencia"],limitar(15));
-app.get("/api/referencia", async (_req, res) => {
+app.get("/api/referencia", async (req, res) => {
+  const canasta=req.query["canasta"]??"original";
+  if(canasta!=="original" && canasta!=="universal"){res.status(400).json({error:"Canasta desconocida"});return;}
   try {
     if (!cliente) throw new Error("Falta la conexión");
-    res.json(await obtenerReferencia(cliente.db("canasta_biobio")));
+    res.json(await obtenerReferencia(cliente.db("canasta_biobio"),canasta));
   } catch (error) {
     registrarError(error);
     res.status(503).json({ error: "No se pudo cargar la canasta de referencia." });

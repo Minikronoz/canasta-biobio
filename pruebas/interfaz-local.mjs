@@ -43,6 +43,14 @@ try {
   await pagina.waitForSelector("#lista article");
   assert.equal(pagina.url(),filtro);
   await abrir("/referencia.html","#informe:not([hidden])");
+  assert.match(await pagina.innerText(".tipo-canasta [aria-current]"),/Universal/);
+  assert.equal(await pagina.locator("#resultados article").count(),5);
+  await pagina.click('.tipo-canasta a[href="?canasta=original"]');
+  await pagina.waitForSelector("#detalle tr");
+  assert.match(await pagina.innerText("#detalle"),/Robinson Crusoe/);
+  await pagina.click('.tipo-canasta a[href="?canasta=universal"]');
+  await pagina.waitForSelector("#detalle tr");
+  assert.match(await pagina.innerText("#detalle"),/Porotos negros Banquete/);
   const totales=await pagina.locator("#resultados b").allTextContents();
   const numeros=totales.map(s=>Number(s.replace(/\D/g,""))||Infinity);
   assert.equal(numeros[0],Math.min(...numeros));
