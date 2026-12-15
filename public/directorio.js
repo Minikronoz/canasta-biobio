@@ -25,6 +25,7 @@ async function cargarDirectorio(){
     if(!grupo.length)continue;
     const ficha=crear("article"),titulo=crear("div"),oficial=crear("a","Sitio oficial ↗");
     oficial.href=url;
+    oficial.target="_blank";oficial.rel="noopener";oficial.setAttribute("aria-label","Sitio oficial de "+nombre+" (nueva pestaña)");
     titulo.className="linea";
     titulo.append(crear("h2",nombre),oficial);
     ficha.dataset.cadena=clave;
@@ -32,14 +33,21 @@ async function cargarDirectorio(){
     for(const c of grupo){
       const zona=crear("div"),ver=crear("a","Ver precios →");
       zona.className="canal";
+      ver.setAttribute("aria-label","Ver precios de "+nombre);
       ver.href="/?catalogo=1&disponible=1&tiendas="+c.origen;
       if(clave==="alvi")zona.append(crear("small","Precio regular por unidad, sin descuentos de socio ni por volumen."));
       const actualizado=c.ultima?"Última lectura · "+fecha(c.ultima):"Sin lecturas";
       const estado=crear("small",actualizado);
       if(c.ultima!==hoy)estado.className="pendiente";
-      zona.append(crear("p",cantidad(c.conPrecio)+" productos con precio · "+cantidad(c.delDia)+" de hoy"),estado,ver);
+      const progreso=crear("progress");
+      progreso.max=Math.max(c.conPrecio,1);
+      progreso.value=c.delDia;
+      progreso.setAttribute("aria-label","Precios actualizados hoy en "+nombre);
+      const faltan=c.conPrecio-c.delDia;
+      zona.append(crear("p",cantidad(c.conPrecio)+" productos con precio"),progreso,
+        crear("small",cantidad(c.delDia)+" actualizados hoy"+(faltan?" · "+cantidad(faltan)+" de días anteriores":"")),estado,ver);
       const detalle=crear("details");
-      const nombres={despensa:"Despensa",bebidas:"Bebidas y botillería",frutas:"Frutas y verduras",panaderia:"Panadería",lacteos:"Lácteos"};
+      const nombres={despensa:"Despensa",bebidas:"Bebidas y botillería",frutas:"Frutas y verduras",panaderia:"Panadería",lacteos:"Lácteos",refrescos:"Bebidas",botilleria:"Botillería",higiene:"Higiene personal"};
       const filas=Object.entries(c.cobertura??{}).sort(([a],[b])=>a.localeCompare(b,"es"));
       detalle.append(crear("summary","Actualización por categoría ("+filas.length+")"));
       for(const [categoria,r] of filas){

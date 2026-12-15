@@ -125,14 +125,18 @@ function accesosTiendas(activas){
   }
 }
 async function resumenBasicos(){
-  const {fechas,basicos,tiendas}=await (await fetch("/api/referencia")).json();
+  const {fechas,basicos,tiendas}=await (await fetch("/api/referencia?canasta=universal")).json();
   const dia=fechas[0];
   const totales=[];
   for(const t of tiendas){
     const precios=new Map(t.precios.filter(p=>p.dia===dia&&p.precio>0).map(p=>[p.item,p.precio]));
-    if(precios.size===basicos.length)totales.push([...precios.values()].reduce((a,b)=>a+b,0));
+    if(precios.size===basicos.length)totales.push({nombre:t.nombre,total:[...precios.values()].reduce((a,b)=>a+b,0)});
   }
-  if(totales.length)el("ultimo-total").textContent="Desde "+moneda.format(Math.min(...totales))+" · "+fechaBreve(dia)+" · Solo canastas completas";
+  const minimo=Math.min(...totales.map(t=>t.total));
+  const mejores=totales.filter(t=>t.total===minimo);
+  el("ultimo-total").textContent=mejores.length
+    ? moneda.format(minimo)+" en "+(mejores.length===1?mejores[0].nombre:mejores.length+" tiendas")+" · "+fechaBreve(dia)
+    : "Consulta la cobertura por tienda";
 }
 function ofertasInicio(filas){
   el("minimos").replaceChildren(...filas.map(f=>{
@@ -182,6 +186,7 @@ function iniciarInterfaz(){
 // La URL solo conserva filtros públicos. Las listas personales nunca se serializan.
 let canalesIniciales=null;
 function restaurarConsulta(){
+  soloFav=parametros.get("favoritos")==="1";
   campo.value=(parametros.get("buscar")||"").slice(0,120);
   pagina=Math.max(1,Math.min(100000,parseInt(parametros.get("pagina"),10)||1));
   if(!enSeccion && ["despensa","botilleria","frutas","panaderia","mascotas","higiene"].includes(parametros.get("categoria")))categoria=parametros.get("categoria");
@@ -220,6 +225,7 @@ function reflejarConsulta(q,d){
   const params=url.searchParams;
   if(!inicio){
     if(!enSeccion)params.set("catalogo","1");
+    if(soloFav)params.set("favoritos","1");
     for(const [k,v] of q){
       if(["ids","pagina","tiendas"].includes(k)||!v||k==="categoria"&&enSeccion||k==="cobertura"&&v==="todos")continue;
       if(k==="orden"&&v===([...el("orden").options].find(o=>o.defaultSelected)?.value??"comparables"))continue;
@@ -230,6 +236,11 @@ function reflejarConsulta(q,d){
     if(!soloFav && d.pagina>1)params.set("pagina",String(d.pagina));
   }
   if(location.href!==url.href)history.replaceState(null,"",url);
+  el("titulo-catalogo").hidden=inicio||enSeccion;
+  el("titulo-catalogo").textContent=soloFav?"Favoritos":"Catálogo";
+  const enlace=document.querySelector('.brand .menu');
+  if(!inicio&&!soloFav)enlace.setAttribute("aria-current","page");
+  else enlace.removeAttribute("aria-current");
   el("compartir-busqueda").hidden=inicio||soloFav;
   el("mensaje-enlace").textContent="";
   el("sin-resultados").hidden=inicio||!!d.total;

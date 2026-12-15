@@ -103,3 +103,41 @@ footer.pie{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;bo
 .tipo-canasta a[aria-current]{color:white;background:#123e35}
 .reemplazos{margin:14px 0 24px;font-size:14px;line-height:1.6}
 .reemplazos summary{cursor:pointer;font-weight:600}
+
+.barra-informe{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;margin-top:20px}
+.barra-informe label{display:flex;align-items:center;gap:10px;max-width:100%;font-size:14px}
+.barra-informe select{width:auto;min-height:44px}
+.barra-informe .tipo-canasta{margin:0}
+.referencia .reemplazos{margin-bottom:16px}
+.referencia #informe>h2:first-child{margin-top:20px}
+#informe #resultados article{font-variant-numeric:tabular-nums;gap:6px}
+#informe #resultados article b{font-size:clamp(19px,2vw,26px);letter-spacing:-.5px}
+#informe #resultados article :is(strong,span){font-size:14px;font-weight:650;margin:4px 0;order:-1;color:#486059}
+#informe #resultados article strong{color:#145439}
+#informe #resultados article h3{order:-2}
+#informe #resultados article small{font-size:13px;color:#455f56}
+#informe #resultados .ganadora{background:#e5f4dc;border-color:#72a76e}
+#supermercados [data-cadena=alvi] h2{color:#223f89}
+.canal progress{appearance:none;width:100%;height:7px;border:none;border-radius:8px;overflow:hidden;background:#e6ede5;accent-color:#21845d}
+.canal progress::-webkit-progress-bar{background:#e6ede5}
+.canal progress::-webkit-progress-value{background:#21845d;border-radius:8px}
+.canal progress::-moz-progress-bar{background:#21845d}
+.canal p:first-of-type{font-weight:650}
+#supermercados{align-items:start}
+.lectura h2{scroll-margin-top:16px}
+.lectura p{font-size:16px;line-height:1.68}
+@media(max-width:680px){
+ .referencia .ceja,.directorio .ceja,.lectura .ceja{margin-top:20px}
+ .barra-informe{gap:10px}
+ .barra-informe .tipo-canasta,.barra-informe label{width:100%;justify-content:space-between}
+ .barra-informe .tipo-canasta a{flex:1;text-align:center}
+ .referencia #informe #resultados article.ganadora:first-child:nth-last-child(5){grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center}
+ #informe #resultados .ganadora:first-child b{font-size:23px}
+ .referencia #resultados article.ganadora:first-child strong{justify-self:end}
+ #informe #resultados article{padding:12px}
+ .brand nav a{padding:8px 0}
+}
+
+.precio-cadena a{text-decoration:underline;text-underline-offset:3px}
+#precios-detalle .mejor-precio{background:#ecf6e7;border-radius:14px;padding:12px;margin:12px 0;border:0}
+.mejor-precio>strong{font:700 13px "Segoe UI",sans-serif;color:#17623d}

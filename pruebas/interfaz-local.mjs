@@ -51,6 +51,13 @@ try {
   await pagina.click('.tipo-canasta a[href="?canasta=universal"]');
   await pagina.waitForSelector("#detalle tr");
   assert.match(await pagina.innerText("#detalle"),/Porotos negros Banquete/);
+  if(await pagina.locator("#dia option").count()>1){
+    const [dia]=await pagina.selectOption("#dia",{index:1});
+    await pagina.getByRole("link",{name:"Original",exact:true}).click();
+    await pagina.waitForSelector("#detalle tr");
+    assert.equal(await pagina.inputValue("#dia"),dia);
+    await abrir("/referencia.html","#informe:not([hidden])");
+  }
   const totales=await pagina.locator("#resultados b").allTextContents();
   const numeros=totales.map(s=>Number(s.replace(/\D/g,""))||Infinity);
   assert.equal(numeros[0],Math.min(...numeros));
@@ -64,6 +71,20 @@ try {
   await pagina.setViewportSize({width:320,height:720});
   for(const [ruta,selector] of [["/proyecto.html","main"],["/sucursales.html",".canal"],["/referencia.html","#detalle tr"],["/","#accesos button"]])await abrir(ruta,selector);
   for(const ruta of ["/robots.txt","/sitemap.xml"])assert.equal((await pagina.request.get(new URL(ruta,base).href)).status(),200);
+  await pagina.waitForFunction(()=>document.querySelector("#ultimo-total").textContent!=="Compara precios en cinco tiendas");
+  if(Number.isFinite(numeros[0]))assert.equal(Number((await pagina.innerText("#ultimo-total")).split(" en ")[0].replace(/\D/g,"")),numeros[0]);
+  await abrir("/?catalogo=1","#lista article");
+  await pagina.locator("#lista .corazon").first().click();
+  await pagina.click("#fav-movil");
+  await pagina.waitForURL(/favoritos=1/);
+  await abrir(pagina.url(),"#lista article");
+  assert.equal(await pagina.locator("#lista article").count(),1);
+  await pagina.click("#fav-movil");
+  await pagina.waitForFunction(()=>!location.search.includes("favoritos=1"));
+  await pagina.route("**/api/portada",r=>r.fulfill({status:503}),{times:1});
+  await abrir("/","#reintentar");
+  await pagina.click("#reintentar");
+  await pagina.waitForSelector("#accesos button");
   assert.deepEqual(errores,[]);
   console.log("Verificados",canales.length,"canales, enlaces, filtros, informe, ancho móvil y rutas SEO.");
 } finally {
