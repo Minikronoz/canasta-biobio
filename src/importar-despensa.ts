@@ -1,3 +1,4 @@
+import {Paginacion} from "./paginacion.js";
 import {AccesoPendiente,revisarAcceso} from "./acceso.js";
 import {categoriaDe, ruta, muestra} from "./categorias.js";
 import { leerRetiro } from "./leer-retiro.js";
@@ -51,7 +52,7 @@ async function solicitarPagina(url:string) {
   }
 }
 
-async function* paginasWeb(destino:string) {
+async function* paginasWeb(destino:string,control:Paginacion) {
   let total = 0, ultima = 1;
   for (let pagina=1; pagina<=ultima; pagina++) {
     const numero = destino==="ultima" && total ? ultima : pagina;
@@ -69,11 +70,10 @@ async function* paginasWeb(destino:string) {
     const $=load(html);
     revisarAcceso(respuesta.status,$("title").text());
     const cantidad=Number($("[data-cnstrc-browse]").first().attr("data-cnstrc-num-results"));
-    if(!Number.isSafeInteger(cantidad) || cantidad<1 || (total && cantidad!==total))
-      throw Error("Total web inválido o cambiante en "+url);
+    const {paginas,esperadas}=control.actualizar(cantidad,numero);
+    if(!esperadas)break;
     total=cantidad;
-    ultima=Math.ceil(total/40);
-    const esperadas=Math.min(40,total-40*(numero-1));
+    ultima=paginas;
     const recibidas=$('[data-cnstrc-browse][data-cnstrc-result-page="'+numero+'"] [data-cnstrc-item-id]').length;
     if (!recibidas || recibidas>40)
       throw Error("Página web incompleta o incorrecta en "+url);
@@ -149,9 +149,10 @@ async function importar() {
     throw new Error("Uso: importar [--hualpen|--collao|--jumbo-web|--santaisabel-web] [1|ultima|todas]");
   }
   const contexto = regional ? { alcance: "sucursal", sucursalId: santaIsabel ? "santa-isabel-collao" : "jumbo-hualpen" } : { alcance: "web", sucursalId: null };
+  const control=new Paginacion(40);
   const paginas = regional
     ? leerRetiro(fuente, nombreLocal, destino === "ultima" || destino === "todas" ? destino : Number(destino))
-    : paginasWeb(destino);
+    : paginasWeb(destino,control);
   type Item = ReturnType<typeof leerPagina>[number];
   const unicos = new Map<string, Item & { pagina: number, fuente: string, observadoEn: Date }>();
   let tarjetas = 0, anunciados=0;
@@ -161,6 +162,7 @@ async function importar() {
       anunciados=pagina.total;
       if(items.length!==pagina.recibidas) throw Error("Difieren JSON y tarjetas en "+pagina.url);
     }
+    const antes=unicos.size;
     const observadoEn = new Date();
     for (const item of items) {
       const previo=unicos.get(item.url);
@@ -168,14 +170,14 @@ async function importar() {
         throw Error("Precio o disponibilidad contradictorios en página "+pagina.numero);
       unicos.set(item.url, { ...item, pagina: pagina.numero, fuente: pagina.url, observadoEn });
     }
+    if(webGeneral && unicos.size===antes)throw Error("Página repetida "+pagina.numero);
     tarjetas += items.length;
     console.log("Página", pagina.numero, "| Productos distintos acumulados:", unicos.size);
   }
   const items = [...unicos.values()];
   if (webGeneral && destino==="todas") {
     console.log("Anunciados",anunciados,"| Tarjetas",tarjetas,"| Únicos",items.length);
-    if(items.length<anunciados*0.95) throw Error("Cobertura web inferior al 95%");
-    if(items.length!==anunciados) console.warn("::warning::Cobertura web "+items.length+" de "+anunciados+" en "+fuente);
+    control.comprobar(items.length);
   }
   if (!items.some(item => Number(item.offers?.price) > 0 && (!webGeneral || item.offers?.availability?.endsWith("/InStock")))) throw new Error("Sin precios en " + nombreLocal);
   if (prueba) {

@@ -2,7 +2,7 @@ name: Precios de Canasta Biobío
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
+    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
   workflow_dispatch:
     inputs:
       guardar:
@@ -52,6 +52,9 @@ jobs:
             acuenta) npm run web:probar -- acuenta ;;
             alvi) node --import tsx src/importar-alvi.ts --prueba ;;
           esac
+      - name: Comprobar paginación de Mascotas sin escribir
+        if: github.event_name == 'push' && matrix.tienda == 'jumbo'
+        run: node --import tsx src/importar-despensa.ts --jumbo-web todas --categoria=mascotas --prueba
       - name: Validar todas las páginas de Carnes sin escribir
         if: github.event_name == 'push' && matrix.tienda == 'santaisabel'
         run: node --import tsx src/importar-despensa.ts --santaisabel-web todas --categoria=carnes --prueba
@@ -121,6 +124,7 @@ jobs:
           esac
           echo "### ${{ matrix.tienda }} · precios web" >> "$GITHUB_STEP_SUMMARY"
           fallos=0
+          pendientes=()
           for categoria in "${categorias[@]}"; do
             echo "::group::$categoria"
             estado=0
@@ -136,11 +140,29 @@ jobs:
               exit 42
             fi
             if [[ "$estado" != 0 ]]; then
-              echo "::error::Falló $categoria"
-              fallos=1
-              echo "- $categoria · error, revisar el registro" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::Se reintentará $categoria al final"
+              pendientes+=("$categoria")
+              echo "Se agotó el reintento inmediato"
             else
               echo "- $categoria · importación verificada" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "::endgroup::"
+          done
+          # Un tercer intento independiente no repite los pasillos ya importados.
+          for categoria in "${pendientes[@]}"; do
+            echo "::group::Recuperación de $categoria"
+            sleep 20
+            estado=0
+            importar "$categoria" || estado=$?
+            if [[ "$estado" == 42 ]]; then
+              echo "::error::Acceso pendiente en $categoria"
+              exit 42
+            elif [[ "$estado" != 0 ]]; then
+              echo "::error::Falló $categoria después de tres intentos"
+              echo "- $categoria · falló la recuperación" >> "$GITHUB_STEP_SUMMARY"
+              fallos=1
+            else
+              echo "- $categoria · recuperada y verificada" >> "$GITHUB_STEP_SUMMARY"
             fi
             echo "::endgroup::"
           done

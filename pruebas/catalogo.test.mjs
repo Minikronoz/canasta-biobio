@@ -680,3 +680,49 @@ test("Básicos verificados conservan la categoría aunque se vendan en pasillos 
   assert.equal(datos[0].ofertas[6].categoria,"despensa");
   assert.equal(ranking(datos,fechaRanking,"despensa",[0,4]).productos.length,1);
 });
+
+import {Paginacion} from "../src/paginacion.ts";
+test("Paginación: ajustar el último bloque al crecer o disminuir el contador",()=>{
+  const p=new Paginacion(40);
+  assert.deepEqual(p.actualizar(880,1),{paginas:22,esperadas:40});
+  assert.equal(p.actualizar(881,22).paginas,23);
+  assert.equal(p.actualizar(882,23).esperadas,2);
+  assert.equal(p.actualizar(880,23).esperadas,0);
+  p.comprobar(880);
+});
+test("Paginación: la deriva no se acumula y la cobertura usa el máximo",()=>{
+  const p=new Paginacion(50);
+  p.actualizar(200,1);
+  p.actualizar(204,2);
+  assert.throws(()=>p.actualizar(208,3));
+  p.actualizar(196,4);
+  assert.throws(()=>p.comprobar(193));
+  p.comprobar(194);
+  for(const n of [0,-1,NaN,0.5,5001])assert.throws(()=>new Paginacion(50,5000).actualizar(n,1));
+});
+
+test("Actions recupera solo la categoría pendiente y respeta el bloqueo de acceso",t=>{
+  const flujo=readFileSync(new URL("../.github/workflows/precios.yml",import.meta.url),"utf8").replaceAll("\r","");
+  const bucle=flujo.slice(flujo.indexOf("          fallos=0"));
+  assert.ok(bucle.includes("pendientes=()"));
+  for(const [codigo,salida,veces] of [[1,0,3],[42,42,1],[2,1,3]]){
+    const script=`set -e
+      categorias=(mascotas frutas)
+      GITHUB_STEP_SUMMARY=/dev/null
+      sleep(){ :; }
+      n=0
+      importar(){
+        echo "intento $1"
+        if [[ "$1" == frutas ]]; then return 0; fi
+        n=$((n+1))
+        if [[ "$n" == 3 && ${codigo} == 1 ]]; then return 0; fi
+        return ${codigo}
+      }
+    `+bucle;
+    const r=spawnSync("bash",["-s"],{input:script,encoding:"utf8"});
+    if(r.error?.code==="ENOENT" && process.platform==="win32")return t.skip("Bash no instalado");
+    assert.equal(r.status,salida,r.stderr);
+    assert.equal(r.stdout.match(/intento mascotas/g)?.length,veces);
+    assert.equal(r.stdout.match(/intento frutas/g)?.length??0,codigo===42?0:1);
+  }
+});

@@ -1,3 +1,4 @@
+import {Paginacion} from "./paginacion.js";
 import {AccesoPendiente,revisarPagina} from "./acceso.js";
 import {rutasCuenta,seccion} from "./rutas-web.js";
 import {importarListado} from "./listado-web.js";
@@ -73,6 +74,7 @@ async function importar(){
   try{
     const p=await navegador?.newPage({locale:"es-CL"});
     if(p)await revisarPagina(p,await p.goto(fuente,{waitUntil:"domcontentloaded"}));
+    const control=new Paginacion(50,5000);
     let anunciados=0;
     let marcas:string[]=[];
     if(p && tienda==="acuenta"){
@@ -80,6 +82,7 @@ async function importar(){
       const contador=await p.getByText(/^\([\d.]+\)$/).first().innerText();
       anunciados=Number(contador.replace(/\D/g,""));
       if(!anunciados || new URL(p.url()).pathname!==new URL(fuente).pathname)throw Error("Categoría o total inesperado");
+      control.actualizar(anunciados,1);
       await p.getByText("Marca",{exact:true}).first().click();
       const mas=p.getByText("Ver más",{exact:true}).first();
       if(await mas.isVisible())await mas.click();
@@ -92,7 +95,9 @@ async function importar(){
       if(p && tienda==="acuenta")await p.locator("a.containerCard .base__price").first().waitFor();
       if(p)await p.waitForLoadState("load");
       if(p && anunciados){
-        const cantidad=Math.min(50,anunciados-(pagina-1)*50);
+        const contador=await p.getByText(/^\([\d.]+\)$/).first().innerText();
+        anunciados=Number(contador.replace(/\D/g,""));
+        const {esperadas:cantidad}=control.actualizar(anunciados,pagina);
         if(cantidad<=0)throw Error("Página adicional inesperada");
         await p.locator("a.containerCard .base__price").nth(cantidad-1).waitFor({timeout:12000});
       }
@@ -115,7 +120,10 @@ async function importar(){
       await p.waitForFunction(primero=>document.querySelector<HTMLAnchorElement>("a.containerCard")?.href &&
         document.querySelector<HTMLAnchorElement>("a.containerCard")?.href!==primero,items[0]!.url);
     }
-    if(p && (guardar||process.argv.includes("--todas")) && lista.length!==anunciados)throw Error("Cobertura incompleta "+lista.length+" de "+anunciados);
+    if(p && (guardar||process.argv.includes("--todas"))){
+      control.comprobar(lista.length);
+      if(lista.length!==anunciados)throw Error("Cobertura incompleta "+lista.length+" de "+anunciados);
+    }
     muestra(tienda+"-web",categoria,lista);
     if(guardar)await guardarDespensa(uri!,tienda,{alcance:"web",sucursalId:null},lista,lista.length,categoria);
   }finally{await navegador?.close()}
