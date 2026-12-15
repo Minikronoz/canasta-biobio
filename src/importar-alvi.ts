@@ -1,5 +1,6 @@
 import {AccesoPendiente,revisarPagina} from "./acceso.js";
 import {chromium} from "playwright";
+import {muestra} from "./categorias.js";
 import {leerAlvi} from "./alvi.js";
 import {rutasAlvi,seccion} from "./rutas-web.js";
 import {guardarDespensa} from "./guardar-despensa.js";
@@ -8,7 +9,7 @@ async function importar(){
   const [categoria,ruta]=seccion(rutasAlvi,process.argv);
   const guardar=process.argv.includes("--guardar");
   const uri=process.env.MONGODB_URI;
-  if(guardar&&(!uri||process.argv.includes("--prueba")))throw Error("Configuración de escritura incompatible");
+  if(guardar&&(!uri||process.argv.includes("--prueba")||process.argv.includes("--muestra")))throw Error("Configuración de escritura incompatible");
   const navegador=await chromium.launch({channel:"chrome"});
   try{
     const p=await navegador.newPage({locale:"es-CL",timezoneId:"America/Santiago"});
@@ -43,6 +44,7 @@ async function importar(){
     }
     if(![...unicos.values()].some(i=>i.offers.price))throw Error("Sin precios verificables");
     if(unicos.size<Math.min(anunciados,paginas*50)*0.95)throw Error("Cobertura Alvi menor al 95% en "+ruta);
+    muestra("alvi-web",categoria,[...unicos.values()]);
     if(guardar)await guardarDespensa(uri!,"alvi",{alcance:"web",sucursalId:null},[...unicos.values()],anunciados,categoria);
   }finally{await navegador.close()}
 }

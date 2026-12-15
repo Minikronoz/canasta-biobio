@@ -53,6 +53,7 @@ async function iniciar() {
       const url = numero === 1 ? fuente : fuente + "?page=" + numero;
       const respuesta = await pagina.goto(url, { waitUntil: "commit", timeout: 45000 });
       await revisarPagina(pagina,respuesta);
+      if (new URL(pagina.url()).pathname!==new URL(fuente).pathname || (numero>1 && new URL(pagina.url()).searchParams.get('page')!==String(numero))) throw new Error("Unimarc redirigió a otro pasillo");
       if (!respuesta?.ok()) throw new Error("Unimarc respondió HTTP " + respuesta?.status());
       await pagina.locator(selector).first().waitFor({timeout: 30000});
       if (numero === 1) {
@@ -85,15 +86,22 @@ async function iniciar() {
       }
       const items = leerTarjetas(await pagina.content(), numero, url, esperadas);
       const antes = unicos.size;
-      for (const item of items) unicos.set(item.url, item);
+      for (const item of items) {
+        const previo=unicos.get(item.url);
+        if(previo && (previo.offers.price!==item.offers.price || previo.offers.availability!==item.offers.availability))
+          throw Error("Precio o disponibilidad contradictorios en página "+numero);
+        unicos.set(item.url, item);
+      }
       if (unicos.size === antes) throw new Error("Unimarc repitió la página " + numero);
       tarjetas += items.length;
       console.log("Página", numero, "de", paginas, "| Productos distintos:", unicos.size);
     }
+    if(paginas===Math.ceil(total/50) && unicos.size<total*0.95)
+      throw Error("Cobertura Unimarc inferior al 95%: "+unicos.size+" de "+total);
+    if(![...unicos.values()].some(i=>i.offers.price && i.offers.availability==="InStock")) throw Error("Sin precios disponibles en Unimarc");
     if (prueba) {
       muestra("unimarc-web",categoria,[...unicos.values()]);
       const conPrecio = [...unicos.values()].filter(item => item.offers.price).length;
-      if (!conPrecio) throw new Error("Sin precios en Unimarc");
       console.log("Unimarc | Con precio:", conPrecio);
       return;
     }

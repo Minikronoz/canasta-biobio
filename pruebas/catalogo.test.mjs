@@ -636,3 +636,47 @@ test("Ranking: las muestras, fichas duplicadas, agotados, marcas y formatos dist
   assert.equal(d.productos.length,4);
   assert.deepEqual(d.posiciones,[]);
 });
+
+import {claveProducto,sinMedidaRepetida} from "../src/emparejar.ts";
+test("Comparación entre cinco cadenas: alias, envase y medida equivalentes conservan los identificadores",()=>{
+  const nombres=["Aceite de oliva Chef extra virgen 500 ml","Aceite de oliva Chef extra virgen 500 ml",
+    "Aceite Chef oliva extra virgen 500 cc","Aceite Oliva Extra Virgen Botella 0,5 L Chef",null,null,"Aceite de oliva Chef extra virgen 500 ml"];
+  const datos=agrupar(nombres.map((nombre,i)=>nombre?[{...producto(String(i),1000+i,"Chef",nombre),observadoEn:fechaRanking}]:[]));
+  assert.equal(datos.length,1);
+  assert.deepEqual(datos[0].ofertas.filter(Boolean).map(p=>p.id),["0","1","2","3","6"]);
+  assert.deepEqual(ranking(datos,fechaRanking,"despensa",[0,1,2,3,4]).productos[0].precios,[1000,1001,1002,1003,1006]);
+});
+test("No confundir variedades, formatos, packs, envases incompatibles ni restricciones",()=>{
+  for(const [a,b] of [
+    ["Arroz G2 500 g","Harina de arroz 500 g"],["Arroz G2 500 g","Arroz G1 500 g"],
+    ["Vinagre vino blanco 500 ml","Vinagre vino blanco 1 L"],["Leche 1 L","Leche 2 x 500 ml"],
+    ["Agua mineral botella 500 ml","Agua mineral lata 500 ml"],["Leche sin lactosa 1 L","Leche 1 L"],
+    ["Agua mineral sin gas con azucar 1 L","Agua mineral con gas sin azucar 1 L"]
+  ])assert.equal(agrupar([[producto("a",500,"Sur",a)],[producto("b",500,"Sur",b)]]).length,2);
+  assert.equal(claveProducto(producto("x",100,"Sin marca","Leche 1 L"),"ml:1000"),undefined);
+});
+test("Un duplicado en una tienda impide fusionar candidatos",()=>{
+  const p=(id,n)=>producto(id,500,"Sur",n);
+  const datos=agrupar([[p("a","Vinagre de manzana 500 ml"),p("b","Vinagre manzana botella 500 cc")],[p("c","Vinagre Manzana 0,5 L")]]);
+  assert.equal(datos.length,3);
+});
+test("Medida repetida solo en una unidad inequívoca",()=>{
+  assert.equal(sinMedidaRepetida("Leche entera 1 l 1 L Sur"),"Leche entera 1 l Sur");
+  for(const n of ["Pack 1 L 1 L","Atún neto 100 g 100 g","Leche 2x500 ml 500 ml","Pan 500 g 400 g"])assert.equal(sinMedidaRepetida(n),n);
+});
+test("Rutas oficiales expandidas sin repetir el pasillo de Unimarc",()=>{
+  assert.equal(ruta("jumbo","yoghurt"),"lacteos-huevos-y-congelados/yoghurt");
+  assert.throws(()=>ruta("unimarc","yoghurt"));
+  for(const tienda of ["jumbo","santa-isabel","unimarc"])for(const c of ["mascotas","panaderia","frutas"])assert.ok(ruta(tienda,c));
+  for(const c of ["lacteos","yoghurt","quesos","cecinas"])assert.equal(rutaWeb(rutasAlvi,["--categoria="+c])[0],c==="yoghurt"?"lacteos":c);
+});
+
+test("Básicos verificados conservan la categoría aunque se vendan en pasillos distintos",()=>{
+  const datos=agrupar(tiendas.map(([o])=>o==="alvi-web"||o==="jumbo-web"?[{
+    ...producto(o,800,"Collico",o==="alvi-web"?"Levadura seca Collico 125 g":"Levadura Seca Collico 125 g"),
+    categoria:o==="alvi-web"?"panaderia":"despensa",observadoEn:fechaRanking
+  }]:[]));
+  assert.equal(datos.length,1);
+  assert.equal(datos[0].ofertas[6].categoria,"despensa");
+  assert.equal(ranking(datos,fechaRanking,"despensa",[0,4]).productos.length,1);
+});
