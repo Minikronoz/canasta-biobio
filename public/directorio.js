@@ -7,7 +7,7 @@ const cadenas={
   lider:["Líder","https://www.lider.cl/"],
   tottus:["Tottus","https://www.tottus.cl/"]
 };
-const cadena=o=>o==="hualpen"?"jumbo":o==="collao"?"santa-isabel":o.replace(/-web$/,"");
+const cadena=o=>o.replace(/-web$/,"");
 function crear(tag,texto){
   const n=document.createElement(tag);
   if(texto)n.textContent=texto;
@@ -30,14 +30,10 @@ async function cargarDirectorio(){
     ficha.dataset.cadena=clave;
     ficha.append(titulo);
     for(const c of grupo){
-      const web=c.origen.endsWith("-web");
-      const zona=crear("div"),ver=crear("a",web?"Ver precios web →":"Ver precios de retiro →");
+      const zona=crear("div"),ver=crear("a","Ver precios →");
       zona.className="canal";
       ver.href="/?catalogo=1&disponible=1&tiendas="+c.origen;
-      zona.append(crear("strong",web?"Web general":"Retiro · "+c.nombre));
       if(clave==="alvi")zona.append(crear("small","Precio regular por unidad, sin descuentos de socio ni por volumen."));
-      const local=document.querySelector('[data-actualizacion="'+c.origen+'"]');
-      if(local)zona.append(crear("small",local.previousElementSibling.textContent));
       const actualizado=c.ultima?"Última lectura · "+fecha(c.ultima):"Sin lecturas";
       const estado=crear("small",actualizado);
       if(c.ultima!==hoy)estado.className="pendiente";
@@ -52,7 +48,6 @@ async function cargarDirectorio(){
       }
       if(filas.length)zona.append(detalle);
       ficha.append(zona);
-      if(local)local.textContent=actualizado;
     }
     lista.append(ficha);
   }

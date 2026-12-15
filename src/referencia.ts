@@ -19,11 +19,9 @@ const basicos = [
   ["Duraznos en cubitos Wasil · 380 g netos", "Duraznos en Cubitos Wasil 200 g drenado, 380 g neto", "Duraznos Wasil en cubitos tetra 380 g neto - 200 g drenado", "wasil"],
 ] as const;
 const tiendas = [
-  { nombre: "Jumbo Hualpén", cadena: "jumbo", sucursalId: "jumbo-hualpen" },
-  { nombre: "Santa Isabel Collao", cadena: "santa-isabel", sucursalId: "santa-isabel-collao" },
-  { nombre: "Unimarc · Web general", cadena: "unimarc", sucursalId: null },
-  { nombre: "Jumbo · Web general", cadena: "jumbo", sucursalId: null },
-  { nombre: "Santa Isabel · Web general", cadena: "santa-isabel", sucursalId: null },
+  { nombre: "Unimarc", cadena: "unimarc" },
+  { nombre: "Jumbo", cadena: "jumbo" },
+  { nombre: "Santa Isabel", cadena: "santa-isabel" },
 ];
 
 export async function obtenerReferencia(db: Db) {
@@ -38,7 +36,7 @@ export async function obtenerReferencia(db: Db) {
       return opciones.length === 1 ? opciones[0] : undefined;
     });
     const observaciones = await db.collection("observaciones").aggregate([
-      { $match: { productoId: { $in: items.flatMap(p => p ? [p._id] : []) }, sucursalId: tienda.sucursalId, alcance: tienda.sucursalId ? "sucursal" : "web" } },
+      { $match: { productoId: { $in: items.flatMap(p => p ? [p._id] : []) }, sucursalId: null, alcance: "web" } },
       ...porDia,
     ]).toArray();
     const precios = observaciones.map(o => {

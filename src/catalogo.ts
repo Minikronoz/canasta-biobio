@@ -3,9 +3,9 @@ import type {Evaluacion} from "./detector.js";
 import {frescos,fichaFresco,fueraDeSeccion} from "./frescos.js";
 import {formatoBebida} from "./precio-litro.js";
 export const tiendas = [
- ["hualpen","Jumbo Hualpén"],["collao","Santa Isabel Collao"],["unimarc-web","Unimarc"],
+ ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"],["unimarc-web","Unimarc"],
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
- ["jumbo-web","Jumbo"],["santa-isabel-web","Santa Isabel"],["alvi-web","Alvi"]
+ ["alvi-web","Alvi"]
 ] as const;
 export type Oferta = {imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
@@ -142,8 +142,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const {terminos,correccion}=prepararBusqueda(catalogo,q.get("buscar")??"");
   const minimo=Number(q.get("desdePrecio")||0), maximo=Number(q.get("hastaPrecio")||Infinity);
   const seleccionMarcas=new Set(q.getAll("marcas").map(texto));
-  const soloLocal=q.get("local")==="1", disponibles=q.get("disponible")==="1";
-  if(soloLocal)for(const o of seleccion)if(o.endsWith("-web"))seleccion.delete(o);
+  const disponibles=q.get("disponible")==="1";
   const marcas = new Map<string,string>();
   const ids = q.has("ids") ? new Set(q.get("ids")!.split(",")) : null;
   const orden=q.get("orden");
@@ -185,8 +184,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     if((especial || esFresco) && soloBajas && !ofertas.some(p=>conPrecio(p) && p.anterior && p.anterior.dia<p.observadoEn && p.anterior.precio>p.precio!))continue;
     const precios=ofertas.filter(conPrecio).map(p=>p.precio!);
     if(q.get("cobertura")==="ambos" && precios.length!==seleccion.size)continue;
-    const cadenas=new Set(ofertas.flatMap((p,i)=>conPrecio(p)?[i===0?"jumbo":i===1?"santa-isabel":tiendas[i]![0].replace(/-web$/,"")]:[]));
-    if(q.get("cobertura")==="cadenas" && cadenas.size<2)continue;
+    if(q.get("cobertura")==="cadenas" && precios.length<2)continue;
     const precio=precios.length?Math.min(...precios):null;
     const diferencia=precios.length>=2?Math.max(...precios)-precio!:null;
     if(producto.marca)marcas.set(texto(producto.marca),producto.marca.trim());
@@ -198,7 +196,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
       conPrecio(p) && p.precio===precio && p.detector && "variacion" in p.detector
         ? -p.detector.variacion : -Infinity)):-Infinity;
     if(seleccionMarcas.size && !seleccionMarcas.has(texto(producto.marca)))continue;
-    filas.push({cobertura:cadenas.size,puntos,producto,ofertas,precio,diferencia,kilo,litro,unidad,descuento,formato:grupo.formato,completas:grupo.ofertas});
+    filas.push({cobertura:precios.length,puntos,producto,ofertas,precio,diferencia,kilo,litro,unidad,descuento,formato:grupo.formato,completas:grupo.ofertas});
   }
   const marca=texto(q.get("marca"));
   const filtradas=filas.filter(f=>marcas.has(marca)?texto(f.producto.marca)===marca:texto(f.producto.marca).includes(marca));
@@ -259,7 +257,7 @@ function clasificar(grupos:Grupo[], categoria="", origen="") {
   const bajadas:Cambio[]=[], ahorros:Cambio[]=[];
   const cadena=(i:number)=>{
     const origen=tiendas[i]![0];
-    return origen==="hualpen"?"jumbo":origen==="collao"?"santa-isabel":origen.replace(/-web$/,"");
+    return origen.replace(/-web$/,"");
   };
   for(const {ofertas} of grupos){
     let baja:Cambio|undefined, ahorro:Cambio|undefined;

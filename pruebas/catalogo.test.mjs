@@ -17,10 +17,10 @@ const buscar=q=>consultar(grupos,new URLSearchParams(q));
 test("Agrupa sin sumar agotados y conserva la oferta sin filtrar",()=>{
   const r=buscar("buscar=azucar&formato=g:1000&marca=sol");
   assert.equal(r.total,1);assert.equal(r.filas[0].precio,910);assert.equal(r.filas[0].diferencia,490);
-  const filtrado=buscar("tiendas=hualpen&buscar=azucar").filas[0];
+  const filtrado=buscar("tiendas=jumbo-web&buscar=azucar").filas[0];
   assert.equal(filtrado.precio,1400);assert.equal(filtrado.completas[1].id,"c");
-  assert.equal(buscar("tiendas=hualpen,collao&cobertura=ambos").total,1);
-  assert.equal(buscar("tiendas=hualpen,collao,unimarc-web&cobertura=ambos").total,0);
+  assert.equal(buscar("tiendas=jumbo-web,santa-isabel-web&cobertura=ambos").total,1);
+  assert.equal(buscar("tiendas=jumbo-web,santa-isabel-web,unimarc-web&cobertura=ambos").total,0);
 });
 test("Filtros, favoritos y orden por precio",()=>{
   assert.equal(buscar("orden=menor").filas[0].precio,700);
@@ -71,14 +71,7 @@ test("Las sugerencias priorizan términos frecuentes sin duplicar acentos",()=>{
   assert.deepEqual(buscar("buscar=az&tiendas=").sugerencias,[]);
 });
 
-test("El mismo producto conserva precios independientes para retiro y web",()=>{
-  const datos=agrupar(tiendas.map(([origen])=>origen==="hualpen"?[producto("a",1100)]:
-    origen==="jumbo-web"?[{...producto("a",990),disponibilidad:"publicado"}]:[]));
-  assert.equal(datos.length,1);
-  const precio=tiendas=>consultar(datos,new URLSearchParams({tiendas})).filas[0].precio;
-  assert.equal(precio("hualpen"),1100);
-  assert.equal(precio("jumbo-web"),990);
-});
+
 
 import {extraer} from "../src/listado-web.ts";
 test("Tottus separa oferta, precio anterior y precio por kilo",()=>{
@@ -194,11 +187,14 @@ test("Distingue el mayor descenso por producto del ahorro entre cadenas",()=>{
   assert.deepEqual(d.bajadas.map(x=>[x.i,x.diferencia]),[[1,700]]);
   assert.deepEqual(d.ahorros.map(x=>[x.i,x.otra,x.diferencia]),[[0,1,200]]);
 });
-test("Descarta agotados, muestras, fechas incompatibles y canales de una misma cadena",()=>{
+test("Descarta agotados, muestras, fechas incompatibles",()=>{
   const d=destacados(agrupar([[lectura("a",1000,1000)],[lectura("b",800,1800,{disponibilidad:"agotado"})],
-    [lectura("c",300,600,{observadoEn:"2026-12-11"})],[lectura("d",100,200,{muestra:true})],
-    [],[],[lectura("e",800,700,{disponibilidad:"publicado"})]]));
+    [lectura("c",300,600,{observadoEn:"2026-12-11"})],[lectura("d",100,200,{muestra:true})]]));
   assert.deepEqual(d,{bajadas:[],ahorros:[]});
+});
+test("Compara Jumbo y Alvi como supermercados web distintos",()=>{
+  const d=destacados(agrupar(tiendas.map(([o])=>o==="jumbo-web"?[lectura("a",1000,1000)]:o==="alvi-web"?[lectura("e",800,700,{disponibilidad:"publicado"})]:[])));
+  assert.deepEqual(d.ahorros.map(a=>a.diferencia),[200]);
 });
 test("Ordena las tres mayores bajadas en pesos sin inventar historial",()=>{
   const d=destacados(agrupar([[null,300,800,500,700].map((n,i)=>lectura(String(i),100,n,{nombre:"Pan "+i+" kg"}))]));
@@ -207,7 +203,7 @@ test("Ordena las tres mayores bajadas en pesos sin inventar historial",()=>{
 
 test("Selecciona el mayor cambio de la tienda elegida antes de limitar resultados",()=>{
   const g=agrupar([[lectura("a",900,1500)],[lectura("b",1100,1200)],[lectura("c",1300,1400)]]);
-  const lista=tipo=>paginaDestacada(g,tipo,"despensa","collao",1).items;
+  const lista=tipo=>paginaDestacada(g,tipo,"despensa","santa-isabel-web",1).items;
   assert.deepEqual(lista("bajadas").map(x=>[x.i,x.diferencia]),[[1,100]]);
   assert.deepEqual(lista("ahorros").map(x=>[x.i,x.otra,x.diferencia]),[[1,2,200]]);
   for(const tipo of ["bajadas","ahorros"]){
@@ -216,7 +212,7 @@ test("Selecciona el mayor cambio de la tienda elegida antes de limitar resultado
     assert.deepEqual(item.completas.map(p=>p.id),["a","b","c"]);
   }
   assert.equal(paginaDestacada(g,"ahorros","","unimarc-web",1).total,0);
-  assert.equal(paginaDestacada(g,"bajadas","carnes","collao",1).total,0);
+  assert.equal(paginaDestacada(g,"bajadas","carnes","santa-isabel-web",1).total,0);
 });
 test("Amplía los tres destacados sin repetir productos entre páginas",()=>{
   const g=agrupar([Array.from({length:15},(_,i)=>lectura(String(i),500,600+i,{nombre:"Pan "+i+" kg"}))]);
@@ -269,8 +265,8 @@ test("La sección combina estilo, graduación, envase y tamaño sin inferir dato
   assert.equal(consultar(cervezas,new URLSearchParams("categoria=bebidas&estilo=ipa")).total,3);
 });
 test("La rebaja se verifica solo en los canales seleccionados",()=>{
-  assert.equal(consultaCerveza("rebaja=1&tiendas=hualpen").total,1);
-  assert.equal(consultaCerveza("rebaja=1&tiendas=collao").total,0);
+  assert.equal(consultaCerveza("rebaja=1&tiendas=jumbo-web").total,1);
+  assert.equal(consultaCerveza("rebaja=1&tiendas=santa-isabel-web").total,0);
 });
 
 test("Bebidas separa familias y combina filtros sin atribuir azúcar ni gas desconocidos",()=>{
@@ -310,7 +306,7 @@ test("Quesos permite filtrar por corte y venta sin asumir peso a granel",()=>{
 });
 test("Cecinas usa el peso neto del paquete y el precio de la tienda elegida",()=>{
   const a=fresco("cecinas","Salchicha de pollo ahumada 10 un 500 g",2500);
-  const r=consultar(agrupar([[a],[{...a,id:"otro",precio:1990}]]),new URLSearchParams("categoria=cecinas&tipo=salchicha&carne=pollo&preparacion=ahumado&tiendas=collao&orden=kilo"));
+  const r=consultar(agrupar([[a],[{...a,id:"otro",precio:1990}]]),new URLSearchParams("categoria=cecinas&tipo=salchicha&carne=pollo&preparacion=ahumado&tiendas=santa-isabel-web&orden=kilo"));
   assert.equal(r.filas[0].kilo,3980);
   assert.equal(r.filas[0].completas[0].precioKilo,5000);
 });
@@ -407,8 +403,8 @@ test("El detector aplica el filtro por tienda y conserva el resto de precios par
   const ofertas=consultar(g,new URLSearchParams("detector=ofertas&orden=descuento"));
   assert.deepEqual(ofertas.filas.map(f=>f.precio),[1200,950]);
   assert.equal(ofertas.filas[1].completas[1].precio,800);
-  assert.equal(consultar(g,new URLSearchParams("detector=ofertas&tiendas=collao")).total,0);
-  assert.equal(consultar(g,new URLSearchParams("detector=alto&tiendas=collao")).total,1);
+  assert.equal(consultar(g,new URLSearchParams("detector=ofertas&tiendas=santa-isabel-web")).total,0);
+  assert.equal(consultar(g,new URLSearchParams("detector=alto&tiendas=santa-isabel-web")).total,1);
 });
 
 test("El orden por baja coincide con la oferta visible más barata y resuelve empates",()=>{
@@ -455,10 +451,11 @@ test("Las marcas se combinan y el rango solo considera los precios elegibles",()
   assert.equal(buscar("formato=g:37").total,0);
   assert.equal(buscar("cobertura=cadenas").total,1);
 });
-test("El retiro y la web de la misma cadena no cuentan como dos supermercados",()=>{
-  const datos=agrupar([[producto("x",900)],[],[],[],[],[],[producto("y",800)]]);
-  assert.equal(consultar(datos,new URLSearchParams("cobertura=cadenas")).total,0);
-  assert.equal(consultar(datos,new URLSearchParams("local=1")).filas[0].precio,900);
+test("El catálogo solo compara una fuente web por supermercado",()=>{
+  assert.ok(tiendas.every(([o])=>o.endsWith("-web")));
+  assert.equal(new Set(tiendas.map(([,n])=>n)).size,tiendas.length);
+  assert.equal(buscar("tiendas=hualpen,collao").total,0);
+  assert.equal(buscar("local=1").total,buscar("").total);
 });
 
 test("Precio por kilo de despensa con contenido explícito",()=>{
@@ -494,4 +491,28 @@ test("Se detiene la importación ante restricciones sin deducir el stock",()=>{
   for(const estado of [401,403,429])assert.throws(()=>revisarAcceso(estado,""),AccesoPendiente);
   assert.throws(()=>revisarAcceso(200,"Robot or human?"),AccesoPendiente);
   assert.doesNotThrow(()=>revisarAcceso(200,"Despensa"));
+});
+
+import {cacheRenovable} from "../src/cache.ts";
+test("Renueva en segundo plano, comparte la carga y limita la antigüedad",async()=>{
+  let reloj=0, llamadas=0, resolver, rechazar;
+  const obtener=cacheRenovable(()=>new Promise((ok,fallo)=>{llamadas++;resolver=ok;rechazar=fallo}),240000,60000,()=>reloj);
+  const inicial=obtener();
+  assert.equal(inicial,obtener());
+  resolver("primera");
+  assert.equal(await inicial,"primera");
+  reloj=240001;
+  assert.equal(await obtener(),"primera");
+  assert.equal(await obtener(),"primera");
+  assert.equal(llamadas,2);
+  resolver("segunda");
+  await Promise.resolve();
+  assert.equal(await obtener(),"segunda");
+  reloj+=300001;
+  const vencida=obtener();
+  rechazar(new Error("sin conexión"));
+  await assert.rejects(vencida);
+  const siguiente=obtener();
+  resolver("tercera");
+  assert.equal(await siguiente,"tercera");
 });

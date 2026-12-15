@@ -1,8 +1,8 @@
 const marcasElegidas=new Set();
-const cadenaDe=o=>o==="hualpen"?"jumbo":o==="collao"?"santa-isabel":o.replace(/-web$/,"");
+const cadenaDe=o=>o.replace(/-web$/,"");
 const parametros=new URLSearchParams(location.search);
 let catalogoAbierto=parametros.has("catalogo")||parametros.has("ofertas");
-let marcasPosibles=[],inicioPreparado=false;
+let marcasPosibles=[];
 
 function recientes(){
   try{return JSON.parse(localStorage.getItem("busquedas")||"[]").filter(x=>typeof x==="string").slice(0,5)}catch{return []}
@@ -72,7 +72,7 @@ function pintarMarcas(datos){
   if(foco)Array.from(caja.querySelectorAll("input")).find(x=>x.value===foco)?.focus({preventScroll:true});
 }
 function extrasActivos(){
-  return ["desdePrecio","hastaPrecio","local","disponible"].filter(id=>el(id).type==="checkbox"?el(id).checked:el(id).value!=="");
+  return ["desdePrecio","hastaPrecio","disponible"].filter(id=>el(id).type==="checkbox"?el(id).checked:el(id).value!=="");
 }
 function aplicarExtras(q){
   for(const marca of marcasElegidas)q.append("marcas",marca);
@@ -99,10 +99,6 @@ function aplicarExtras(q){
   }
   const checks=[...el("tiendas").querySelectorAll("label:not([hidden]) input")];
   const activas=checks.filter(c=>c.checked);
-  for(const c of checks){
-    c.disabled=el("local").checked && c.value.endsWith("-web");
-    c.parentNode.classList.toggle("inactivo",c.disabled);
-  }
   if(activas.length<checks.length)quitar(activas.filter(c=>!c.disabled).map(c=>c.parentNode.textContent).join(", ")||"Sin tiendas",()=>checks.forEach(c=>c.checked=true));
 }
 function ilustrar(btn,k){
@@ -138,13 +134,12 @@ async function resumenBasicos(){
   }
   if(totales.length)el("ultimo-total").textContent="Desde "+moneda.format(Math.min(...totales))+" · "+fechaBreve(dia)+" · Solo canastas completas";
 }
-async function ofertasInicio(){
-  const d=await pedir(new URLSearchParams({detector:"ofertas",orden:"descuento"}));
-  el("minimos").replaceChildren(...d.filas.slice(0,4).map(f=>{
+function ofertasInicio(filas){
+  el("minimos").replaceChildren(...filas.map(f=>{
     registrar(f.completas);
     return tarjeta(f,new Set(origenes));
   }));
-  el("oportunidades").hidden=!d.filas.length;
+  el("oportunidades").hidden=!filas.length;
 }
 function finalizarVista(d,q){
   reflejarConsulta(q,d);
@@ -156,10 +151,7 @@ function finalizarVista(d,q){
     b.onclick=()=>elegir(d.correccion);
     el("corregida").append("Resultados para ",b);
   }
-  if(q.has("portada")&&!inicioPreparado){
-    inicioPreparado=true;
-    Promise.allSettled([resumenBasicos(),ofertasInicio()]);
-  }
+
 }
 function iniciarInterfaz(){
   restaurarConsulta();
@@ -167,11 +159,6 @@ function iniciarInterfaz(){
   barra.querySelector(".menu").before(document.querySelector(".busqueda"));
   barra.lastElementChild.before(el("favoritos"));
   campo.oninput=el("filtros").oninput;
-  el("local").oninput=()=>{
-    if(!el("local").checked)return;
-    const locales=[...el("tiendas").querySelectorAll("label:not([hidden]) input")].filter(c=>!c.value.endsWith("-web"));
-    if(!locales.some(c=>c.checked))for(const c of locales)c.checked=true;
-  };
   campo.onfocus=()=>{if(!campo.value){permitirLista=true;sugerencias()}};
   campo.onclick=()=>{if(!campo.value){permitirLista=true;sugerencias()}};
   el("marca").oninput=e=>{e.stopPropagation();pintarMarcas(marcasPosibles)};
@@ -198,12 +185,12 @@ function restaurarConsulta(){
   campo.value=(parametros.get("buscar")||"").slice(0,120);
   pagina=Math.max(1,Math.min(100000,parseInt(parametros.get("pagina"),10)||1));
   if(!enSeccion && ["despensa","botilleria","frutas","panaderia","mascotas","higiene"].includes(parametros.get("categoria")))categoria=parametros.get("categoria");
-  if(parametros.has("tiendas"))canalesIniciales=new Set(parametros.get("tiendas").split(","));
+  if(parametros.has("tiendas"))canalesIniciales=new Set(parametros.get("tiendas").split(",").map(o=>o==="hualpen"?"jumbo-web":o==="collao"?"santa-isabel-web":o));
   for(const id of ["desdePrecio","hastaPrecio"]){
     const valor=parametros.get(id);
     if(/^\d{1,10}$/.test(valor))el(id).value=valor;
   }
-  for(const id of ["local","disponible"])el(id).checked=parametros.get(id)==="1";
+  for(const id of ["disponible"])el(id).checked=parametros.get(id)==="1";
   for(const id of ["formato","orden","cobertura","detector",...filtrosSeccion]){
     const valor=parametros.get(id);
     if(!valor)continue;

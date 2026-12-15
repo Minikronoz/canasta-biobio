@@ -5,8 +5,8 @@
 <a class="menu" href="/?catalogo=1">Catálogo</a><a class="menu" href="/sucursales.html">Tiendas</a><a class="menu" href="/referencia.html">Informe</a>
 <button id="abrir-canasta" type="button" aria-haspopup="dialog" aria-controls="canasta" disabled>Mi lista <span id="cantidad-canasta">0</span></button></div></header>
 <main id="contenido" tabindex="-1" class="wrap">
-<div class="portada"><div><small>REGIÓN DEL BIOBÍO</small><h1>Compara precios en el Biobío</h1>
-<p>Precios de retiro en Hualpén y Collao. Las ofertas web no confirman stock local.</p>
+<div class="portada"><div><small>PRECIOS WEB</small><h1>Compara precios de supermercados</h1>
+<p>Consulta los precios publicados por cada supermercado. El precio y el stock pueden variar en tienda.</p>
 <a href="/?catalogo=1">Explorar catálogo →</a></div><img src="/mercado.svg" alt=""></div>
 <template id="cabecera-frescos">
   <div class="barra-seccion">
@@ -125,7 +125,6 @@
         <label>Combinar tiendas
           <select id="plan-limite"><option value="2">Hasta 2 tiendas</option><option value="todas">Sin límite</option></select>
         </label>
-        <label><input type="checkbox" id="plan-local">Solo retiro local</label>
       </div>
       <small id="alcance-plan"></small>
       <div id="resultado-plan" aria-live="polite"></div>
@@ -165,10 +164,9 @@
   <div class="rango"><label>Desde ($)<input type="number" min="0" inputmode="numeric" id="desdePrecio" placeholder="0"></label>
   <label>Hasta ($)<input type="number" min="0" inputmode="numeric" id="hastaPrecio" placeholder="Sin límite"></label></div>
   <small role="status" id="error-rango"></small>
-  <label class="check"><input type="checkbox" id="local">Solo retiro local</label>
   <label class="check"><input type="checkbox" id="disponible">Solo con precio disponible</label><label>Marca<input type="search" id="marca" maxlength="100" autocomplete="off" placeholder="Escribe una marca"></label><div id="marcas" role="group" aria-label="Marcas"></div><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="cadenas">Con precio en dos o más cadenas</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
 <label>Formato<select id="formato"><option value="">Todos los formatos</option></select></label>
-<fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Sucursales</a><div class="fila-panel pie-panel"><button type="button" id="limpiar">Restablecer</button>
+<fieldset id="tiendas"><legend>Tiendas</legend></fieldset><a href="/sucursales.html">Ver supermercados</a><div class="fila-panel pie-panel"><button type="button" id="limpiar">Restablecer</button>
 <button type="button" id="listo">Ver resultados</button></div></dialog>
 <div class="barra-detector">
   <details id="criterio-detector">
@@ -212,7 +210,7 @@
 </section>
 <a class="solo-inicio basicos" href="/referencia.html"><strong>Canasta de 15 básicos</strong><span id="ultimo-total">Compara los totales por tienda</span><b>Ver informe →</b></a>
 <div id="mensaje-enlace" role="status"></div><div id="corregida"></div><div class="fila-panel resultados"><p role="status" id="estado">Cargando precios…</p>
-<button id="compartir-busqueda" type="button">Copiar enlace</button><div id="vista"><button type="button" id="lista-filas" aria-pressed="false">Lista</button><button type="button" id="grilla" aria-pressed="false">Cuadrícula</button></div></div><div id="sin-resultados" hidden><button id="reiniciar" type="button">Limpiar búsqueda y filtros</button></div><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main><footer class="wrap pie"><strong>Canasta Biobío</strong><span>Comparador independiente de precios del Gran Concepción</span>
+<button id="compartir-busqueda" type="button">Copiar enlace</button><div id="vista"><button type="button" id="lista-filas" aria-pressed="false">Lista</button><button type="button" id="grilla" aria-pressed="false">Cuadrícula</button></div></div><div id="sin-resultados" hidden><button id="reiniciar" type="button">Limpiar búsqueda y filtros</button></div><section id="lista" class="comparaciones" aria-label="Comparaciones"></section><nav aria-label="Paginación"><button disabled id="anterior">Anterior</button><span id="pagina"></span><button disabled id="siguiente">Siguiente</button></nav></main><footer class="wrap pie"><strong>Canasta Biobío</strong><span>Comparador independiente de precios web</span>
 <nav aria-label="Proyecto"><a href="/proyecto.html">Sobre nosotros</a><a href="/proyecto.html#metodologia">Metodología</a><a href="/proyecto.html#privacidad">Privacidad</a></nav></footer>
 <button type="button" id="subir" aria-label="Volver arriba" hidden>↑</button>
 <dialog id="explorar" aria-labelledby="titulo-explorar">

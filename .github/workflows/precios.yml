@@ -2,20 +2,14 @@ name: Precios de Canasta Biobío
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml', 'src/leer-retiro.ts', 'src/importar-*.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
+    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
   workflow_dispatch:
     inputs:
-      solo_retiro:
-        description: Ejecutar solo Jumbo Hualpén y Santa Isabel Collao
-        type: boolean
-        default: false
       guardar:
         description: Importar todas las páginas y guardar en Atlas
         type: boolean
         default: false
   schedule:
-    - cron: '17 6 * * *'
-      timezone: America/Santiago
     - cron: '0 9 * * *'
       timezone: America/Santiago
 
@@ -31,12 +25,10 @@ jobs:
     if: github.event_name != 'schedule' || vars.PRECIOS_DIARIOS == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 54
-    env:
-      RETIRO: ${{ inputs.solo_retiro || github.event.schedule == '17 6 * * *' }}
     strategy:
       fail-fast: false
       matrix:
-        tienda: ${{ fromJSON((inputs.solo_retiro || github.event.schedule == '17 6 * * *') && '["jumbo","santaisabel"]' || '["jumbo","santaisabel","unimarc","acuenta","alvi"]') }}
+        tienda: [jumbo, santaisabel, unimarc, acuenta, alvi]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -51,13 +43,11 @@ jobs:
       - name: Comprobar primera página sin guardar
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.guardar)
         run: |
-          if [[ "$RETIRO" != true && "${{ matrix.tienda }}" =~ ^(jumbo|santaisabel)$ ]]; then
+          if [[ "${{ matrix.tienda }}" =~ ^(jumbo|santaisabel)$ ]]; then
             node --import tsx src/importar-despensa.ts "--${{ matrix.tienda }}-web" --prueba
             exit $?
           fi
           case "${{ matrix.tienda }}" in
-            jumbo) npm run jumbo:importar -- --hualpen --prueba ;;
-            santaisabel) npm run santaisabel:importar -- --prueba ;;
             unimarc) npm run unimarc:importar -- --prueba ;;
             acuenta) npm run web:probar -- acuenta ;;
             alvi) node --import tsx src/importar-alvi.ts --prueba ;;
@@ -111,13 +101,11 @@ jobs:
         run: |
           test -n "$MONGODB_URI" || { echo "::error::Falta el secreto MONGODB_URI"; exit 1; }
           importar() {
-            if [[ "$RETIRO" != true && "${{ matrix.tienda }}" =~ ^(jumbo|santaisabel)$ ]]; then
+            if [[ "${{ matrix.tienda }}" =~ ^(jumbo|santaisabel)$ ]]; then
               node --import tsx src/importar-despensa.ts "--${{ matrix.tienda }}-web" todas "--categoria=$1"
               return $?
             fi
             case "${{ matrix.tienda }}" in
-              jumbo) npm run jumbo:importar -- --hualpen todas "--categoria=$1" ;;
-              santaisabel) npm run santaisabel:importar -- todas "--categoria=$1" ;;
               unimarc) npm run unimarc:importar -- "--categoria=$1" ;;
               acuenta) npm run web:probar -- acuenta --guardar "--categoria=$1" ;;
               alvi) node --import tsx src/importar-alvi.ts --guardar "--categoria=$1" ;;
@@ -128,7 +116,7 @@ jobs:
             acuenta) categorias=(despensa bebidas botilleria limpieza congelados carnes lacteos yoghurt quesos cecinas frutas panaderia mascotas higiene) ;;
             alvi) categorias=(despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
           esac
-          echo "### ${{ matrix.tienda }} · retiro $RETIRO" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ${{ matrix.tienda }} · precios web" >> "$GITHUB_STEP_SUMMARY"
           fallos=0
           for categoria in "${categorias[@]}"; do
             echo "::group::$categoria"
@@ -154,11 +142,3 @@ jobs:
             echo "::endgroup::"
           done
           exit "$fallos"
-      - name: Conservar capturas de errores de retiro
-        if: always() && (matrix.tienda == 'santaisabel' || matrix.tienda == 'jumbo')
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: retiro-${{ matrix.tienda }}-${{ github.run_attempt }}
-          path: diagnostico-retiro/*.png
-          retention-days: 3
-          if-no-files-found: ignore
