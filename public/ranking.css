@@ -1,0 +1,59 @@
+.ranking{max-width:1120px;margin-bottom:60px}
+.ranking .intro{margin:0 0 24px;line-height:1.5}
+.herramientas{display:flex;align-items:flex-end;flex-wrap:wrap;gap:14px 24px;border-radius:20px;padding:20px;background:#e6efde}
+.herramientas>label{flex:1 0 180px;font-size:14px}
+#categoria-ranking{width:100%;font-size:16px}
+#cadenas-ranking{display:flex;flex:3 1 570px;gap:7px;flex-wrap:wrap;margin:0;padding:0;border:0;min-width:0}
+#cadenas-ranking legend{font-size:14px;font-weight:600;margin-bottom:6px}
+#cadenas-ranking label{display:flex;align-items:center;justify-content:center;gap:6px;background:white;padding:0 12px;border-radius:12px;font-size:14px;min-height:44px;cursor:pointer;flex:auto;border:1px solid #c6d8c6}
+#cadenas-ranking label:has(:checked){color:white;background:#123e35;border-color:#123e35}
+#cadenas-ranking input{width:16px;height:16px;min-height:0;accent-color:#d8f68c;margin:0;padding:0}
+#automatico{background:transparent;border:0;font-size:14px;text-decoration:underline;padding:5px 0}
+#estado-ranking:not(:empty){padding:16px;background:#fff2d5;border-radius:12px;line-height:1.5}
+.datos-ranking{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin:28px 0 14px}
+.datos-ranking h2{font:700 26px Georgia,serif;margin:0}
+.datos-ranking span,.metodo,#cobertura-ranking{color:#456359;font-size:14px;line-height:1.55}
+#tabla-ranking:not([hidden]){display:grid;grid-template-columns:2fr 3fr;gap:16px}
+.mejor{display:flex;flex-direction:column;justify-content:center;gap:10px;background:#123e35;color:white;border-radius:20px;padding:28px}
+.mejor small{color:#dbf58e;font-size:15px;font-weight:650}
+.mejor strong{font-size:22px;line-height:1.25}
+.mejor b{font:700 clamp(33px,4vw,47px) Georgia,serif;letter-spacing:-1px}
+.mejor p{margin:0;line-height:1.5;font-size:15px}
+#puestos{list-style:none;display:grid;gap:6px;margin:0;padding:0}
+#puestos li{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:10px;background:white;padding:12px 16px;border-radius:14px;border:1px solid #d4e2d6;font-size:16px}
+#puestos .lider{background:#e1f2d9;border-color:#81ac75}
+#puestos span{font-weight:700;font-size:14px}
+#puestos small{color:#476258;text-align:right}
+#puestos b,#precios-ranking b{font-variant-numeric:tabular-nums}
+.metodo summary{cursor:pointer;font-weight:650;color:#14573c}
+#precios-ranking article{padding:16px 20px;margin-bottom:10px;border-radius:16px;background:white;border:1px solid #d4e2d6}
+#precios-ranking h3{font:650 17px "Segoe UI",sans-serif;margin:0 0 12px}
+#precios-ranking article>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+#precios-ranking article>div>div{display:grid;gap:3px;padding:9px;border-radius:10px;font-size:16px}
+#precios-ranking .economico{background:#e6f5df;color:#145638}
+#precios-ranking small{font-size:13px}
+#ir-categoria,#mas-ranking{display:inline-block;margin:14px 14px 0 0;font-size:15px;font-weight:600}
+#mas-ranking[hidden]{display:none}
+@media(max-width:760px){
+ .herramientas{padding:14px}
+ #cadenas-ranking label{font-size:13px;padding:0 7px}
+ #tabla-ranking:not([hidden]){grid-template-columns:1fr;gap:10px}
+ .mejor{padding:20px;gap:6px}
+ #puestos li{grid-template-columns:22px 1fr auto;padding:10px 12px;gap:4px 8px;font-size:15px}
+ #puestos small{font-size:12px}
+ #precios-ranking article{padding:14px}
+ #precios-ranking article>div{display:flex;flex-direction:column;gap:0}
+ #precios-ranking article>div>div{display:flex;align-items:center;padding:8px;gap:8px}
+ #precios-ranking b{order:3;margin-left:auto}
+ .ranking .ceja{margin-top:20px}
+}
+.mejor strong{margin:0}
+#puestos strong{font-size:17px;margin:0}
+#puestos li>div{display:grid;gap:3px}
+#puestos li>div:last-child{text-align:right}
+#puestos li>div:first-of-type small{text-align:left}
+#puestos li>div:last-child b{font-size:18px}
+@media(max-width:400px){
+ #puestos strong,#puestos li>div:last-child b{font-size:15px}
+ #puestos li{padding:10px}
+}

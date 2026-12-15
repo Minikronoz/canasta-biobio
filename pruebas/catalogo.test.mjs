@@ -606,3 +606,33 @@ test("El ahorro de la lista usa cantidades y respeta el máximo de tiendas",()=>
   const todos=proponerMarcas(ls,canalesPlan,3,base,opciones,dia);
   assert.equal(simularMarcas(ls,canalesPlan,3,todos).plan.total,340);
 });
+
+import {ranking} from "../src/ranking.ts";
+const fechaRanking="2026-12-15";
+function filaRanking(n,precios){
+  return {formato:"g:1000",ofertas:precios.map((precio,i)=>precio?{
+    nombre:"Harina de trigo "+n+" 1 kg",marca:"Sol",categoria:"despensa",precio,
+    id:n+"-"+i,observadoEn:fechaRanking,disponibilidad:"publicado"
+  }:null)};
+}
+test("Ranking: compara la misma canasta, conserva empates y excluye productos sin coincidencia",()=>{
+  const filas=Array.from({length:5},(_,i)=>filaRanking(i,[1000,900,900]));
+  filas.push(filaRanking(6,[10,null,50]));
+  const d=ranking(filas,fechaRanking,"despensa");
+  assert.deepEqual(d.ids,[0,1,2]);
+  assert.deepEqual(d.posiciones.map(p=>p.total),[4500,4500,5000]);
+  assert.equal(d.productos.length,5);
+  assert.equal(ranking(filas,fechaRanking,"despensa",[2,0]).productos.length,6);
+  assert.equal(ranking(filas,"2026-12-16","despensa").posiciones.length,0);
+});
+test("Ranking: las muestras, fichas duplicadas, agotados, marcas y formatos distintos no generan puestos",()=>{
+  const filas=Array.from({length:9},(_,i)=>filaRanking(i,[1000,2000]));
+  filas[0].ofertas[0].muestra=true;
+  filas[1].ofertas[0].disponibilidad="agotado";
+  filas[2].ofertas[0].marca="Otra";
+  filas[3].ofertas[0].nombre="Harina de trigo 3 500 g";
+  filas.push(filaRanking(4,[900,null]));
+  const d=ranking(filas,fechaRanking,"despensa",[0,1]);
+  assert.equal(d.productos.length,4);
+  assert.deepEqual(d.posiciones,[]);
+});

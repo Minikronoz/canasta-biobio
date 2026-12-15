@@ -1,3 +1,4 @@
+import {ranking,cadenasRanking,categoriasRanking} from "./ranking.js";
 import {alternativas} from "./alternativas.js";
 import {cacheRenovable} from "./cache.js";
 import {diasAntes,evaluarPrecio,type Lectura} from "./detector.js";
@@ -152,6 +153,18 @@ app.get("/api/portada",async(_req,res)=>{
     res.json({oportunidades,portada,activas,categorias,muestra,tiendas});
   }catch(error){registrarError(error);res.sendStatus(503)}
 });
+app.get("/api/ranking",async(req,res)=>{
+  const categoria=req.query["categoria"]??"despensa";
+  const filtro=req.query["tiendas"];
+  if(typeof categoria!=="string"||!Object.hasOwn(categoriasRanking,categoria)||
+     (filtro!==undefined && (typeof filtro!=="string"||filtro.length>120)))return res.sendStatus(400);
+  const ids=typeof filtro==="string"?filtro.split(",").map(o=>cadenasRanking.findIndex(([k])=>k===o)):undefined;
+  if(ids && (ids.length<2||ids.includes(-1)||new Set(ids).size!==ids.length))return res.sendStatus(400);
+  try{
+    const {grupos}=await datos();
+    return res.json(ranking(grupos,diaChile(new Date()),categoria,ids));
+  }catch(error){registrarError(error);return res.sendStatus(503)}
+});
 app.get("/api/tiendas",async(_req,res)=>{
   try{
     const {activas,porOrigen}=await datos();
@@ -263,7 +276,7 @@ app.get("/catalogo.html",(req,res)=>{
 const sitio="https://canasta-biobio.onrender.com";
 app.get("/robots.txt",(_req,res)=>res.type("text").send("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: "+sitio+"/sitemap.xml\n"));
 app.get("/sitemap.xml",(_req,res)=>{
-  const rutas=["/","/?catalogo=1","/sucursales.html","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
+  const rutas=["/","/?catalogo=1","/sucursales.html","/ranking.html","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
   res.type("application/xml").send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rutas.map(r=>"<url><loc>"+sitio+r+"</loc></url>").join("")+"</urlset>");
 });
 app.use(express.static(fileURLToPath(new URL("../public/", import.meta.url))));
