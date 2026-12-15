@@ -15,7 +15,9 @@ function iniciarCanasta(filas) {
   };
   const abrir = el("abrir-canasta");
   el("cesta-movil").disabled = false;
+  el("deshacer-marcas").onclick=restaurarMarcas;
   el("cesta-movil").onclick = () => panel.showModal();
+  panel.addEventListener("toggle",()=>{if(panel.open)dibujarTotales();else limpiarAlternativas()});
   abrir.disabled = false;
   abrir.onclick = () => panel.showModal();
   el("cerrar-canasta").onclick = () => panel.close();
@@ -138,6 +140,7 @@ function dibujarLineas(lista) {
 }
 
 function dibujarTotales() {
+  limpiarAlternativas();
   const resumen = el("totales-canasta");
   resumen.replaceChildren();
   el("plan-canasta").hidden = !lineasCanasta.length;
@@ -157,7 +160,7 @@ function dibujarTotales() {
       if (!disponible(p) || p.precio <= 0) return null;
       return p.precio * linea.cantidad;
     });
-    return {...linea, costos};
+    return {...linea, costos,ofertas:ofertas??[]};
   });
   // Comprobar el límite antes de sumar o comparar precios en pesos enteros.
   const maximo = lineas.reduce((s,l)=>s + Math.max(0,...l.costos.filter(v=>v!=null)),0);
@@ -216,7 +219,7 @@ function planificarCompra(lineas, canales, limite) {
       if (!compras.has(elegido)) compras.set(elegido, {...elegido, subtotal:0, productos:[]});
       const compra = compras.get(elegido);
       compra.subtotal += costo;
-      compra.productos.push({nombre:linea.nombre, cantidad:linea.cantidad, costo});
+      compra.productos.push({id:linea.id,nombre:linea.nombre, cantidad:linea.cantidad, costo});
     }
     const tiendas = [...compras.values()];
     const webs = tiendas.filter(t => t.web).length;
@@ -245,6 +248,7 @@ function dibujarPlan(lineas, canales) {
   const limite = el("plan-limite").value === "todas" ? canales.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);
+  void sugerirMarcas(lineas,canales,limite,mejor);
   if (!mejor) {
     if (faltantes.length) {
       salida.append(nodo("b", "Faltan precios para completar tu compra"));

@@ -572,3 +572,37 @@ test("Comparar ciclos requiere los mismos productos, cantidades y límite de tie
   assert.notEqual(firma,ciclos.firmaLista([a,{...b,cantidad:1}],"2"));
   assert.notEqual(firma,ciclos.firmaLista([a],"2"));
 });
+
+import {alternativas,identidad} from "../src/alternativas.ts";
+test("Alternativas respetan formato, variedad y marca, sin mezclar paquetes ni días",()=>{
+  const dia="2026-12-15";
+  const aceite=(id,marca,precio,nombre="Aceite de Maravilla "+marca+" 900 ml")=>({id,marca,nombre,precio,categoria:"despensa",observadoEn:dia,disponibilidad:"publicado"});
+  const base=aceite("a","Natura",3100);
+  const ofertas=[base,aceite("b","Coliseo",2390,"Aceite de Maravilla Coliseo 900 cc"),
+    aceite("c","Sol",600,"Aceite de Maravilla Sol 1 L"),
+    aceite("d","Luna",500,"Aceite Vegetal Luna 900 ml"),
+    aceite("e","NÁTURA",300),{...aceite("f","Uno",200),observadoEn:"2026-12-14"},
+    {...aceite("g","Dos",100),disponibilidad:"agotado"},{...aceite("h","Tres",90),muestra:true}];
+  const grupos=ofertas.map((p,i)=>({ofertas:i===0?[p,null]:[null,p]}));
+  assert.equal(alternativas(grupos,["a"],dia)[0].opciones[0][1].id,"b");
+  assert.equal(alternativas(grupos,["a"],"2026-12-16")[0].opciones.length,0);
+  assert.equal(identidad({...base,nombre:"Pack Aceite de Maravilla Natura 2 x 450 ml"}),undefined);
+  assert.equal(identidad({...base,marca:null}),undefined);
+  assert.equal(identidad({...base,nombre:"Aceite Natura 1 L"}),undefined);
+  assert.equal(identidad({...base,nombre:"Leche entera Natura 1 L"}).clave,identidad({...base,nombre:"Leche entera Natura 1000 ml"}).clave);
+  assert.notEqual(identidad({...base,nombre:"Leche entera Natura 1 L"}).clave,identidad({...base,nombre:"Leche entera sin lactosa Natura 1 L"}).clave);
+  assert.equal(alternativas([...grupos,{ofertas:[{...base,id:"duplicada"},null]}],["a"],dia)[0].opciones.length,0);
+});
+test("El ahorro de la lista usa cantidades y respeta el máximo de tiendas",()=>{
+  const {proponerMarcas,simularMarcas}=runInNewContext(readFileSync(new URL("../public/alternativas.js",import.meta.url),"utf8")+"\n({proponerMarcas,simularMarcas})",{planificarCompra:planificar,disponible:p=>p?.precio>0});
+  const dia="2026-12-15",f=(id,precio)=>({id,precio,observadoEn:dia});
+  const ls=["a","b","c"].map((id,i)=>({id,cantidad:2,costos:[200,null,null],ofertas:[f(id,100),null,null]}));
+  const opciones=new Map([["a",[[null,f("x",30),null]]],["b",[[null,null,f("y",40)]]]]);
+  const base=planificar(ls,canalesPlan,2).mejor;
+  const cambios=proponerMarcas(ls,canalesPlan,2,base,opciones,dia);
+  assert.equal(cambios.length,1);
+  assert.equal(simularMarcas(ls,canalesPlan,2,cambios).plan.total,460);
+  assert.equal(simularMarcas(ls,canalesPlan,2,[]).plan.total,600);
+  const todos=proponerMarcas(ls,canalesPlan,3,base,opciones,dia);
+  assert.equal(simularMarcas(ls,canalesPlan,3,todos).plan.total,340);
+});

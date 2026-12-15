@@ -1,3 +1,4 @@
+import {alternativas} from "./alternativas.js";
 import {cacheRenovable} from "./cache.js";
 import {diasAntes,evaluarPrecio,type Lectura} from "./detector.js";
 import {frescos} from "./frescos.js";
@@ -195,6 +196,12 @@ app.get("/api/catalogo",async(req,res)=>{
     (q.get("ids") && !/^[a-f0-9]{24}(,[a-f0-9]{24}){0,99}$/.test(q.get("ids")!)))return res.sendStatus(400);
   try{
     const {grupos,activas,categorias,muestra,portada,canalesSeccion}=await datos();
+    if(q.get("modo")==="alternativas"){
+      const ids=q.get("ids");
+      if(!ids)return res.sendStatus(400);
+      const dia=diaChile(new Date());
+      return res.json({dia,filas:alternativas(grupos,[...new Set(ids.split(","))],dia)});
+    }
     if(q.get("modo")==="listas"){
       const ids=new Set(q.get("ids")?.split(","));
       return res.json(grupos.filter(g=>g.ofertas.some(p=>p && ids.has(p.id))).map(g=>g.ofertas));

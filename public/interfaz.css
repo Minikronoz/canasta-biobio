@@ -235,3 +235,24 @@ body:has(#opciones[open]){overflow:hidden}
  #ciclo-lista:not([hidden]){flex-wrap:wrap}
  #canasta .gestor-listas button{font-size:13px}
 }
+
+#alternativas{background:#eef6e8;border:1px solid #c7dfbb;border-radius:16px;margin:12px 0;color:#123e35;padding:14px}
+#alternativas summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px}
+#alternativas summary::-webkit-details-marker{display:none}
+#alternativas summary:after{content:"+";font-size:23px;grid-row:1/3;grid-column:2}
+#alternativas details[open] summary:after{content:"−"}
+#canasta #alternativas summary strong{font:700 17px/1.3 "Segoe UI",sans-serif;letter-spacing:-.3px}
+#alternativas summary span,#alternativas small{font-size:13px;line-height:1.4;color:#406050}
+#alternativas details>small{display:block;margin:10px 0}
+.opcion-marca{margin:8px 0;background:white;padding:12px;border-radius:12px}
+#alternativas .opcion-marca label{display:grid;grid-template-columns:20px 46px minmax(0,1fr);gap:9px;align-items:center;cursor:pointer;font-weight:400}
+.opcion-marca input{width:19px;height:19px;min-height:0;accent-color:#15543e;margin:0}
+.opcion-marca img{width:46px;height:64px;object-fit:contain}
+.opcion-marca b,.opcion-marca span{display:block;font-size:14px;margin-top:5px;line-height:1.4}
+.opcion-marca span{font-weight:700;color:#176643}
+.opcion-marca a{display:inline-block;margin:5px 0 0 84px;font-size:13px;text-decoration:underline}
+#alternativas p{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+#aplicar-marcas{width:100%;background:#123e35;color:white;font-weight:650}
+#aplicar-marcas:disabled{opacity:.55}
+#deshacer-marcas{font-size:14px;margin:8px 0}
+@media(max-width:360px){#alternativas{padding:10px}.opcion-marca{padding:8px}#alternativas .opcion-marca label{grid-template-columns:20px 32px minmax(0,1fr)}.opcion-marca img{width:32px}.opcion-marca a{margin-left:70px}}
