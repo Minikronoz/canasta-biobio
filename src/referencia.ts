@@ -75,6 +75,19 @@ const tiendas = [
 const titulo=(f:Ficha)=>typeof f==="string"?f:f?.nombre;
 const universal = originales.map(b=>b.alternativa ?? b);
 
+// El ranking reutiliza las equivalencias revisadas de las dos canastas.
+const equivalencias=new Map<string,{nombre:string;url?:string}>();
+for(const b of new Set([...originales,...universal]))for(const t of tiendas){
+  const f=b[t.catalogo];
+  if(f)equivalencias.set([t.cadena+"-web",b.marca,titulo(f)].join("|"),
+    typeof f==="string"?{nombre:b.nombre}:{nombre:b.nombre,url:f.url});
+}
+export function basicoVerificado(origen:string,p:{marca:string|null;nombre:string;url:string}){
+  const marca=p.marca?.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu,"");
+  const f=equivalencias.get([origen,marca,p.nombre].join("|"));
+  return f && (!f.url||f.url===p.url)?f.nombre:undefined;
+}
+
 export async function obtenerReferencia(db: Db, canasta:"original"|"universal"="original") {
   const basicos=canasta==="universal"?universal:originales;
   const nombres = [...new Set(basicos.flatMap(b=>tiendas.map(t=>titulo(b[t.catalogo]))).filter(Boolean))];
