@@ -551,3 +551,24 @@ test("La canasta universal cambia solo tres básicos y conserva la original",asy
   assert.deepEqual(original.basicos,(await obtenerReferencia(db,"original")).basicos);
   assert.ok(universal.tiendas.every(t=>t.productos.length===15&&t.precios.length===0));
 });
+
+const ciclos=runInNewContext(readFileSync(new URL("../public/mis-listas.js",import.meta.url),"utf8")+"\n({siguienteCiclo,firmaLista})");
+test("Las listas mensuales respetan el día original después de febrero",()=>{
+  const siguiente=ciclos.siguienteCiclo;
+  assert.equal(siguiente("2027-01-31","mensual","2027-01-31"),"2027-02-28");
+  assert.equal(siguiente("2027-01-31","mensual","2027-02-28"),"2027-03-31");
+  assert.equal(siguiente("2028-01-31","mensual","2028-01-31"),"2028-02-29");
+  assert.equal(siguiente("2026-12-15","mensual","2026-12-30"),"2027-01-15");
+});
+test("Listas atrasadas pasan a la siguiente fecha sin duplicar ciclos",()=>{
+  assert.equal(ciclos.siguienteCiclo("2026-12-01","semanal","2026-12-15"),"2026-12-22");
+  assert.equal(ciclos.siguienteCiclo("2026-12-01","quincenal","2026-12-29"),"2026-12-31");
+});
+test("Comparar ciclos requiere los mismos productos, cantidades y límite de tiendas",()=>{
+  const a={id:"a",cantidad:1},b={id:"b",cantidad:2};
+  const firma=ciclos.firmaLista([a,b],"2");
+  assert.equal(firma,ciclos.firmaLista([b,a],"2"));
+  assert.notEqual(firma,ciclos.firmaLista([a,b],"todas"));
+  assert.notEqual(firma,ciclos.firmaLista([a,{...b,cantidad:1}],"2"));
+  assert.notEqual(firma,ciclos.firmaLista([a],"2"));
+});

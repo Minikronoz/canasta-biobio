@@ -1,8 +1,8 @@
 import {PDFDocument, StandardFonts, rgb} from "/pdf-lib.js";
 
-export async function crearPDF({fecha, grupos, total, nota}) {
+export async function crearPDF({nombre="Mi lista de compras",fecha, grupos, total, nota}) {
   const doc = await PDFDocument.create();
-  doc.setTitle("Mi lista de compras · Canasta Biobío");
+  doc.setTitle(nombre+" · Canasta Biobío");
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
   const letras = new Set(regular.getCharacterSet());
@@ -23,7 +23,7 @@ export async function crearPDF({fecha, grupos, total, nota}) {
     escribir("CANASTA BIOBÍO",44,11,negrita,verde);
     derecha(fecha,10,regular);
     y-=36;
-    escribir("Mi lista de compras",44,24,negrita,verde);
+    escribir(nombre,44,Math.min(24,507/negrita.widthOfTextAtSize(limpiar(nombre),1)),negrita,verde);
     y-=26;
     escribir("Gasto estimado",44,12,regular,gris);
     derecha(total==null?"Sin estimación completa":peso.format(total),15);
