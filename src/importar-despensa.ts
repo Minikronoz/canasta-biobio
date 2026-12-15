@@ -11,8 +11,9 @@ const santaIsabel = modo === "--collao" || modo === "--santaisabel-web";
 const webGeneral = modo === "--jumbo-web" || modo === "--santaisabel-web";
 const cadena = santaIsabel ? "santa-isabel" : "jumbo";
 const dominio = santaIsabel ? "https://www.santaisabel.cl" : "https://www.jumbo.cl";
-const categoria=categoriaDe(process.argv);
-const fuente = dominio+"/"+ruta(cadena,categoria);
+const seccion=categoriaDe(process.argv);
+const categoria=seccion==="yoghurt"?"lacteos":seccion;
+const fuente = dominio+"/"+ruta(cadena,seccion);
 const nombreLocal = webGeneral ? cadena+" web general" : santaIsabel ? "Santa Isabel Collao" : "Jumbo Hualpén";
 const precioCLP = z.union([z.number(), z.string().regex(/^\d+$/)])
   .transform(Number).pipe(z.number().int().positive());
@@ -62,6 +63,7 @@ async function* paginasWeb(destino:string) {
       break;
     }
     revisarAcceso(respuesta.status,"");
+    if (respuesta.redirected && new URL(respuesta.url).pathname!==new URL(fuente).pathname)throw Error("La tienda redirigió a otro pasillo");
     if (!respuesta.ok) throw Error(cadena+" HTTP "+respuesta.status+" en "+url);
     const html=await respuesta.text();
     const $=load(html);
@@ -161,6 +163,9 @@ async function importar() {
     }
     const observadoEn = new Date();
     for (const item of items) {
+      const previo=unicos.get(item.url);
+      if(previo && (previo.offers?.price!==item.offers?.price || previo.offers?.availability!==item.offers?.availability))
+        throw Error("Precio o disponibilidad contradictorios en página "+pagina.numero);
       unicos.set(item.url, { ...item, pagina: pagina.numero, fuente: pagina.url, observadoEn });
     }
     tarjetas += items.length;

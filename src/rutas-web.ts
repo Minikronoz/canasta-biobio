@@ -16,6 +16,10 @@ export const rutasCuenta:Record<string,[string,string]>={
 };
 export const rutasAlvi:Record<string,[string,string]>={
   despensa:["despensa","abarrotes"],
+  lacteos:["lacteos","lacteos-refrigerados-y-huevos/leches-liquidas"],
+  yoghurt:["lacteos","lacteos-refrigerados-y-huevos/yoghurt"],
+  quesos:["quesos","lacteos-refrigerados-y-huevos/quesos"],
+  cecinas:["cecinas","fiambreria"],
   congelados:["congelados","congelados"],
   carnes:["carnes","carniceria"],
   bebidas:["bebidas","bebidas"],

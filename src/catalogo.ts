@@ -1,3 +1,5 @@
+import {claveProducto,sinMedidaRepetida} from "./emparejar.js";
+import {basicoVerificado} from "./referencia.js";
 import {normalizar,prepararBusqueda,relevancia} from "./busqueda.js";
 import type {Evaluacion} from "./detector.js";
 import {frescos,fichaFresco,fueraDeSeccion} from "./frescos.js";
@@ -44,7 +46,7 @@ function clasificarBebida(p:Oferta):Oferta {
   if(!cerveza && !tipo){
     return /^(?:vinos?|coctel(?:es)?|pisco|ron|vodka|whisk[e]?y|licor|gin|espumante|tequila|aperitivo|destilado|sidra|sangria)\b/.test(n)?{...p,categoria:"botilleria"}:p;
   }
-  const envase=formatoBebida(p.nombre,cerveza?1500:3000);
+  const envase=formatoBebida(sinMedidaRepetida(p.nombre),cerveza?1500:3000);
   const datos=cerveza?datosCerveza(n):{
     tipo,
     azucar:/\b(?:sin azucar(?:es)?(?!\s+(?:anadid|agregad))|zero|cero azucar)\b/.test(n)?"sin":/\blight\b/.test(n)?"light":"",
@@ -66,7 +68,11 @@ export function agrupar(catalogos:Oferta[][]) {
   const grupos = new Map<string,Oferta[][]>();
   catalogos.forEach((productos, tienda) => {
     for (const original of productos) {
-      const p = fueraDeSeccion(original.categoria,texto(original.nombre))?{...original,categoria:"otros"}:clasificarBebida(original);
+      const origen=tiendas[tienda]?.[0];
+      const verificado=origen && basicoVerificado(origen,original);
+      const p = verificado ? {...original,categoria:"despensa"}
+        : fueraDeSeccion(original.categoria,texto(original.nombre)) ? {...original,categoria:"otros"}
+        : clasificarBebida(original);
       const clave = JSON.stringify([texto(p.marca), texto(p.nombre)]);
       if (!grupos.has(clave)) grupos.set(clave,catalogos.map(()=>[]));
       grupos.get(clave)![tienda]!.push(p);
@@ -77,8 +83,8 @@ export function agrupar(catalogos:Oferta[][]) {
     const producto = ofertas.find(Boolean)!;
     const ficha=ofertas.find(p=>p?.bebida)?.bebida;
     const alimento=ofertas.find(p=>p && frescos.includes(p.categoria));
-    const fresco=alimento?fichaFresco(alimento.categoria,texto(alimento.nombre)):null;
-    let formato=ficha?.ml?"envase:"+ficha.unidades+":"+ficha.ml:ficha?"":formatoProducto(producto.nombre);
+    const fresco=alimento?fichaFresco(alimento.categoria,texto(sinMedidaRepetida(alimento.nombre))):null;
+    let formato=ficha?.ml?"envase:"+ficha.unidades+":"+ficha.ml:ficha?"":formatoProducto(sinMedidaRepetida(producto.nombre));
     if(fresco){
       const m=fresco.medida;
       formato=m?m.base+":"+m.total:"";
@@ -111,7 +117,34 @@ export function agrupar(catalogos:Oferta[][]) {
       grupo.forEach((lista,i)=>lista.forEach(p=>fila(grupo.map((_,j)=>i===j?p:null))));
     }
   }
-  return filas;
+  // Conservar la ficha exacta si una cadena tiene dos candidatos equivalentes.
+  const indice=new Map<string,Grupo[]>();
+  for(const g of filas){
+    const claves=new Set<string>();
+    for(const [i,p] of g.ofertas.entries()){
+      if(!p)continue;
+      const origen=tiendas[i]?.[0];
+      const k=claveProducto(p,g.formato,origen?basicoVerificado(origen,p):undefined);
+      if(!k||p.muestra){claves.clear();break}
+      claves.add([p.categoria,g.formato,k.id].join("|"));
+    }
+    if(claves.size!==1)continue;
+    const id=[...claves][0]!;
+    const lista=indice.get(id)??[];
+    lista.push(g);
+    indice.set(id,lista);
+  }
+  const absorbidos=new Set<Grupo>();
+  for(const lista of indice.values()){
+    if(lista.length<2||catalogos.some((_,i)=>lista.filter(g=>g.ofertas[i]).length>1))continue;
+    const principal=lista[0]!;
+    for(const otra of lista.slice(1)){
+      otra.ofertas.forEach((p,i)=>{if(p)principal.ofertas[i]=p});
+      if(!principal.busqueda.includes(otra.busqueda))principal.busqueda+=" "+otra.busqueda;
+      absorbidos.add(otra);
+    }
+  }
+  return filas.filter(g=>!absorbidos.has(g));
 }
 // Expresa el contenido total en ml, g o unidades para comparar formatos equivalentes.
 function formatoProducto(nombre:string) {

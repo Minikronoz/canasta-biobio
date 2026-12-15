@@ -2,6 +2,10 @@ import {writeFileSync, mkdirSync} from "node:fs";
 import {createHash} from "node:crypto";
 import process from "node:process";
 const rutas = {
+  frutas:["frutas-y-verduras","frutas-y-verduras"],
+  panaderia:["panaderia-y-pasteleria","panaderia-y-pasteleria"],
+  mascotas:["mascotas","mascotas"],
+  yoghurt:["lacteos-huevos-y-congelados/yoghurt",""],
   despensa:["despensa","despensa"],
   lacteos:["lacteos-huevos-y-congelados/leches","lacteos-huevos-y-refrigerados"],
   quesos:["quesos-y-fiambres/quesos","quesos-y-fiambres/quesos"],
@@ -18,7 +22,9 @@ export function categoriaDe(args:string[]){
 }
 export function ruta(cadena:string, categoria:keyof typeof rutas){
   if(cadena==="santa-isabel" && categoria==="bebidas")return "botilleria";
-  return rutas[categoria][cadena==="unimarc"?1:0]!;
+  const ruta=rutas[categoria][cadena==="unimarc"?1:0];
+  if(!ruta)throw Error("Subcategoría no disponible para "+cadena);
+  return ruta;
 }
 type Muestra={name:string;url:string;brand?:{name:string}|null|undefined;image?:string|null|undefined;offers?:{price?:number|null|undefined;availability?:string|null|undefined}|null|undefined;observadoEn:Date};
 export function muestra(origen:string,categoria:string,items:Muestra[]){

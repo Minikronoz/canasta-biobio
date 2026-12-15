@@ -1,4 +1,4 @@
-import {normalizar} from "./busqueda.js";
+import {claveProducto} from "./emparejar.js";
 import {tiendas,type Oferta} from "./catalogo.js";
 import {basicoVerificado} from "./referencia.js";
 
@@ -14,22 +14,6 @@ type Grupo={ofertas:(Oferta|null)[];formato:string};
 type Fila={nombre:string;precios:Map<number,number|null>};
 const cache=new WeakMap<Grupo[],ReturnType<typeof construir>>();
 
-function clave(p:Oferta,formato:string,verificado:string|undefined){
-  const marca=normalizar(p.marca??"");
-  if(!marca||/^(?:otros?|varios|generico|sin marca|no aplica)$/.test(marca))return;
-  const nombre=normalizar(p.nombre);
-  if(verificado)return {id:"ficha:"+verificado,nombre:verificado};
-  if(!formato||/[+%]|[.,]\d{3}\s*(?:g|ml)\b/i.test(p.nombre))return;
-  if(!p.bebida && (/[×]|\d\s*x\s*\d|\b(pack|combo|unidades|granel|aprox|surtido)\b/i.test(p.nombre)))return;
-  if(p.bebida && (!p.bebida.unidades||!p.bebida.ml))return;
-  // Conservar variedad, envase y calificadores. Nunca decidir por precio.
-  const palabras=(" "+nombre+" ").replace(" "+marca+" "," ").split(" ")
-    .filter(t=>t && !["de","del","la","el"].includes(t));
-  if(!palabras.some(t=>/^[a-z]{3}/.test(t)))return;
-  const id=[marca,formato,palabras.sort().join(" ")].join("|");
-  return {id,nombre:nombre.includes(marca)?p.nombre:p.nombre+" · "+p.marca};
-}
-
 function construir(grupos:Grupo[],dia:string){
   const categorias=new Map<string,Map<string,Fila>>();
   const pos=tiendas.map(([o])=>cadenasRanking.findIndex(([c])=>c===o));
@@ -38,7 +22,7 @@ function construir(grupos:Grupo[],dia:string){
     if(!p||k<0||p.muestra||!Object.hasOwn(categoriasRanking,p.categoria))return;
     const verificado=basicoVerificado(tiendas[i]![0],p);
     const categoria=verificado?"despensa":p.categoria;
-    const ficha=clave(p,g.formato,verificado);
+    const ficha=claveProducto(p,g.formato,verificado);
     if(!ficha)return;
     const mapa=categorias.get(categoria)??new Map<string,Fila>();
     categorias.set(categoria,mapa);

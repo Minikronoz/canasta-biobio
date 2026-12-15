@@ -111,10 +111,13 @@ jobs:
               alvi) node --import tsx src/importar-alvi.ts --guardar "--categoria=$1" ;;
             esac
           }
-          categorias=(despensa lacteos carnes bebidas limpieza congelados quesos cecinas)
+          # Un producto puede aparecer en varios pasillos. Importar primero los nuevos
+          # para que en el mismo día prevalezca su categoría histórica.
+          categorias=(frutas panaderia mascotas despensa lacteos carnes bebidas limpieza congelados quesos cecinas)
           case "${{ matrix.tienda }}" in
+            jumbo|santaisabel) categorias=(yoghurt "${categorias[@]}") ;;
             acuenta) categorias=(despensa bebidas botilleria limpieza congelados carnes lacteos yoghurt quesos cecinas frutas panaderia mascotas higiene) ;;
-            alvi) categorias=(despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
+            alvi) categorias=(lacteos yoghurt quesos cecinas despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
           esac
           echo "### ${{ matrix.tienda }} · precios web" >> "$GITHUB_STEP_SUMMARY"
           fallos=0

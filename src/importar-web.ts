@@ -102,7 +102,7 @@ async function importar(){
       for(const item of items){
         if(urls.has(item.url))throw Error("Página repetida o duplicado en página "+pagina);
         urls.add(item.url);
-        lista.push({...item,pagina,fuente:item.url,observadoEn:new Date(),precioLitroPublicado:null});
+        lista.push({...item,pagina,fuente:p?.url()??item.url,observadoEn:new Date(),precioLitroPublicado:null});
       }
       console.log(tienda,pagina,items.length,"precios web verificados");
       if(!p||tienda!=="acuenta"||(!guardar&&!process.argv.includes("--todas")))break;
