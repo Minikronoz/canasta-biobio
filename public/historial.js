@@ -1,4 +1,15 @@
 let grafico, consultaHistorial=0;
+let cargaGrafico;
+function cargarGrafico(){
+  if(window.Chart)return Promise.resolve();
+  return cargaGrafico??=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="/chart.js";
+    script.onload=resolve;
+    script.onerror=()=>{cargaGrafico=undefined;reject(new Error("Gráfico no disponible"))};
+    document.head.append(script);
+  });
+}
 async function mostrarHistorial(nombre, ofertas) {
   const turno=++consultaHistorial;
   const dialog=document.getElementById("historial");
@@ -8,12 +19,12 @@ async function mostrarHistorial(nombre, ofertas) {
   resumen.textContent="Cargando historial…";
   dialog.showModal();
   try {
-    const series=await Promise.all(ofertas.map(async o=>{
+    const [series]=await Promise.all([Promise.all(ofertas.map(async o=>{
       const r=await fetch("/api/historial/"+o.origen+"/"+o.id);
       if(!r.ok)throw new Error();
       const puntos=await r.json();
       return {label:o.nombre,data:puntos.map(v=>({x:Date.parse(v.observadoEn),y:v.precioCLP}))};
-    }));
+    })),cargarGrafico()]);
     if(turno!==consultaHistorial || !dialog.open)return;
     const dias=[...new Set(series.flatMap(s=>s.data.map(p=>p.x)))].sort((a,b)=>a-b);
     if(!dias.length){resumen.textContent="Sin precios disponibles en estas tiendas.";return}

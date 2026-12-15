@@ -1,3 +1,4 @@
+import {Paginacion} from "./paginacion.js";
 import {AccesoPendiente,revisarPagina} from "./acceso.js";
 import {chromium} from "playwright";
 import {muestra} from "./categorias.js";
@@ -14,6 +15,7 @@ async function importar(){
   try{
     const p=await navegador.newPage({locale:"es-CL",timezoneId:"America/Santiago"});
     const unicos=new Map<string,ReturnType<typeof leerAlvi>["items"][number]>();
+    const control=new Paginacion(50,5000);
     let anunciados=0,paginas=1;
     for(let n=1;n<=paginas;n++){
       const fuente="https://www.alvi.cl/category/"+ruta+(n===1?"":"?page="+n);
@@ -22,10 +24,12 @@ async function importar(){
       if(!respuesta?.ok()||p.url()!==fuente)throw Error("Página inesperada "+n);
       const contador=await p.getByText(/^\([\d.]+ resultados\)$/i).first().innerText({timeout:15000});
       const total=Number(contador.replace(/\D/g,""));
-      if(!total||total>5000||n>1&&total!==anunciados)throw Error("Cantidad de fichas inesperada");
-      anunciados=total;
-      if(guardar||process.argv.includes("--todas"))paginas=Math.ceil(total/50);
-      const esperadas=Math.min(50,total-50*(n-1));
+      const paso=control.actualizar(total,n);
+      anunciados=control.maximo;
+      if(guardar||process.argv.includes("--todas"))paginas=paso.paginas;
+      const esperadas=paso.esperadas;
+      if(!esperadas)break;
+      const antes=unicos.size;
       const links=p.locator('a[href^="/product/"][title]');
       await links.first().waitFor();
       for(let i=0;i<35&&await links.count()<esperadas;i++){
@@ -41,9 +45,11 @@ async function importar(){
         if(previo&&previo.offers.price!==item.offers.price)throw Error("Precios incompatibles");
         unicos.set(item.url,item);
       }
+      if(unicos.size===antes)throw Error("Página repetida "+n);
     }
     if(![...unicos.values()].some(i=>i.offers.price))throw Error("Sin precios verificables");
-    if(unicos.size<Math.min(anunciados,paginas*50)*0.95)throw Error("Cobertura Alvi menor al 95% en "+ruta);
+    if(guardar||process.argv.includes("--todas"))control.comprobar(unicos.size);
+    else if(unicos.size<Math.min(anunciados,paginas*50)*0.95)throw Error("Cobertura Alvi menor al 95% en "+ruta);
     muestra("alvi-web",categoria,[...unicos.values()]);
     if(guardar)await guardarDespensa(uri!,"alvi",{alcance:"web",sucursalId:null},[...unicos.values()],anunciados,categoria);
   }finally{await navegador.close()}

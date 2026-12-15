@@ -42,7 +42,7 @@ app.use((req,res,next)=>{
 });
 const port = Number(process.env.PORT ?? 3000);
 const uri = process.env["MONGODB_URI"];
-const cliente = uri ? new MongoClient(uri, { serverSelectionTimeoutMS: 15000, family: 4 }) : null;
+const cliente = uri ? new MongoClient(uri, { serverSelectionTimeoutMS: 15000, family: 4, compressors:["zlib"] }) : null;
 if (cliente) {
   try {
     await verificarPerfil(cliente,process.env.RENDER==="true"?"render":"local");
@@ -69,12 +69,14 @@ function limitar(limit:number) {
 // /api/estado ya respondió arriba y no consume cuota.
 app.use("/api",limitar(120));
 app.use(["/api/productos","/api/referencia"],limitar(15));
+const referencias=(["original","universal"] as const).map(canasta=>
+  cacheRenovable(()=>obtenerReferencia(cliente!.db("canasta_biobio"),canasta),120_000,60_000));
 app.get("/api/referencia", async (req, res) => {
   const canasta=req.query["canasta"]??"original";
   if(canasta!=="original" && canasta!=="universal"){res.status(400).json({error:"Canasta desconocida"});return;}
   try {
     if (!cliente) throw new Error("Falta la conexión");
-    res.json(await obtenerReferencia(cliente.db("canasta_biobio"),canasta));
+    res.json(await referencias[canasta==="original"?0:1]!());
   } catch (error) {
     registrarError(error);
     res.status(503).json({ error: "No se pudo cargar la canasta de referencia." });
@@ -146,7 +148,30 @@ async function cargar(){
   return {canalesSeccion,oportunidades,portada:destacados(grupos),porOrigen,grupos,muestra,activas:tiendas.filter(([o])=>porOrigen.has(o)),
     categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
 }
-const datos=cacheRenovable(cargar,240_000,60_000);
+// Después de un periodo sin visitas, servir la última lectura mientras se
+// comprueban los lotes. Renovar también al cambiar de día en Chile.
+async function versionWeb(){
+  const dia=diaChile(new Date());
+  const lotes=await cliente!.db("canasta_biobio").collection("observaciones").aggregate([
+    {$match:{alcance:"web",sucursalId:null,dia}},
+    {$group:{_id:"$ejecucionId",cantidad:{$sum:1}}},
+    {$sort:{_id:1}}
+  ]).toArray();
+  return dia+JSON.stringify(lotes);
+}
+let anterior:Awaited<ReturnType<typeof cargar>>|undefined;
+let version="",ultimaCarga=0;
+const datos=cacheRenovable(async()=>{
+  const nueva=await versionWeb();
+  if(anterior && nueva===version && Date.now()-ultimaCarga<3600_000)return anterior;
+  const d=await cargar();
+  // Preparar el índice una sola vez para las 14 categorías.
+  ranking(d.grupos,diaChile(new Date()),"despensa");
+  anterior=d;
+  version=nueva;
+  ultimaCarga=Date.now();
+  return d;
+},240_000,900_000);
 app.get("/api/portada",async(_req,res)=>{
   try{
     const {oportunidades,portada,activas,categorias,muestra}=await datos();
@@ -264,7 +289,7 @@ app.get("/api/historial/:origen/:id", async (req, res) => {
   }
 });
 app.get("/pdf-lib.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/pdf-lib/dist/pdf-lib.esm.min.js", import.meta.url))));
-app.get("/chart.js", (_req,res) => res.sendFile(fileURLToPath(new URL("../node_modules/chart.js/dist/chart.umd.js", import.meta.url))));
+app.get("/chart.js", (_req,res) => res.set("Cache-Control","public, max-age=86400").sendFile(fileURLToPath(new URL("../node_modules/chart.js/dist/chart.umd.js", import.meta.url))));
 app.get(["/cervezas","/bebidas",...frescos.map(c=>"/"+c)], (_req,res)=>res.sendFile(fileURLToPath(new URL("../public/index.html",import.meta.url))));
 app.get("/catalogo.html",(req,res)=>{
   const antiguo=req.query["origen"];
@@ -284,6 +309,12 @@ app.use(((err, _req, res, next)=>{
   if(res.headersSent)return next(err);
   res.sendStatus(err instanceof URIError ? 400 : 500);
 }) as express.ErrorRequestHandler);
+// Render mantiene la instancia anterior durante el despliegue hasta que
+// esta escucha. Nunca declarar lista una instancia sin catálogo válido.
+if(cliente && process.env.RENDER==="true"){
+  await datos();
+  setInterval(()=>{void datos().catch(registrarError)},300_000).unref();
+}
 const servidor=app.listen(port, process.env["MUESTRA_LOCAL"]==="1" ? "127.0.0.1" : "0.0.0.0", ()=>{
   if(cliente)void datos().catch(registrarError);
   const direccion=servidor.address();
