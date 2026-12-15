@@ -78,3 +78,10 @@ footer.pie{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;bo
 
 .canal summary{cursor:pointer;padding:9px 0;font-size:14px;font-weight:600}
 .canal details p{font-size:14px;padding:5px 0;border-top:1px solid #dee8db}
+
+#precios-detalle .cadena-detalle{border-top:1px solid #dce6dd;padding:14px 0;display:grid;gap:5px}
+.precio-cadena{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:16px}
+.precio-cadena b{font-size:20px;font-variant-numeric:tabular-nums}
+#detalle .cadena-detalle>small{color:#45655d;font-size:13px;line-height:1.45}
+.cadena-detalle summary{cursor:pointer;font-weight:600;font-size:13px;color:#19674e;padding:9px 0}
+.cadena-detalle details[open]{background:#f7faf6;border-radius:10px;padding:0 10px}

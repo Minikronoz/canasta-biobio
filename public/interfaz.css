@@ -113,7 +113,14 @@ body:has(#opciones[open]){overflow:hidden}
 #buscar{font-weight:400;letter-spacing:normal}
 .brand .buscador:before{content:"";position:absolute;left:13px;top:12px;width:20px;height:20px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23123e35' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E")}
 .brand #buscar{padding-left:41px}
-.es-portada:not(.cargada) .solo-inicio{display:none}
+.es-portada:not(.cargada) .solo-inicio:not(h2),#categorias button[hidden]{display:none}
+.es-portada:not(.cargada) .resultados #estado{font:500 15px "Segoe UI",sans-serif;color:#436457}
+.es-portada:not(.cargada) .resultados{padding:16px 0;justify-content:flex-start}
+.es-portada:not(.cargada) .resultados:before{content:"";width:16px;height:16px;border:2px solid #c7dccc;border-top-color:#186247;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes girar{to{transform:rotate(360deg)}}
+ .es-portada:not(.cargada) .resultados:before{animation:girar 1s linear infinite}
+}
 @media(max-width:680px){
  .vertical .foto .ahorro{position:static;display:block;text-align:center}
  .vertical .foto{display:flex;flex-direction:column;align-items:center;gap:5px}

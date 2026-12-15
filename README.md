@@ -21,7 +21,7 @@ Las capturas corresponden a la vista previa con muestras locales. La demo públi
 
 | Origen | Alcance | Validación |
 | --- | --- | --- |
-| Jumbo Hualpén y Santa Isabel Collao | Retiro | Selección de local y contraste de fichas con el listado estructurado |
+| Jumbo y Santa Isabel | Web | Precios generales publicados por cada cadena. El historial de retiro se conserva por separado y se excluye de las comparaciones. |
 | Unimarc | Web general | Tarjetas estabilizadas y disponibilidad visible |
 | aCuenta | Web general | 669 artículos de despensa en 14 páginas el 12 de diciembre de 2026. Marca por coincidencia del final del nombre con las marcas publicadas |
 | Líder y Tottus | Experimentales | Verificación humana durante la prueba. Lector JSON-LD probado con datos sintéticos. Sin precios reales validados |

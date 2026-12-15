@@ -156,9 +156,7 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const indicador=mejor && indicadorPrecio(mejor.p);
   datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : "Sin precio"));
   if(mejor){
-    const cadenas=new Set(comprables.map(({i})=>cadenaDe(origenes[i])));
-    datos.append(nodo("small",tiendas[mejor.i]+(origenes[mejor.i].endsWith("-web")?"":" · Retiro")+" · "+fechaBreve(mejor.p.observadoEn)));
-    datos.append(nodo("small",cadenas.size+(cadenas.size===1?" cadena":" cadenas")+(comprables.length>cadenas.size?" · "+comprables.length+" precios":"")));
+    datos.append(nodo("small",tiendas[mejor.i]+" · "+fechaBreve(mejor.p.observadoEn)));
   }
   if(indicador)datos.append(indicador);
   if((mejor?.p.precioKilo || mejor?.p.precioUnidad)){
@@ -199,7 +197,8 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
 
   const paraDetalle=seleccionadas?completas.map((p,i)=>({p,i})).filter(o=>o.p && seleccionadas.has(origenes[o.i])):presentes;
-  const comparar=nodo("button",paraDetalle.length>1?"Ver precios ("+paraDetalle.length+")":"Ver detalle");
+  const cantidad=paraDetalle.length;
+  const comparar=nodo("button",cantidad>1?"Comparar ("+cantidad+")":"Ver detalle");
   comparar.setAttribute("aria-haspopup","dialog");
   comparar.onclick=()=>abrirDetalle(producto,paraDetalle);
   const acciones=nodo("div"); acciones.className="acciones";
@@ -258,19 +257,24 @@ function abrirDetalle(producto,presentes){
   detalle.replaceChildren();
   const precio=({p})=>disponible(p)?p.precio:Infinity;
   presentes.sort((a,b)=>precio(a)-precio(b));
-  presentes.forEach(({p,i})=>{
-    const bloque=nodo("div"); bloque.className="oferta";
-    const nombre=nodo("a",tiendas[i]);
+  detalle.append(nodo("small","Precios web. La disponibilidad puede variar en tienda."));
+  for(const {p,i} of presentes){
+    const seccion=nodo("section"),fila=nodo("div"),nombre=nodo("a",tiendas[i]);
+    seccion.className="cadena-detalle";
+    fila.className="precio-cadena";
     nombre.href=p.url; nombre.target="_blank"; nombre.rel="noopener";
-    bloque.append(nombre,nodo("b",disponible(p)?moneda.format(p.precio):"Sin oferta"));
-    if(disponible(p)&&p.precioUnidad>0)bloque.append(nodo("small",moneda.format(p.precioUnidad)+" / unidad · Calculado"));
-    if(disponible(p)&&p.precioKilo>0)bloque.append(nodo("small",moneda.format(p.precioKilo)+" / kg · Calculado"));
-    if(disponible(p)&&p.precioLitro>0) bloque.append(nodo("small",moneda.format(p.precioLitro)+" / litro · "+(p.precioLitroPublicado?"Publicado":"Calculado")));
-    bloque.append(nodo("small",({publicado:"Precio web · Stock local sin confirmar",disponible:"Disponible",agotado:"Agotado",desconocida:"Sin confirmar"})[p.disponibilidad]+" · "+fecha.format(new Date(p.observadoEn))));
+    fila.append(nombre,nodo("b",disponible(p)?moneda.format(p.precio):p.disponibilidad==="agotado"?"Agotado":"Sin precio"));
+    const unidad=p.precioKilo?"kg":p.precioLitro?"litro":p.precioUnidad?"unidad":"";
+    const medida=disponible(p)&&unidad?moneda.format(p.precioKilo||p.precioLitro||p.precioUnidad)+" / "+unidad+" · ":"";
+    seccion.append(fila,nodo("small",medida+fechaBreve(p.observadoEn)));
     const indicador=indicadorPrecio(p,true);
-    if(indicador)bloque.append(indicador);
-    detalle.append(bloque);
-  });
+    if(indicador){
+      const mas=nodo("details");
+      mas.append(nodo("summary","Evolución del precio"),indicador);
+      seccion.append(mas);
+    }
+    detalle.append(seccion);
+  }
   const historial=el("ver-historial");
   historial.disabled=presentes.every(({p})=>p.muestra);
   historial.textContent=historial.disabled?"Muestra sin historial":"Ver historial de precios";
@@ -310,7 +314,7 @@ function alertas(){
   el("bajas").hidden=!cambios.length;
 }
 async function pedir(q){
-  const r=await fetch("/api/catalogo?"+q);
+  const r=await fetch(q.has("portada")?"/api/portada":"/api/catalogo?"+q);
   if(r.status===429)throw new Error("limite",{cause:Number(r.headers.get("Retry-After"))||60});
   if(!r.ok)throw Error();
   return r.json();
@@ -506,14 +510,14 @@ cargarExtra.onclick=()=>cargarDestacados(false);
 
 function preparar(d){
   origenes=d.tiendas.map(t=>t[0]);
-  tiendas=d.tiendas.map(([o,n])=>n+(o.endsWith("-web")?" · Web":""));
+  tiendas=d.tiendas.map(([,n])=>n);
   if(enSeccion){
     for(const n of d.packs??[])if(![...el("pack").options].some(o=>o.value===String(n)))el("pack").add(new Option(n===1?"Individual":"Pack de "+n,n));
     const canales=d.tiendas.filter(([o])=>d.canalesSeccion.includes(o));
     const botones=el("cadenas-seccion");
     const grupos=new Map([["Todas",canales.map(([o])=>o)]]);
     for(const [o,n] of canales){
-      const cadena=o==="hualpen"?"Jumbo":o==="collao"?"Santa Isabel":n;
+      const cadena=n;
       if(!grupos.has(cadena))grupos.set(cadena,[]);
       grupos.get(cadena).push(o);
     }
@@ -536,10 +540,22 @@ function preparar(d){
     if(enSeccion && !d.canalesSeccion.includes(o)){label.hidden=true;check.defaultChecked=false}
     el("tiendas").append(label);
   }
+  for(const btn of tira.children){
+    const k=btn.dataset.categoria;
+    const clave=k==="bebidas"?"refrescos":k;
+    btn.hidden=!!k&&!d.categorias.includes(clave);
+    if(k&&!btn.hidden)categoriaExtra.add(new Option(categorias[k],clave));
+  }
+  ajustarCategorias();
+  if(d.muestra)el("aviso").textContent="Vista previa · Muestras locales y precios de Atlas";
+  iniciarCanasta([]);
+  accesosTiendas(d.activas);
+}
+function prepararCategorias(){
+  if(enSeccion)return;
   for(const [k,v] of Object.entries({"":"Todo",...categorias})){
-    if(enSeccion || (k&&!d.categorias.includes(k==="bebidas"?"refrescos":k)))continue;
-    if(k)categoriaExtra.add(new Option(v,k==="bebidas"?"refrescos":k));
     const btn=nodo("button",v);
+    btn.dataset.categoria=k;
     btn.prepend(iconoCategoria(k));ilustrar(btn,k);
     btn.type="button";
     btn.setAttribute("aria-pressed",String(k===categoria));
@@ -554,9 +570,6 @@ function preparar(d){
     el("categorias").append(btn);
   }
   ajustarCategorias();
-  if(d.muestra)el("aviso").textContent="Vista previa · Muestras locales y precios de Atlas";
-  iniciarCanasta([]);
-  accesosTiendas(d.activas);
 }
 const campo=el("buscar"), listaSugerencias=el("sugerencias");
 let opcion=-1, permitirLista=false;
@@ -607,13 +620,29 @@ async function mostrar(){
   if(soloFav)q.set("ids",[...favoritos.keys()].join(","));
   el("lista").setAttribute("aria-busy","true");
   el("compartir-busqueda").disabled=true;
-  el("estado").textContent="Buscando precios…";
+  el("estado").textContent=q.has("portada")?"Cargando ofertas y precios…":"Buscando precios…";
   try{
     const d=await pedir(q);
     if(actual!==turno)return;
-    if(!tiendas.length){
+    const inicial=!tiendas.length;
+    if(inicial){
       preparar(d);
       restaurarCanales();
+    }
+    if(q.has("portada")){
+      el("lista").replaceChildren();
+      el("lista").setAttribute("aria-busy","false");
+      el("estado").textContent="";
+      el("corregida").replaceChildren();
+      cerrarLista();
+      reflejarConsulta(q,d);
+      document.body.classList.add("cargada");
+      presentarPortada(d.portada);
+      ofertasInicio(d.oportunidades);
+      alertas();
+      void resumenBasicos().catch(()=>{});
+    }
+    if(inicial){
       const ids=[...new Set([...favoritos.keys(),...lineasCanasta.map(l=>l.id)])].filter(id=>/^[0-9a-f]{24}$/.test(id));
       for(let i=0;i<ids.length;i+=100){
         const listas=await pedir(new URLSearchParams({modo:"listas",ids:ids.slice(i,i+100).join(",")}));
@@ -622,6 +651,7 @@ async function mostrar(){
       dibujarCanasta();
       if(actual!==turno){alertas();return}
     }
+    if(q.has("portada")){alertas();return}
     if(enSeccion){
       const elegidas=[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value);
       for(const btn of el("cadenas-seccion").children){
@@ -634,7 +664,6 @@ async function mostrar(){
     sugerencias(d);
     finalizarVista(d,q);
     el("compartir-busqueda").disabled=false;
-    if(d.portada)presentarPortada(d.portada);
     pagina=d.pagina;
     pintarMarcas(d.marcas);
     const formato=el("formato").value;
@@ -642,8 +671,8 @@ async function mostrar(){
     if(formato && !d.formatos.includes(formato))el("formato").add(new Option(etiquetaFormato(formato),formato));
     el("formato").value=formato;
     contarFiltros();
-    const seleccionadas=q.get("detector")?new Set((q.get("tiendas")??origenes.join(",")).split(",").filter(o=>!q.has("local")||!o.endsWith("-web"))):null;
-    el("lista").replaceChildren(...(q.has("portada")||el("error-rango").textContent?[]:d.filas.map(f=>tarjeta(f,seleccionadas))));
+    const seleccionadas=q.get("detector")?new Set((q.get("tiendas")??origenes.join(",")).split(",")):null;
+    el("lista").replaceChildren(...(el("error-rango").textContent?[]:d.filas.map(f=>tarjeta(f,seleccionadas))));
     el("estado").textContent=el("error-rango").textContent || (d.total?d.total.toLocaleString("es-CL")+(d.total===1?" producto":" productos")+(fresca?({kilo:" · Con peso indicado",litro:" · Con volumen indicado",unidad:" · Con cantidad indicada"}[el("orden").value]??""):""):
       soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":
       el("detector").value?"Sin coincidencias con este historial y los filtros elegidos. Prueba «Todos los precios».":
@@ -658,6 +687,7 @@ async function mostrar(){
     if(actual!==turno)return;
     el("lista").setAttribute("aria-busy","false");
     el("listo").textContent="Cerrar filtros";
+    document.body.classList.remove("cargada");
     el("destacados").hidden=true;
     el("lista").replaceChildren();
     el("estado").textContent=error?.message==="limite" ? "Demasiadas consultas. Vuelve a intentar en "+error.cause+" segundos." : "No se pudieron cargar los precios. Revisa tu conexión y vuelve a intentar.";
@@ -769,4 +799,5 @@ window.addEventListener("pageshow",evento=>{
 });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 iniciarInterfaz();
+prepararCategorias();
 mostrar();

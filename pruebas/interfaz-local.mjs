@@ -19,12 +19,15 @@ try {
     url:n.querySelector("a").href, total:n.querySelector("p").textContent.split(" ")[0]
   })));
   assert.ok(canales.length);
+  const fuentes=canales.map(c=>new URL(c.url).searchParams.get("tiendas"));
+  assert.ok(fuentes.every(o=>o.endsWith("-web")));
+  assert.equal(new Set(fuentes).size,fuentes.length);
   for(const {url,total} of canales){
     await abrir(url,"body.cargada");
     assert.equal((await pagina.innerText("#estado")).split(" ")[0],total);
   }
   await abrir("/catalogo.html?origen=collao","#lista article");
-  assert.equal(new URL(pagina.url()).searchParams.get("tiendas"),"collao");
+  assert.equal(new URL(pagina.url()).searchParams.get("tiendas"),"santa-isabel-web");
   await pagina.fill("#buscar","arroz");
   await pagina.keyboard.press("Enter");
   await pagina.waitForURL(/buscar=arroz/);

@@ -5,15 +5,13 @@ let lineasCanasta = [];
 function iniciarCanasta(filas) {
   iniciarLista();
   const panel = el("canasta");
-  const limite = el("plan-limite"), local = el("plan-local");
+  const limite = el("plan-limite");
   try {
     limite.value = sessionStorage.getItem("canasta.limite") === "todas" ? "todas" : "2";
-    local.checked = sessionStorage.getItem("canasta.local") === "si";
   } catch { /* Las preferencias son opcionales. */ }
-  limite.onchange = local.onchange = () => {
+  limite.onchange = () => {
     try {
       sessionStorage.setItem("canasta.limite", limite.value);
-      sessionStorage.setItem("canasta.local", local.checked ? "si" : "no");
     } catch { /* Mantener los controles operativos sin almacenamiento. */ }
     dibujarTotales();
   };
@@ -184,7 +182,7 @@ function dibujarTotales() {
     return;
   }
   dibujarPlan(lineas, canales);
-  const visibles = canales.filter(c=>!el("plan-local").checked || !c.web).map(({tienda,i,web})=>{
+  const visibles = canales.map(({tienda,i,web})=>{
     const faltantes = lineas.filter(l => l.costos[i] == null).map(l => l.nombre);
     const total = lineas.reduce((s,l)=>s + (l.costos[i] ?? 0),0);
     return {tienda, total, faltantes, web};
@@ -204,13 +202,12 @@ function dibujarTotales() {
       seccion.className = "mejor-total";
       seccion.append(nodo("small", "Menor gasto estimado"));
     }
-    if (web && cubiertos) seccion.append(nodo("small", "Estimación web · Stock local sin confirmar"));
     resumen.append(seccion);
   }
 }
 
-// Cada columna representa una sucursal o un canal web distinto.
-// Con los ocho canales actuales hay como máximo 255 combinaciones no vacías.
+// Cada columna representa un supermercado.
+// Cada combinación incluye al menos un supermercado.
 function planificarCompra(lineas, canales, limite) {
   const faltantes = lineas.filter(l => !canales.some(c => l.costos[c.i] != null));
   if (!lineas.length || faltantes.length) return {faltantes};
@@ -258,19 +255,14 @@ function dibujarPlan(lineas, canales) {
   const salida = el("resultado-plan");
   const abierto = salida.querySelector("details")?.open;
   salida.replaceChildren();
-  const soloLocal = el("plan-local").checked;
-  el("alcance-plan").textContent = soloLocal
-    ? "Solo se comparan las sucursales con retiro. Se excluyen los precios web."
-    : "Se comparan todas las tiendas del catálogo. Web y retiro cuentan por separado.";
-  const elegibles = canales.filter(c => !soloLocal || !c.web);
-  const limite = el("plan-limite").value === "todas" ? elegibles.length : 2;
-  const {mejor, individual, faltantes} = planificarCompra(lineas, elegibles, limite);
+  el("alcance-plan").textContent = "Precios web de todos los supermercados. La disponibilidad puede variar en tienda.";
+  const limite = el("plan-limite").value === "todas" ? canales.length : 2;
+  const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);
   if (!mejor) {
     if (faltantes.length) {
       salida.append(nodo("b", "Faltan precios para completar tu compra"));
       salida.append(nodo("p", faltantes.map(l => l.nombre).join(" · ")));
-      if (soloLocal) salida.append(nodo("small", "Desmarca «Solo retiro local» para incluir precios web."));
     } else {
       salida.append(nodo("p", "Ningún par cubre toda la lista. Prueba «Sin límite» para combinar más tiendas."));
     }
@@ -303,5 +295,5 @@ function dibujarPlan(lineas, canales) {
     }
   }
   salida.append(detalle);
-  salida.append(nodo("small", "Sin traslado ni despacho." + (mejor.webs ? " Precios web con stock local sin confirmar." : "")));
+  salida.append(nodo("small", "Sin traslado ni despacho."));
 }
