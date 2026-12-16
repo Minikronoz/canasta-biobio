@@ -90,3 +90,9 @@ La [vista previa](http://127.0.0.1:4173/) combina Atlas con las muestras. Los ar
 Para Líder y Tottus, ejecuta `npm run catalogo:local -- lider AAAA-MM-DD` o sustituye `lider` por `tottus`. Usa la fecha de captura de Chile. El comando prepara una carpeta privada en `.muestras/capturas`. Coloca las páginas HTML guardadas allí y repite el comando. Revisa `revision.json` antes de usar el comando de confirmación que aparece en la terminal. Los precios se guardan como web y pueden actualizar el mismo producto del día indicado. La captura local no forma parte de la ejecución diaria.
 
 [Prácticas de seguridad y manejo de capturas](SECURITY.md)
+
+## Monitor local de importaciones
+
+Con Chrome instalado y la conexión local de Atlas configurada en el archivo privado `.env`, ejecuta `npm run monitor`. Se abre una ventana temporal de Chrome. Cierra la pestaña al terminar para invalidar la sesión y apagar el monitor. La credencial se crea en memoria en cada inicio y solo se usa en el origen local. El monitor consulta Atlas y la API pública de GitHub en modo lectura. Render no sirve la interfaz ni los datos de monitoreo.
+
+Para verificar los controles locales con Chrome sin abrir la ventana, ejecuta `npm run monitor -- --verificar` con el monitor cerrado.

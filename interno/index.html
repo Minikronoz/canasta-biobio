@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoreo · Canasta Biobío</title><link rel="stylesheet" href="panel.css"><script defer src="panel.js"></script></head>
+<body><header><div class="wrap row"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#d5fa84" stroke="none"/><path d="M7 15h22l-3 12H10zM12 15l5-8m7 8-5-8m-4 12v4m6-4v4"/></svg><b>Canasta Biobío</b><span>Operaciones</span><small>Solo local</small></div></header>
+<main class="wrap"><div class="row cab"><div><h1>Monitoreo de precios</h1><p id="estado" role="status">Consultando Atlas y GitHub Actions…</p></div>
+<div class="row botones"><select id="fecha" disabled aria-label="Fecha de monitoreo"><option>Última carga</option></select>
+<button id="actualizar"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>Actualizar</button></div></div>
+<div id="vista" hidden>
+<div id="metricas"></div>
+<div class="grid"><section><div class="row titulo"><h2>Supermercados</h2><label><input type="checkbox" id="alertas"> Solo alertas</label></div>
+<table><thead><tr><th>Cadena</th><th>Productos</th><th>vs. ayer</th><th>Duración</th><th>Estado</th><th></th></tr></thead><tbody id="filas"></tbody></table>
+<p id="vacio" hidden>Sin alertas para esta fecha.</p><p class="pie">Selecciona una cadena para revisar sus pasillos y la última ejecución.</p></section>
+<aside><section><h2>Productos por día</h2><p>Últimos 7 días · Todas las cadenas</p><div id="grafico"></div></section>
+<section><h2>Alertas del día</h2><div id="avisos"></div></section></aside></div>
+<details><summary>Cómo leer estos datos</summary>
+<p>El total diario incluye agotados. La última carga cuenta las fichas guardadas desde el inicio de la importación de cada cadena en GitHub Actions, incluidas recuperaciones posteriores. La duración solo cubre el paso de importación de GitHub. La hora corresponde al último lote registrado en Atlas.</p>
+<p>Una baja del 15 % o más frente al día anterior genera una alerta. El guion indica que faltan datos comparables. La clasificación antigua de aCuenta agrupaba algunos pasillos. El gráfico solo incluye registros con fecha diaria.</p>
+<p>Actualización automática cada tres minutos. La lectura de Atlas se conserva 30 segundos y la de GitHub tres minutos.</p></details>
+</div></main>
+<dialog id="detalle" aria-labelledby="nombre"><div class="row titulo"><h2 id="nombre"></h2><button id="cerrar" aria-label="Cerrar">×</button></div><div id="info"></div><div class="scroll"><table><thead><tr><th>Pasillo</th><th>Total</th><th>Con precio</th><th>vs. ayer</th><th>Hora</th></tr></thead><tbody id="pasillos"></tbody></table></div><div id="enlace"></div></dialog>
+</body></html>
