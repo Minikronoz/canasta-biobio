@@ -97,10 +97,10 @@ Con Chrome instalado y la conexión local de Atlas configurada en el archivo pri
 
 Para verificar los controles locales con Chrome sin abrir la ventana, ejecuta `npm run monitor -- --verificar` con el monitor cerrado.
 
-## Monitor privado desde el celular
+## Monitor privado desde cualquier navegador
 
-En el PC del propietario, ejecuta `npm run monitor:vincular`. Escanea el primer QR con tu app de autenticación y el segundo con la cámara del celular. Abre el enlace en tu navegador habitual e introduce el código de seis dígitos. No compartas los QR ni guardes capturas. El enlace vence en 15 minutos.
+Desde el PC del propietario con acceso local a Atlas, ejecuta `npm run monitor:vincular`. Escanea el QR con tu autenticador, elige una contraseña única de 15 a 128 caracteres y confirma con un código de la entrada «Monitor personal». El alta se hace en una ventana local sin conexión web. Solo se reemplaza el acceso anterior cuando se valida el formulario y se guarda la configuración cifrada. No compartas el QR ni guardes capturas.
 
-Guarda [el monitor](https://canasta-biobio.onrender.com/monitor/) como favorito. La sesión dura 15 minutos y la cookie de dispositivo se renueva por 90 días al entrar. Cerrar sesión conserva la vinculación. Si borras las cookies, pierdes el celular o vence el enlace inicial, ejecuta `npm run monitor:vincular -- --renovar` para sustituir el acceso anterior y escanea ambos QR nuevos. Para retirar el acceso sin crear otro, usa `npm run monitor:vincular -- --revocar`.
+Abre [el monitor](https://canasta-biobio.onrender.com/monitor/) en tu navegador habitual con la contraseña y un código nuevo. Cada sesión dura 15 minutos. Para entrar en otro dispositivo espera al siguiente código. Cerrar sesión solo afecta al navegador actual. El PC puede estar apagado.
 
-Render lee la configuración cifrada en Atlas. El navegador conserva la clave del dispositivo. Las sesiones, el límite de intentos y el control de reutilización se mantienen en memoria en una sola instancia. Al reiniciar el servicio se cierran las sesiones y se restablecen estos controles. Protege ambos QR incluso después de vincularte, especialmente mientras el enlace siga vigente.
+Para sustituir ambos factores usa `npm run monitor:vincular -- --renovar`. Para revocar el acceso usa `npm run monitor:vincular -- --revocar`. Render solo lee Atlas. La semilla se cifra con AES-256-GCM y una clave derivada con PBKDF2-SHA256, sal aleatoria y 600 000 iteraciones. Las sesiones, el límite de intentos y el control de reutilización se mantienen en memoria en una sola instancia. Un reinicio cierra las sesiones y restablece estos controles.
