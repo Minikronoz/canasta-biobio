@@ -12,3 +12,4 @@ dialog{width:min(680px,96%);padding:0;border:0;border-radius:16px;color:inherit;
 @media(max-width:360px){.cadena span{display:none}.cadena{font-size:12px}main td small{font-size:10px}.metrica{padding:9px}#grafico button{font-size:10px}aside section{padding:14px}header b{font-size:15px}.titulo label{font-size:12px}}
 
 #salir{margin-left:auto;color:white;background:#ffffff12;border-color:#ffffff45;font-size:13px;padding:7px 10px}
+#calidad{margin-block:16px;padding:16px 20px;background:#fff;border-left:4px solid #278066;border-radius:12px}#calidad.desfase{border-color:#c67811}#calidad p{margin:6px 0 0;font-size:14px;line-height:1.5}

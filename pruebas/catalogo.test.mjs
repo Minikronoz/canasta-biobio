@@ -707,6 +707,7 @@ test("Actions recupera solo la categoría pendiente y respeta el bloqueo de acce
   assert.ok(bucle.includes("pendientes=()"));
   for(const [codigo,salida,veces] of [[1,0,3],[42,42,1],[2,1,3]]){
     const script=`set -e
+      tienda=jumbo
       categorias=(mascotas frutas)
       GITHUB_STEP_SUMMARY=/dev/null
       sleep(){ :; }
@@ -847,4 +848,42 @@ test("Monitor privado: dos factores y sesiones independientes, rechazo de reutil
     ahora+=301000;
     assert.equal((await entrar()).status,204);
   }finally{server.close()}
+});
+import {edadPrecio,caida,horario} from "../src/calidad.ts";
+test("Antigüedad por día de Chile, incluso con cambios de mes",()=>{
+  assert.equal(edadPrecio("2026-12-01","2026-12-01"),0);
+  assert.equal(edadPrecio("2026-12-01","2026-11-30"),1);
+  assert.equal(edadPrecio("2026-12-01","2026-11-25"),6);
+  assert.equal(edadPrecio("2026-12-01","2026-12-02"),-1);
+  assert.equal(edadPrecio("2026-12-01",""),-1);
+});
+test("Un precio anterior permanece en detalle sin competir por ahorro, mínimo ni oferta",()=>{
+  const viejo=lectura("a",500,1500,{antiguedad:1,detector:{estado:"minimo"}});
+  const hoy=lectura("b",900,900,{antiguedad:0});
+  const g=agrupar([[viejo],[hoy]]);
+  const [fila]=consultar(g,new URLSearchParams()).filas;
+  assert.equal(fila.precio,900);
+  assert.equal(fila.diferencia,null);
+  assert.equal(fila.completas[0].precio,500);
+  assert.equal(consultar(g,new URLSearchParams("detector=ofertas")).filas.length,0);
+  assert.equal(consultar(g,new URLSearchParams("cobertura=cadenas")).filas.length,0);
+  assert.equal(destacados(g).ahorros.length,0);
+  assert.equal(destacados(g).bajadas.length,0);
+  const antiguas=agrupar([[viejo],[{...hoy,antiguedad:1}]]);
+  assert.equal(consultar(antiguas,new URLSearchParams("disponible=1")).filas.length,0);
+  assert.equal(destacados(antiguas).ahorros.length,0);
+});
+test("Repetir cuando cae al menos 15 % sin exigir datos previos a una categoría nueva",()=>{
+  assert.equal(caida(37,44),true);
+  assert.equal(caida(42,44),false);
+  assert.equal(caida(85,100),true);
+  assert.equal(caida(86,100),false);
+  assert.equal(caida(20,0),false);
+});
+test("Horario del monitor sigue el calendario chileno en invierno y verano",()=>{
+  assert.equal(horario(Date.parse("2026-12-16T05:39:32Z")).hora,"02:39");
+  assert.equal(horario(Date.parse("2026-12-16T05:39:32Z")).alerta,true);
+  assert.equal(horario(Date.parse("2026-12-16T12:00:00Z")).alerta,false);
+  assert.equal(horario(Date.parse("2026-07-16T13:30:00Z")).alerta,false);
+  assert.equal(horario(Date.parse("2026-07-16T13:31:00Z")).alerta,true);
 });

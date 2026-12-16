@@ -33,6 +33,8 @@ try{
     if(verificar){
       await pagina.waitForSelector("#filas tr");
       if(await pagina.locator("#filas tr").count()!==5)throw Error("Faltan tiendas");
+      await pagina.waitForSelector("#calidad h2");
+      console.log(await pagina.locator("#calidad").innerText());
       await pagina.click(".jumbo");
       await pagina.waitForSelector("#detalle[open]");
       console.log("Acceso privado, cinco tiendas y detalle verificados.");

@@ -1,7 +1,8 @@
 import express from "express";
 import type {MongoClient,ObjectId} from "mongodb";
 import {fileURLToPath} from "node:url";
-import {diaChile} from "./dia.js";
+import {horario} from "./calidad.js";
+import {fechaLocal,diaChile} from "./dia.js";
 import {diasAntes} from "./detector.js";
 import {origen,resumen,type Tarea,type Lote} from "./monitor.js";
 
@@ -27,6 +28,35 @@ export function panelPrivado(cliente:MongoClient){
     }
     return lotes;
   }
+  async function calidad(dia:string){
+    const db=cliente.db("canasta_biobio");
+    const faltantes=await db.collection("productos").find({marca:{$in:[null,""]}},{projection:{_id:1}}).toArray();
+    const grupos=await db.collection("observaciones").aggregate<{
+      _id:string;anteriores:number;sinMarca:number;invalidos:number
+    }>([
+      {$match:{alcance:"web",sucursalId:null}},
+      {$set:{fecha:fechaLocal}},
+      {$match:{fecha:{$lte:dia}}},
+      {$group:{_id:"$productoId",ultima:{$top:{sortBy:{fecha:-1,dia:-1,observadoEn:-1,_id:-1},
+        output:{fecha:"$fecha",estado:"$disponibilidad",precio:"$precioCLP",fuente:"$fuente"}}}}},
+      {$match:{"ultima.estado":"disponible"}},
+      {$group:{_id:{$arrayElemAt:[{$split:["$ultima.fuente","/"]},2]},
+        anteriores:{$sum:{$cond:[{$and:[{$lt:["$ultima.fecha",dia]},{$isNumber:"$ultima.precio"},{$gt:["$ultima.precio",0]}]},1,0]}},
+        sinMarca:{$sum:{$cond:[{$and:[{$eq:["$ultima.fecha",dia]},{$in:["$_id",faltantes.map(p=>p._id)]}]},1,0]}},
+        invalidos:{$sum:{$cond:[{$and:[{$eq:["$ultima.fecha",dia]},{$or:[{$not:[{$isNumber:"$ultima.precio"}]},{$lte:["$ultima.precio",0]}]}]},1,0]}}
+      }}
+    ],{maxTimeMS:20000}).toArray();
+    return new Map(grupos.map(g=>[g._id,g]));
+  }
+  const revisiones=new Map<string,{vence:number;valor:ReturnType<typeof calidad>}>();
+  function revisar(dia:string){
+    const previo=revisiones.get(dia);
+    if(previo&&previo.vence>Date.now())return previo.valor;
+    for(const [k,v] of revisiones)if(v.vence<=Date.now())revisiones.delete(k);
+    const valor=calidad(dia).catch(e=>{revisiones.delete(dia);throw e});
+    revisiones.set(dia,{vence:Date.now()+180000,valor});
+    return valor;
+  }
   async function github<T>(ruta:string):Promise<T>{
     const r=await fetch("https://api.github.com/repos/Minikronoz/canasta-biobio/"+ruta,{signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw Error("GitHub no disponible");
@@ -35,6 +65,8 @@ export function panelPrivado(cliente:MongoClient){
   type Job={name:string;id:number;steps:{name:string;started_at:string;completed_at:string|null;conclusion:string|null;status:string}[]};
   async function acciones(dia:string){
     const {workflow_runs}=await github<{workflow_runs:{id:number;created_at:string;event:string}[]}>("actions/workflows/precios.yml/runs?branch=main&per_page=50");
+    const programada=workflow_runs.find(x=>x.event==="schedule"&&diaChile(new Date(x.created_at))===dia);
+    const reloj=programada?horario(Date.parse(programada.created_at)):null;
     for(const r of workflow_runs.filter(x=>["schedule","workflow_dispatch"].includes(x.event)&&diaChile(new Date(x.created_at))===dia).slice(0,5)){
       const {jobs}=await github<{jobs:Job[]}>("actions/runs/"+r.id+"/jobs");
       const tareas:Tarea[]=[];
@@ -55,11 +87,11 @@ export function panelPrivado(cliente:MongoClient){
         }
         tareas.push({cadena,inicio,segundos,estado,fallos,run:r.id});
       }
-      if(tareas.length)return tareas;
+      if(tareas.length)return {tareas,reloj};
     }
-    return [];
+    return {tareas:[],reloj};
   }
-  const cache=new Map<string,{fin:number;valor:Promise<Tarea[]|null>}>();
+  const cache=new Map<string,{fin:number;valor:Promise<Awaited<ReturnType<typeof acciones>>|null>}>();
   function trabajos(dia:string){
     const x=cache.get(dia);
     if(x&&x.fin>Date.now())return x.valor;
@@ -74,10 +106,15 @@ export function panelPrivado(cliente:MongoClient){
     if(typeof dia!=="string"||!dias.includes(dia))return res.sendStatus(400);
     try{
       if(!datos||datos.hoy!==hoy||datos.fin<Date.now())datos={hoy,fin:Date.now()+30000,valor:atlas(hoy)};
-      const [lotes,tareas]=await Promise.all([datos.valor,trabajos(dia)]);
-      const tiendas=resumen(lotes,dia,tareas??[]);
+      const [lotes,registro,revision]=await Promise.all([datos.valor,trabajos(dia),revisar(dia).catch(()=>null)]);
+      const tareas=registro?.tareas;
+      const tiendas=resumen(lotes,dia,tareas??[]).map(t=>{
+        const q=revision?.get("www."+t.id+".cl");
+        const anteriores=q?.anteriores??0,sinMarca=q?.sinMarca??0,invalidos=q?.invalidos??0;
+        return {...t,anteriores,sinMarca,invalidos,alerta:t.alerta||!!(invalidos||sinMarca||anteriores)};
+      });
       const serie=dias.slice().reverse().map(fecha=>({fecha,total:lotes.filter(l=>l.dia===fecha).reduce((s,l)=>s+l.total,0)}));
-      res.json({dias,dia,tiendas,serie,github:tareas===null?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
+      res.json({dias,dia,tiendas,serie,calidad:!!revision,reloj:registro?.reloj??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
     }catch{datos=undefined;res.status(503).json({error:"No se pudo leer Atlas"})}
   });
   router.use(express.static(fileURLToPath(new URL("../interno/",import.meta.url)),{cacheControl:false}));

@@ -2,7 +2,7 @@ name: Precios de Canasta Biobío
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
+    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/guardar-despensa.ts', 'src/calidad.ts', 'src/completar-marcas.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
   workflow_dispatch:
     inputs:
       guardar:
@@ -39,6 +39,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Verificar horario de Santiago
+        if: github.event_name == 'schedule' && matrix.tienda == 'jumbo'
+        run: |
+          node --import tsx --input-type=module <<'NODE'
+          import {horario} from './src/calidad.ts';
+          const inicio=horario(Date.now());
+          console.log("Hora del control en Chile",inicio.hora);
+          if(inicio.alerta)console.warn("::warning::Ejecución fuera de la ventana de 09:00 a 09:30 en Chile. Revisar hora de creación en el monitor.");
+          NODE
       - run: google-chrome --version
       - name: Comprobar primera página sin guardar
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.guardar)
@@ -103,6 +112,8 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
           test -n "$MONGODB_URI" || { echo "::error::Falta el secreto MONGODB_URI"; exit 1; }
+          tienda="${{ matrix.tienda }}"
+          export CONTROL_COBERTURA=inicial
           importar() {
             if [[ "${{ matrix.tienda }}" =~ ^(jumbo|santaisabel)$ ]]; then
               node --import tsx src/importar-despensa.ts "--${{ matrix.tienda }}-web" todas "--categoria=$1"
@@ -149,6 +160,7 @@ jobs:
             echo "::endgroup::"
           done
           # Un tercer intento independiente no repite los pasillos ya importados.
+          export CONTROL_COBERTURA=final
           for categoria in "${pendientes[@]}"; do
             echo "::group::Recuperación de $categoria"
             sleep 20
@@ -166,4 +178,7 @@ jobs:
             fi
             echo "::endgroup::"
           done
+          if [[ "$tienda" == "acuenta" ]]; then
+            node --import tsx src/completar-marcas.ts --guardar || fallos=1
+          fi
           exit "$fallos"

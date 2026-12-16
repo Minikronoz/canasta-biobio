@@ -1,3 +1,4 @@
+import {caida} from "./calidad.js";
 import {diasAntes} from "./detector.js";
 import {rutasCuenta,rutasAlvi} from "./rutas-web.js";
 
@@ -37,13 +38,13 @@ export function resumen(lotes:Lote[],dia:string,tareas:Tarea[]){
       const previo=comparable?sumar(previos.filter(l=>l.categoria===k)):0,total=sumar(a);
       const hora=Math.max(0,...a.map(l=>l.hora));
       const fallo=!!tarea?.fallos.includes(k);
-      const baja=evaluar && previo>0 && total<=previo*0.85;
+      const baja=evaluar && caida(total,previo);
       const pendiente=!!tarea && hora<tarea.inicio;
       return {nombre:etiquetas[k]??"Otros",total,previo,hora,fallo,baja,pendiente,
         precio:a.reduce((s,x)=>s+x.precio,0),agotados:a.reduce((s,x)=>s+x.agotados,0)};
     }).sort((a,b)=>Number(b.fallo)-Number(a.fallo)||Number(b.baja)-Number(a.baja)||b.total-a.total);
     const total=sumar(hoy),previo=sumar(previos);
-    const alerta=!!(tarea?.estado==="success" && !hoy.some(x=>x.hora>=tarea.inicio))||!!(tarea && !["success","en curso"].includes(tarea.estado))||categorias.some(c=>c.baja||c.fallo)||!!(evaluar && previo && total<=previo*0.85);
+    const alerta=!!(tarea?.estado==="success" && !hoy.some(x=>x.hora>=tarea.inicio))||!!(tarea && !["success","en curso"].includes(tarea.estado))||categorias.some(c=>c.baja||c.fallo)||(evaluar && caida(total,previo));
     return {id,nombre,total,previo,alerta,tarea,categorias,
       precio:hoy.reduce((s,x)=>s+x.precio,0),agotados:hoy.reduce((s,x)=>s+x.agotados,0),
       recientes:tarea?sumar(hoy.filter(l=>l.hora>=tarea.inicio)):null,

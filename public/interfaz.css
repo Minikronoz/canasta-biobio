@@ -256,3 +256,4 @@ body:has(#opciones[open]){overflow:hidden}
 #aplicar-marcas:disabled{opacity:.55}
 #deshacer-marcas{font-size:14px;margin:8px 0}
 @media(max-width:360px){#alternativas{padding:10px}.opcion-marca{padding:8px}#alternativas .opcion-marca label{grid-template-columns:20px 32px minmax(0,1fr)}.opcion-marca img{width:32px}.opcion-marca a{margin-left:70px}}
+body small.precio-anterior{display:block;color:#804414;background:#fff3db;border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.45}
