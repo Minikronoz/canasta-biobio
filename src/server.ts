@@ -1,3 +1,6 @@
+import {monitorMovil} from "./monitor-movil.js";
+import {panelPrivado} from "./monitor-datos.js";
+import type {Configuracion} from "./monitor-claves.js";
 import {ranking,cadenasRanking,categoriasRanking} from "./ranking.js";
 import {alternativas} from "./alternativas.js";
 import {cacheRenovable} from "./cache.js";
@@ -301,12 +304,16 @@ app.get("/catalogo.html",(req,res)=>{
   res.redirect(302,"/?"+q);
 });
 const sitio="https://canasta-biobio.onrender.com";
-app.get("/robots.txt",(_req,res)=>res.type("text").send("User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: "+sitio+"/sitemap.xml\n"));
+app.get("/robots.txt",(_req,res)=>res.type("text").send("User-agent: *\nAllow: /\nDisallow: /monitor/\nDisallow: /api/\nSitemap: "+sitio+"/sitemap.xml\n"));
 app.get("/sitemap.xml",(_req,res)=>{
   const rutas=["/","/?catalogo=1","/sucursales.html","/ranking.html","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
   res.type("application/xml").send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rutas.map(r=>"<url><loc>"+sitio+r+"</loc></url>").join("")+"</urlset>");
 });
-// El monitor se ejecuta en otro proceso y nunca se sirve en la web pública.
+// Render solo puede leer la configuración cifrada. No expone altas ni cambios.
+if(cliente && process.env.RENDER==="true"){
+  const config=cliente.db("canasta_biobio").collection<Configuracion>("monitor_privado");
+  app.use("/monitor",limitar(90),monitorMovil(()=>config.findOne({_id:"propietario"}),panelPrivado(cliente)));
+}
 app.use(["/interno","/monitor","/monitor-local","/datos","/api/monitor","/panel.js","/panel.css"],(_req,res)=>{res.sendStatus(404)});
 app.use(express.static(fileURLToPath(new URL("../public/", import.meta.url))));
 app.use(((err, _req, res, next)=>{
