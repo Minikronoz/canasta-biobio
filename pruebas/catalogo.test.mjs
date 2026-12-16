@@ -915,3 +915,31 @@ test("Las dos lecturas usan la misma clave de Atlas hasta medianoche de Chile",(
   assert.deepEqual(clave("2026-12-17T12:00Z"),clave("2026-12-17T20:00Z"));
   assert.notDeepEqual(clave("2026-12-17T20:00Z"),clave("2026-12-18T03:00Z"));
 });
+
+import {niveles,medidaMayorista,ofertaVolumen,paginaMayorista} from "../src/mayorista.ts";
+
+test("Alvi exige tramos inequívocos y distingue precio regular de precio de socio",()=>{
+  const tramos=niveles("Precio socio Desde 2 un $6.270 c/u Ahorra 38% Desde 1 un $6.580 c/u Ahorra 35% Precio regular",10050);
+  assert.deepEqual(tramos,[{desde:1,precio:6580},{desde:2,precio:6270}]);
+  for(const s of ["Desde2un$12.000c/u","Desde0un$100c/u","Desde1un$100c/uDesde1un$90c/u","Desde2un$200c/uDesde1un$100c/u","2x$3.000"])
+    assert.deepEqual(niveles("Precio socio"+s+"Precio regular",10050),[]);
+  const p={id:"a".repeat(24),nombre:"Mayonesa",precio:10050,observadoEn:"2026-12-16",mayorista:{tramos,medida:medidaMayorista("1,94 kg","Mayonesa")}};
+  const e=ofertaVolumen(p);
+  assert.equal(e.ahorro,620);assert.equal(Math.round(e.referencia),3232);
+  assert.equal(ofertaVolumen({...p,mayorista:{tramos:tramos.slice(0,1)}}),null);
+  const filtrar=q=>paginaMayorista([e],new URLSearchParams(q),p.observadoEn).items.length;
+  assert.equal(filtrar("unidad=kg&buscar=mayonésa"),1);
+  assert.equal(filtrar("unidad=L"),0);assert.equal(filtrar("maximo=1"),0);
+  assert.equal(filtrar("ids="+p.id),1);assert.equal(filtrar("ids="),0);
+  assert.equal(paginaMayorista([e],new URLSearchParams(),"2026-12-17").total,0);
+});
+test("Alvi normaliza la medida declarada y descarta paquetes ambiguos",()=>{
+  assert.deepEqual(medidaMayorista("900 ml","Aceite"),{unidad:"L",cantidad:0.9});
+  assert.deepEqual(medidaMayorista("500 g","Arroz"),{unidad:"kg",cantidad:0.5});
+  assert.deepEqual(medidaMayorista("12 un","Huevos"),{unidad:"un",cantidad:12});
+  assert.equal(medidaMayorista("500 g","Pack 2 x 500 g"),null);
+  assert.equal(medidaMayorista("1 kg","Pollo aprox"),null);
+  assert.equal(medidaMayorista("170 kg","Papel 170mts"),null);
+  assert.equal(medidaMayorista("1800 un","Pasta dental 6 un de 50 g"),null);
+  assert.deepEqual(medidaMayorista("1 L","Aceite 1000 ml"),{unidad:"L",cantidad:1});
+});

@@ -1,3 +1,4 @@
+import {niveles,medidaMayorista} from "./mayorista.js";
 import {load} from "cheerio/slim";
 
 export function leerAlvi(html:string,pagina:number,fuente:string){
@@ -26,7 +27,12 @@ export function leerAlvi(html:string,pagina:number,fuente:string){
     if(!monto)continue;
     const price=Number(monto[1]!.replaceAll(".",""));
     if(!Number.isSafeInteger(price)||price<=0)continue;
-    items.push({name,url:url.href,brand:marca?{name:marca}:null,image,offers:{price,availability:"InStock"},
+    const copia=card.clone();
+    copia.find("svg,style,script").remove();
+    const tramos=niveles(copia.text(),price);
+    const formato=link.parent().find("p").last().text().trim();
+    const mayorista=tramos.length?{tramos,medida:medidaMayorista(formato,name)}:null;
+    items.push({name,url:url.href,brand:marca?{name:marca}:null,image,mayorista,offers:{price,availability:"InStock"},
       precioLitroPublicado:null,pagina,fuente,observadoEn:new Date()});
   }
   return {items,total:enlaces.length};

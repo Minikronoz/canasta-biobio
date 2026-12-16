@@ -9,6 +9,7 @@ export const tiendas = [
  ["acuenta-web","aCuenta"],["lider-web","Líder"],["tottus-web","Tottus"],
  ["alvi-web","Alvi"]
 ] as const;
+const compararNombre=new Intl.Collator("es").compare;
 export type Oferta = {antiguedad?:number;imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -71,6 +72,7 @@ export function agrupar(catalogos:Oferta[][]) {
       const origen=tiendas[tienda]?.[0];
       const verificado=origen && basicoVerificado(origen,original);
       const p = verificado ? {...original,categoria:"despensa"}
+        : ["lacteos","refrigerados"].includes(original.categoria)&&/^huevos?\b/.test(texto(original.nombre)) ? {...original,categoria:"huevos"}
         : fueraDeSeccion(original.categoria,texto(original.nombre)) ? {...original,categoria:"otros"}
         : clasificarBebida(original);
       const clave = JSON.stringify([texto(p.marca), texto(p.nombre)]);
@@ -186,6 +188,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
       if(unidades)tamanos.add(unidades);
     }
     if(ids && !grupo.ofertas.some(p=>p && ids.has(p.id)))continue;
+    if(categoria&&!grupo.ofertas.some(p=>pertenece(p,categoria)))continue;
     const puntos=relevancia(grupo.busqueda,terminos);
     if(puntos<0)continue;
     const ofertas=grupo.ofertas.map((p,i)=>{
@@ -250,7 +253,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
       if(prioridad)return prioridad;
       if(orden==="ahorro" && a.diferencia!==b.diferencia)return b.diferencia!-a.diferencia!;
     }
-    return a.producto.nombre.localeCompare(b.producto.nombre,"es");
+    return compararNombre(a.producto.nombre,b.producto.nombre);
   });
   const paginas=Math.ceil(resultados.length/24);
   const pagina=Math.max(1,Math.min(paginas,Math.trunc(Number(q.get("pagina")))||1));

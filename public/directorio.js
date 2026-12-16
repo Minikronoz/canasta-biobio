@@ -46,8 +46,13 @@ async function cargarDirectorio(){
       const faltan=c.conPrecio-c.delDia;
       zona.append(crear("p",cantidad(c.delDia)+" productos con precio de hoy"),progreso,
         crear("small",cantidad(c.conPrecio)+" con precio registrado"+(faltan?" · "+cantidad(faltan)+" de días anteriores":"")),estado,ver);
+      if(clave==="alvi"){
+        const volumen=crear("a","Compras al por mayor →");
+        volumen.href="/mayorista";
+        zona.append(volumen);
+      }
       const detalle=crear("details");
-      const nombres={despensa:"Despensa",bebidas:"Bebidas y botillería",frutas:"Frutas y verduras",panaderia:"Panadería",lacteos:"Lácteos",refrescos:"Bebidas",botilleria:"Botillería",higiene:"Higiene personal"};
+      const nombres={"snacks":"Dulces y snacks","bebe":"Bebé y juegos","hogar":"Hogar y tecnología","huevos":"Huevos y mantequillas","postres":"Postres","preparados":"Comidas preparadas","vegetales":"Alternativas vegetales","refrigerados":"Refrigerados",despensa:"Despensa",bebidas:"Bebidas y botillería",frutas:"Frutas y verduras",panaderia:"Panadería",lacteos:"Lácteos",refrescos:"Bebidas",botilleria:"Botillería",higiene:"Higiene personal"};
       const filas=Object.entries(c.cobertura??{}).sort(([a],[b])=>a.localeCompare(b,"es"));
       detalle.append(crear("summary","Actualización por categoría ("+filas.length+")"));
       for(const [categoria,r] of filas){

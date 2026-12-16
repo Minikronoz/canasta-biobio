@@ -105,3 +105,11 @@ Desde el PC del propietario con acceso local a Atlas, ejecuta `npm run monitor:v
 Abre [el monitor](https://canasta-biobio.onrender.com/monitor/) en tu navegador habitual con la contraseña y un código nuevo. Cada sesión dura 15 minutos. Para entrar en otro dispositivo espera al siguiente código. Cerrar sesión solo afecta al navegador actual. El PC puede estar apagado.
 
 Para sustituir ambos factores usa `npm run monitor:vincular -- --renovar`. Para revocar el acceso usa `npm run monitor:vincular -- --revocar`. Render solo lee Atlas. La semilla se cifra con AES-256-GCM y una clave derivada con PBKDF2-SHA256, sal aleatoria y 600 000 iteraciones. Las sesiones, el límite de intentos y el control de reutilización se mantienen en memoria en una sola instancia. Un reinicio cierra las sesiones y restablece estos controles.
+
+### Catálogo y compras al por mayor
+
+Las dos cargas web recorren 120 rutas de categoría en cinco cadenas. Los pasillos pueden compartir productos. Cuenta las fichas únicas por cadena y día, no sumes los totales de cada pasillo.
+
+En [Compras al por mayor](https://canasta-biobio.onrender.com/mayorista) se usan solo fichas disponibles de Alvi observadas en el día chileno con un descuento por cantidad. El catálogo general conserva el precio regular. El cálculo mensual distingue el ahorro por ser socio del ahorro adicional por cantidad. La selección se guarda en el navegador y se vuelve a cotizar al abrirla. Si el formato es ambiguo se muestra el costo por envase.
+
+El servidor prepara el catálogo en bloques de productos antes de aceptar tráfico en Render y lo renueva en segundo plano. La ruta /api/mayorista entrega páginas de 24 fichas. Para probar los filtros y la persistencia con la aplicación local encendida, ejecuta `node pruebas/interfaz-local.mjs`.

@@ -38,7 +38,7 @@ async function importar(){
       }
       await p.waitForTimeout(700);
       const {items,total:tarjetas}=leerAlvi(await p.content(),n,fuente);
-      console.log(ruta,n,"de",paginas,items.filter(i=>i.offers.price).length,"precios regulares de",tarjetas,"tarjetas",items[0]?.name,items[0]?.offers.price);
+      console.log(ruta,n,"de",paginas,items.filter(i=>i.offers.price).length,"precios regulares de",tarjetas,"tarjetas",items.filter(i=>i.mayorista?.tramos.some(t=>t.desde>1)).length,"con volumen",items.filter(i=>i.mayorista?.medida).length,"con medida");
       if(tarjetas!==esperadas||!items.length)throw Error("Página incompleta "+n+" de "+paginas);
       for(const item of items){
         const previo=unicos.get(item.url);
