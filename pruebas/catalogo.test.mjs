@@ -887,3 +887,31 @@ test("Horario del monitor sigue el calendario chileno en invierno y verano",()=>
   assert.equal(horario(Date.parse("2026-07-16T13:30:00Z")).alerta,false);
   assert.equal(horario(Date.parse("2026-07-16T13:31:00Z")).alerta,true);
 });
+import {turnosDelDia} from "../src/calidad.ts";
+import {indiceDiario,opcionesDiarias} from "../src/dia.ts";
+test("Actions programa mañana y tarde en Santiago y serializa las cargas",()=>{
+  const yaml=readFileSync(new URL("../.github/workflows/precios.yml",import.meta.url),"utf8").replaceAll("\r","");
+  assert.deepEqual([...yaml.matchAll(/- cron: '([^']+)'\n      timezone: America\/Santiago/g)].map(m=>m[1]),["0 9 * * *","0 17 * * *"]);
+  assert.match(yaml,/group: precios-biobio\n  cancel-in-progress: false/);
+  assert.match(yaml,/github.event.schedule == '0 17 \* \* \*'/);
+});
+test("Dos turnos independientes, sin contar ejecuciones manuales ni otras fechas",()=>{
+  const dia="2026-12-17";
+  const run=(id,hora,turno)=>({id,event:"schedule",created_at:dia+"T"+hora+":00Z",display_title:"Precios web "+turno,conclusion:"success"});
+  const m=run(1,"12:10","09:00"),t=run(2,"20:08","17:00");
+  const manual={...t,id:3,event:"workflow_dispatch"};
+  const diaPrevio={...t,id:4,created_at:"2026-12-17T01:00:00Z"};
+  const turnos=turnosDelDia(dia,[manual,diaPrevio,t,m]);
+  assert.deepEqual(turnos.map(x=>[x.run,x.hora,x.alerta]),[[1,"09:10",false],[2,"17:08",false]]);
+  assert.equal(turnosDelDia(dia,[manual,m],new Date(dia+"T19:00Z"))[1].estado,"Pendiente");
+  assert.equal(turnosDelDia(dia,[manual,m],new Date(dia+"T20:31Z"))[1].alerta,true);
+  assert.equal(turnosDelDia(dia,[{...t,conclusion:"failure"},m])[1].alerta,true);
+  assert.equal(horario(Date.parse("2026-07-17T21:00Z"),17).diferencia,0);
+  assert.equal(horario(Date.parse("2026-12-17T20:31Z"),17).alerta,true);
+});
+test("Las dos lecturas usan la misma clave de Atlas hasta medianoche de Chile",()=>{
+  assert.equal(opcionesDiarias.unique,true);
+  const clave=fecha=>Object.keys(indiceDiario).map(k=>({productoId:"A",alcance:"web",sucursalId:null,dia:diaChile(new Date(fecha))})[k]);
+  assert.deepEqual(clave("2026-12-17T12:00Z"),clave("2026-12-17T20:00Z"));
+  assert.notDeepEqual(clave("2026-12-17T20:00Z"),clave("2026-12-18T03:00Z"));
+});

@@ -1,4 +1,6 @@
 name: Precios de Canasta Biobío
+run-name: >-
+  ${{ github.event_name == 'schedule' && (github.event.schedule == '0 17 * * *' && 'Precios web 17:00' || 'Precios web 09:00') || (inputs.guardar && 'Precios web manual' || 'Verificación de precios web') }}
 on:
   push:
     branches: [main]
@@ -11,6 +13,8 @@ on:
         default: false
   schedule:
     - cron: '0 9 * * *'
+      timezone: America/Santiago
+    - cron: '0 17 * * *'
       timezone: America/Santiago
 
 permissions:
@@ -41,12 +45,15 @@ jobs:
       - run: npm run check
       - name: Verificar horario de Santiago
         if: github.event_name == 'schedule' && matrix.tienda == 'jumbo'
+        env:
+          CRON: ${{ github.event.schedule }}
         run: |
           node --import tsx --input-type=module <<'NODE'
           import {horario} from './src/calidad.ts';
-          const inicio=horario(Date.now());
+          const turno=process.env.CRON==="0 17 * * *"?17:9;
+          const inicio=horario(Date.now(),turno);
           console.log("Hora del control en Chile",inicio.hora);
-          if(inicio.alerta)console.warn("::warning::Ejecución fuera de la ventana de 09:00 a 09:30 en Chile. Revisar hora de creación en el monitor.");
+          if(inicio.alerta)console.warn("::warning::Ejecución fuera del turno de las "+turno+":00 de Chile (30 min de margen). Revisar hora de creación en el monitor.");
           NODE
       - run: google-chrome --version
       - name: Comprobar primera página sin guardar
