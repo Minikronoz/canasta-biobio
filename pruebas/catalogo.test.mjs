@@ -780,3 +780,62 @@ test("Monitor privado rechaza accesos sin credencial, de otros orígenes y de se
   assert.equal(probar(acceso,valido),200);
   assert.equal(probar(sesionPrivada(3598),valido),401);
 });
+
+import expressMonitor from "express";
+import {once as alEvento} from "node:events";
+import {URI} from "otpauth";
+import {crearAcceso,sitioMonitor} from "../src/monitor-claves.ts";
+import {monitorMovil} from "../src/monitor-movil.ts";
+
+test("Monitor móvil: vinculación, rechazo de reutilización, expiración y revocación",async()=>{
+  let ahora=1800000000000;
+  const {config,uri,enlace}=crearAcceso(ahora);
+  let vigente=config;
+  const totp=URI.parse(uri);
+  assert.equal(JSON.stringify(config).includes(totp.secret.base32),false);
+  assert.equal(JSON.stringify(config).includes(enlace),false);
+  const app=expressMonitor();
+  app.set("trust proxy",1);
+  const panel=expressMonitor.Router();
+  panel.get("/datos",(_,res)=>res.json({ok:true}));
+  app.use("/monitor",monitorMovil(async()=>vigente,panel,()=>ahora));
+  const server=app.listen(0,"127.0.0.1");
+  await alEvento(server,"listening");
+  try{
+    const base="http://127.0.0.1:"+server.address().port+"/monitor/";
+    const pedir=(path,cookie="",body,origin=sitioMonitor)=>fetch(base+path,{
+      method:body?"POST":"GET",redirect:"manual",body:JSON.stringify(body),
+      headers:{"Content-Type":"application/json",cookie,origin,"X-Forwarded-Host":"canasta-biobio.onrender.com","X-Forwarded-Proto":"https"}
+    });
+    const codigo=()=>totp.generate({timestamp:ahora});
+    const credenciales=r=>r.headers.getSetCookie().map(c=>c.split(";")[0]);
+    assert.equal((await pedir("datos")).status,401);
+    assert.equal((await pedir("panel.js")).status,401);
+    assert.equal((await pedir("entrar","",{codigo:codigo()})).status,401);
+    assert.equal((await pedir("entrar","",{codigo:codigo(),enlace},"https://example.org")).status,403);
+    const alta=await pedir("entrar","",{codigo:codigo(),enlace});
+    assert.equal(alta.status,204);
+    for(const c of alta.headers.getSetCookie()){
+      for(const bandera of ["Secure","HttpOnly","SameSite=Strict"])assert.ok(c.includes(bandera));
+    }
+    const [equipo,temporal]=credenciales(alta);
+    const ambas=equipo+"; "+temporal;
+    assert.equal((await pedir("datos",temporal)).status,401);
+    assert.equal((await pedir("datos",ambas)).status,200);
+    assert.equal((await pedir("salir",ambas,{})).status,204);
+    assert.equal((await pedir("datos",ambas)).status,401);
+    assert.equal((await pedir("entrar",equipo,{codigo:codigo()})).status,401);
+    ahora+=30000;
+    assert.equal((await pedir("entrar","",{codigo:codigo(),enlace})).status,401);
+    const segunda=await pedir("entrar",equipo,{codigo:codigo()});
+    assert.equal(segunda.status,204);
+    ahora+=901000;
+    assert.equal((await pedir("datos",credenciales(segunda).join("; "))).status,401);
+    const tercera=await pedir("entrar",equipo,{codigo:codigo()});
+    assert.equal(tercera.status,204);
+    vigente=null;
+    assert.equal((await pedir("datos",credenciales(tercera).join("; "))).status,401);
+    vigente=config;
+    assert.equal((await pedir("entrar","",{codigo:codigo(),enlace})).status,401);
+  }finally{server.close()}
+});

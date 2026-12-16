@@ -93,6 +93,14 @@ Para Líder y Tottus, ejecuta `npm run catalogo:local -- lider AAAA-MM-DD` o sus
 
 ## Monitor local de importaciones
 
-Con Chrome instalado y la conexión local de Atlas configurada en el archivo privado `.env`, ejecuta `npm run monitor`. Se abre una ventana temporal de Chrome. Cierra la pestaña al terminar para invalidar la sesión y apagar el monitor. La credencial se crea en memoria en cada inicio y solo se usa en el origen local. El monitor consulta Atlas y la API pública de GitHub en modo lectura. Render no sirve la interfaz ni los datos de monitoreo.
+Con Chrome instalado y la conexión local de Atlas configurada en el archivo privado `.env`, ejecuta `npm run monitor`. Se abre una ventana temporal de Chrome. Cierra la pestaña al terminar para invalidar la sesión y apagar el monitor. La credencial se crea en memoria en cada inicio y solo se usa en el origen local. El monitor consulta Atlas y la API pública de GitHub en modo lectura. El acceso local funciona independientemente de la vinculación móvil.
 
 Para verificar los controles locales con Chrome sin abrir la ventana, ejecuta `npm run monitor -- --verificar` con el monitor cerrado.
+
+## Monitor privado desde el celular
+
+En el PC del propietario, ejecuta `npm run monitor:vincular`. Escanea el primer QR con tu app de autenticación y el segundo con la cámara del celular. Abre el enlace en tu navegador habitual e introduce el código de seis dígitos. No compartas los QR ni guardes capturas. El enlace vence en 15 minutos.
+
+Guarda [el monitor](https://canasta-biobio.onrender.com/monitor/) como favorito. La sesión dura 15 minutos y la cookie de dispositivo se renueva por 90 días al entrar. Cerrar sesión conserva la vinculación. Si borras las cookies, pierdes el celular o vence el enlace inicial, ejecuta `npm run monitor:vincular -- --renovar` para sustituir el acceso anterior y escanea ambos QR nuevos. Para retirar el acceso sin crear otro, usa `npm run monitor:vincular -- --revocar`.
+
+Render lee la configuración cifrada en Atlas. El navegador conserva la clave del dispositivo. Las sesiones, el límite de intentos y el control de reutilización se mantienen en memoria en una sola instancia. Al reiniciar el servicio se cierran las sesiones y se restablecen estos controles. Protege ambos QR incluso después de vincularte, especialmente mientras el enlace siga vigente.

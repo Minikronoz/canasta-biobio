@@ -1,3 +1,23 @@
+const movil=location.pathname.startsWith("/monitor/");
+let expira;
+function bloquear(){
+  document.body.replaceChildren();
+  location.replace("/monitor/entrar");
+}
+if(movil){
+  const salir=document.createElement("button");
+  salir.id="salir";salir.textContent="Cerrar sesión";
+  salir.onclick=async()=>{
+    try{await fetch("/monitor/salir",{method:"POST"})}finally{bloquear()}
+  };
+  document.querySelector("header small").replaceWith(salir);
+  window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)document.body.hidden=true;
+    else if(expira && Date.now()>=expira)bloquear();
+    else document.body.hidden=false;
+  });
+}
 const $=id=>document.getElementById(id);
 const num=n=>n.toLocaleString("es-CL");
 const hora=v=>v?new Date(v).toLocaleTimeString("es-CL",{timeZone:"America/Santiago",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"—";
@@ -53,7 +73,12 @@ function dibujar(){
   $("vista").hidden=false;
 }
 async function consultar(dia){
-  const r=await fetch("/datos"+(dia?"?dia="+dia:""));
+  const r=await fetch("./datos"+(dia?"?dia="+dia:""));
+  if(movil && r.status===401){bloquear();throw Error()}
+  if(movil && !expira && r.ok){
+    expira=Number(r.headers.get("X-Monitor-Vence"));
+    setTimeout(bloquear,Math.max(0,expira-Date.now()));
+  }
   if(!r.ok)throw Error();
   return r.json();
 }
