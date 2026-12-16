@@ -330,3 +330,23 @@ export function paginaDestacada(grupos:Grupo[],tipo:"bajadas"|"ahorros",categori
   const inicio=(pagina-1)*12;
   return {total:lista.length,items:lista.slice(inicio,inicio+12)};
 }
+
+// Solo respuestas públicas sin filtros. La caché pertenece a una única
+// versión del catálogo y nunca incorpora búsquedas, favoritos ni listas.
+export function primerasPaginas(grupos:Grupo[],canales:string){
+  const preparar=(categoria:string,orden:string)=>consultar(grupos,new URLSearchParams({
+    categoria,orden,tiendas:canales,pagina:"1",cobertura:"todos"
+  }));
+  const general=preparar("","comparables");
+  const cervezas=preparar("cervezas","litro");
+  return (q:URLSearchParams)=>{
+    const categoria=q.get("categoria")??"";
+    const orden=q.get("orden")||"comparables";
+    const base=categoria===""&&orden==="comparables"?general:
+      categoria==="cervezas"&&orden==="litro"?cervezas:undefined;
+    if(base && q.get("tiendas")===canales && !q.has("ids") && !q.has("marcas") &&
+      (q.get("pagina")??"1")==="1" && (q.get("cobertura")||"todos")==="todos" &&
+      [...q].every(([k,v])=>!v||["categoria","orden","tiendas","pagina","cobertura"].includes(k)))return base;
+    return consultar(grupos,q);
+  };
+}
