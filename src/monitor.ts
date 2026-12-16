@@ -1,9 +1,10 @@
+import {pasilloCongeladosOFiambres} from "./categorias.js";
 import {caida} from "./calidad.js";
 import {diasAntes} from "./detector.js";
 import {rutasCuenta,rutasAlvi} from "./rutas-web.js";
 
 export const nombres:Record<string,string>={jumbo:"Jumbo",santaisabel:"Santa Isabel",unimarc:"Unimarc",acuenta:"aCuenta",alvi:"Alvi"};
-export const etiquetas:Record<string,string>={despensa:"Despensa",bebidas:"Bebidas",botilleria:"Botillería",lacteos:"Lácteos",yoghurt:"Yogur",carnes:"Carnes",quesos:"Quesos",cecinas:"Cecinas",frutas:"Frutas y verduras",limpieza:"Limpieza",congelados:"Congelados",panaderia:"Panadería",mascotas:"Mascotas",higiene:"Higiene"};
+export const etiquetas:Record<string,string>={despensa:"Despensa",bebidas:"Bebidas",botilleria:"Botillería",lacteos:"Lácteos",yoghurt:"Yogur",carnes:"Carnes",quesos:"Quesos",cecinas:"Cecinas",frutas:"Frutas y verduras",limpieza:"Limpieza",congelados:"Congelados",panaderia:"Panadería",mascotas:"Mascotas",higiene:"Higiene",desayuno:"Desayuno",belleza:"Belleza",mantequillas:"Mantequillas",helados:"Helados",hamburguesas:"Hamburguesas",apanados:"Apanados",pulpas:"Frutas congeladas",cultivadas:"Leches cultivadas",manjar:"Manjar",comidas:"Comidas congeladas",churrascos:"Churrascos",hielo:"Hielo",parrilleros:"Parrilleros",encurtidos:"Encurtidos","snacks":"Dulces y snacks","bebe":"Bebé y juegos","hogar":"Hogar y tecnología","huevos":"Huevos y mantequillas","postres":"Postres","preparados":"Comidas preparadas","vegetales":"Alternativas vegetales","refrigerados":"Refrigerados"};
 export type Lote={dia:string;cadena:string;categoria:string;hora:number;total:number;precio:number;agotados:number};
 export type Tarea={cadena:string;inicio:number;segundos:number|null;estado:string;fallos:string[];run:number};
 export function origen(fuente:string,categoria:string){
@@ -17,6 +18,7 @@ export function origen(fuente:string,categoria:string){
     const prefijo=cadena==="acuenta"?"/ca/":"/category/";
     categoria=Object.keys(mapa).find(k=>ruta===prefijo+mapa[k]![1])??categoria;
   }else if(ruta.endsWith("/yoghurt"))categoria="yoghurt";
+  if(cadena==="jumbo"||cadena==="santaisabel")categoria=pasilloCongeladosOFiambres(ruta)??categoria;
   return {cadena,categoria};
 }
 

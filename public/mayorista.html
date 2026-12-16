@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compras al por mayor en Alvi · Canasta Biobío</title><meta name="description" content="Compara precios de socio por cantidad y calcula el costo por kilo, litro o unidad de tu compra mensual en Alvi.">
+<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/mayorista.css"><script defer src="/mayorista.js"></script></head>
+<body><header><nav><a href="/" class="logo"><img src="/icon.svg" alt="" width="34" height="34">Canasta Biobío</a><a href="/?catalogo=1">Catálogo</a><button id="abrir">Mi cálculo · 0</button></nav></header>
+<main>
+<section class="hero"><div><span class="eyebrow">ALVI &nbsp; / &nbsp; PRECIOS WEB DE SOCIO</span><h1>Compras al por mayor</h1>
+<p>Elige cuántos envases llevarías. Compara el costo por medida y descubre cuánto ahorras por cantidad frente a comprar lo mismo al precio de socio de una unidad.</p></div>
+<aside><strong>Para planificar el mes</strong><p>Los tramos se aplican por producto. Requieren ser socio Alvi. Confirma vigencia y stock en la tienda.</p><a href="/?catalogo=1&tiendas=alvi-web">Ver precios regulares →</a></aside></section>
+<form id="filtros">
+<label>Producto o marca<input id="buscar" type="search" maxlength="100" placeholder="Arroz, aceite, detergente…"></label>
+<label>Categoría<select id="categoria"><option value="">Todas</option></select></label>
+<label>Comparar por<select id="unidad"><option value="">Todas las medidas</option><option value="kg">Kilo</option><option value="L">Litro</option><option value="un">Unidad interior</option></select></label>
+<label>Mínimo exigido<select id="maximo"><option value="">Cualquiera</option><option value="2">Hasta 2 envases</option><option value="3">Hasta 3 envases</option><option value="6">Hasta 6 envases</option><option value="12">Hasta 12 envases</option></select></label>
+<label>Orden<select id="orden"><option value="">Nombre</option><option value="medida" disabled>Menor precio por medida</option><option value="total">Menor gasto mínimo</option><option value="ahorro">Mayor ahorro al mínimo</option></select></label>
+</form>
+<div class="barra"><p id="estado" role="status">Consultando precios de hoy…</p><button id="limpiar">Limpiar filtros</button></div>
+<div id="lista"></div><div class="paginas"><button id="antes">← Anterior</button><span id="pagina"></span><button id="siguiente">Siguiente →</button></div>
+<p class="nota">Simulación en pesos chilenos, sin despacho. Se muestran solo tramos verificados hoy con ahorro por volumen. Los formatos ambiguos se comparan solo por envase.</p>
+</main>
+<dialog id="resumen" aria-labelledby="titulo"><div class="barra"><h2 id="titulo">Mi cálculo mensual</h2><button id="cerrar" aria-label="Cerrar">×</button></div><p>Cálculo aparte de tus listas regulares. Se guarda en este navegador.</p><div id="lineas"></div><div id="totales" role="status"></div><button id="volver">Seguir comparando</button></dialog>
+</body></html>

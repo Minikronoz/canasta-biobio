@@ -82,7 +82,7 @@ function dibujar(d){
   }
   agregar();mas.onclick=agregar;
   const ruta=d.categoria==="refrescos"?"bebidas":d.categoria;
-  elemento("ir-categoria").href=["despensa","botilleria","frutas","panaderia","higiene","mascotas"].includes(ruta)?"/?catalogo=1&categoria="+ruta:"/"+ruta;
+  elemento("ir-categoria").href=["despensa","botilleria","frutas","panaderia","higiene","mascotas","snacks","bebe","hogar","huevos","postres","preparados","vegetales","refrigerados"].includes(ruta)?"/?catalogo=1&categoria="+ruta:"/"+ruta;
   resumen.hidden=false;
 }
 async function cargar(inicial=false){

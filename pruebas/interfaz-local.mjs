@@ -14,6 +14,21 @@ try {
     await pagina.waitForSelector(selector);
     assert.ok(await pagina.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),ruta);
   }
+  await abrir("/mayorista","#lista article, #estado");
+  await pagina.waitForFunction(()=>!document.querySelector("#estado").textContent.startsWith("Consultando"));
+  assert.doesNotMatch(await pagina.innerText("#estado"),/No pudimos/);
+  const ficha=pagina.locator("#lista article").first();
+  if(await ficha.count()){
+    await ficha.getByText("+",{exact:true}).click();
+    const monto=(await ficha.locator(".costo strong").innerText()).split(" ")[0];
+    await ficha.locator(".agregar").click();
+    await pagina.reload({waitUntil:"domcontentloaded"});
+    await pagina.click("#abrir");
+    await pagina.waitForSelector("#lineas .linea");
+    assert.equal(await pagina.innerText("#totales strong"),"Total "+monto);
+    await pagina.click("#lineas button");
+    await pagina.click("#cerrar");
+  }
   await abrir("/sucursales.html",".canal");
   const canales=await pagina.locator(".canal").evaluateAll(nodos=>nodos.map(n=>({
     url:n.querySelector("a").href, total:n.querySelector("p").textContent.split(" ")[0]

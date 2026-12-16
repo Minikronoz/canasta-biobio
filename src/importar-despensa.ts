@@ -13,7 +13,8 @@ const webGeneral = modo === "--jumbo-web" || modo === "--santaisabel-web";
 const cadena = santaIsabel ? "santa-isabel" : "jumbo";
 const dominio = santaIsabel ? "https://www.santaisabel.cl" : "https://www.jumbo.cl";
 const seccion=categoriaDe(process.argv);
-const categoria=seccion==="yoghurt"?"lacteos":seccion;
+const destinoPasillo:Record<string,string>={yoghurt:"lacteos",mantequillas:"lacteos",cultivadas:"lacteos",manjar:"postres",helados:"congelados",hamburguesas:"congelados",apanados:"congelados",pulpas:"congelados",comidas:"congelados",churrascos:"congelados",hielo:"congelados",parrilleros:"cecinas",encurtidos:"despensa"};
+const categoria=destinoPasillo[seccion]??seccion;
 const fuente = dominio+"/"+ruta(cadena,seccion);
 const nombreLocal = webGeneral ? cadena+" web general" : santaIsabel ? "Santa Isabel Collao" : "Jumbo Hualpén";
 const precioCLP = z.union([z.number(), z.string().regex(/^\d+$/)])
@@ -124,7 +125,7 @@ function leerPagina(html: string, regional: boolean) {
         tarjetas.set(new URL(enlace, fuente).href, { precio: precio ? Number(precio) : null, stock });
       }
       for (const item of items) {
-        const tarjeta = tarjetas.get(item.url);
+        const tarjeta = tarjetas.get(new URL(item.url, fuente).href);
         const estado = item.offers?.availability?.split("/").pop();
         if (!tarjeta || tarjeta.precio !== (item.offers?.price ?? null)
           || estado !== (tarjeta.stock ? "InStock" : "OutOfStock")) {
@@ -133,7 +134,7 @@ function leerPagina(html: string, regional: boolean) {
       }
       console.log(nombreLocal + ": precios y disponibilidad contrastados en", items.length, "tarjetas.");
     }
-    return items.map(item => ({ ...item, precioLitroPublicado: referencias.get(item.url) ?? null }));
+    return items.map(item => ({ ...item, precioLitroPublicado: referencias.get(new URL(item.url, fuente).href) ?? null }));
   }
   throw new Error("El sitio no entregó el listado de productos esperado.");
 }

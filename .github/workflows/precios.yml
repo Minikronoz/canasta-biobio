@@ -4,7 +4,7 @@ run-name: >-
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/guardar-despensa.ts', 'src/calidad.ts', 'src/completar-marcas.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/acceso.ts']
+    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/guardar-despensa.ts', 'src/calidad.ts', 'src/completar-marcas.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/mayorista.ts', 'src/categorias.ts', 'src/acceso.ts']
   workflow_dispatch:
     inputs:
       guardar:
@@ -136,9 +136,11 @@ jobs:
           # para que en el mismo día prevalezca su categoría histórica.
           categorias=(frutas panaderia mascotas despensa lacteos carnes bebidas limpieza congelados quesos cecinas)
           case "${{ matrix.tienda }}" in
-            jumbo|santaisabel) categorias=(yoghurt "${categorias[@]}") ;;
-            acuenta) categorias=(despensa bebidas botilleria limpieza congelados carnes lacteos yoghurt quesos cecinas frutas panaderia mascotas higiene) ;;
-            alvi) categorias=(lacteos yoghurt quesos cecinas despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
+            jumbo) categorias=(snacks bebe higiene hogar huevos mantequillas helados postres hamburguesas apanados pulpas cultivadas manjar comidas churrascos vegetales hielo parrilleros encurtidos yoghurt "${categorias[@]}") ;;
+            unimarc) categorias=(vegetales snacks higiene bebe hogar preparados "${categorias[@]}") ;;
+            santaisabel) categorias=(snacks higiene bebe hogar preparados huevos mantequillas helados postres hamburguesas apanados pulpas cultivadas manjar comidas churrascos vegetales hielo parrilleros encurtidos yoghurt "${categorias[@]}") ;;
+            acuenta) categorias=(snacks desayuno bebe belleza hogar huevos postres preparados despensa bebidas botilleria limpieza congelados carnes lacteos yoghurt quesos cecinas frutas panaderia mascotas higiene) ;;
+            alvi) categorias=(snacks bebe hogar refrigerados lacteos yoghurt quesos cecinas despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
           esac
           echo "### ${{ matrix.tienda }} · precios web" >> "$GITHUB_STEP_SUMMARY"
           fallos=0

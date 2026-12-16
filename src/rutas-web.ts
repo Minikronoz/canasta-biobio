@@ -1,4 +1,12 @@
 export const rutasCuenta:Record<string,[string,string]>={
+  snacks:["snacks","papas-fritas-y-picoteo/51"],
+  desayuno:["snacks","desayuno-y-dulces/44"],
+  bebe:["bebe","mundo-bebe/09"],
+  belleza:["higiene","belleza/99"],
+  hogar:["hogar","hogar-entretencion-y-tecnologia/47"],
+  huevos:["huevos","frescos-y-lacteos/huevos-y-mantequillas/07/0702"],
+  postres:["postres","frescos-y-lacteos/postres/07/0706"],
+  preparados:["preparados","frescos-y-lacteos/platos-preparados/07/0709"],
   despensa:["despensa","despensa/05"],
   bebidas:["bebidas","bebidas-aguas-y-jugos/02"],
   botilleria:["bebidas","la-boti/80"],
@@ -15,6 +23,10 @@ export const rutasCuenta:Record<string,[string,string]>={
   higiene:["higiene","higiene-y-cuidado-personal/98"]
 };
 export const rutasAlvi:Record<string,[string,string]>={
+  snacks:["snacks","confiteria-y-snacks"],
+  bebe:["bebe","mundo-bebe"],
+  hogar:["hogar","hogar"],
+  refrigerados:["refrigerados","lacteos-refrigerados-y-huevos"],
   despensa:["despensa","abarrotes"],
   lacteos:["lacteos","lacteos-refrigerados-y-huevos/leches-liquidas"],
   yoghurt:["lacteos","lacteos-refrigerados-y-huevos/yoghurt"],

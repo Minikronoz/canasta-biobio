@@ -1,9 +1,11 @@
+import type {Mayorista} from "./mayorista.js";
 import {caida} from "./calidad.js";
 import {diasAntes} from "./detector.js";
 import {diaChile,indiceDiario,opcionesDiarias} from "./dia.js";
 import { MongoClient, ObjectId } from "mongodb";
 
 interface Item {
+  mayorista?:Mayorista|null;
   url: string;
   name: string;
   brand?: { name: string } | null | undefined;
@@ -54,6 +56,7 @@ export async function guardarDespensa(uri: string, cadena: string, contexto: { a
         const estado = item.offers?.availability?.split("/").pop();
         const filter={productoId,...contexto,dia:diaChile(item.observadoEn)};
         const datos={
+          ...(cadena==="alvi"?{mayorista:item.mayorista??null}:{}),
           ejecucionId, categoria, fuente: item.fuente, pagina: item.pagina,
           precioLitroPublicado: item.precioLitroPublicado, precioCLP: item.offers?.price ?? null, moneda: "CLP",
           disponibilidad: estado === "InStock" ? "disponible" : estado === "OutOfStock" ? "agotado" : "desconocida",

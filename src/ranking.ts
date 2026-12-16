@@ -6,7 +6,7 @@ export const categoriasRanking={
   despensa:"Despensa",refrescos:"Bebidas",cervezas:"Cervezas",lacteos:"Lácteos",
   quesos:"Quesos",cecinas:"Cecinas",carnes:"Carnes",limpieza:"Limpieza",
   congelados:"Congelados",botilleria:"Botillería",frutas:"Frutas y verduras",
-  panaderia:"Panadería",higiene:"Higiene",mascotas:"Mascotas"
+  panaderia:"Panadería",higiene:"Higiene",mascotas:"Mascotas","snacks":"Dulces y snacks","bebe":"Bebé y juegos","hogar":"Hogar y tecnología","huevos":"Huevos y mantequillas","postres":"Postres","preparados":"Comidas preparadas","vegetales":"Alternativas vegetales","refrigerados":"Refrigerados"
 };
 export const cadenasRanking=tiendas.filter(([o])=>["jumbo-web","santa-isabel-web","unimarc-web","acuenta-web","alvi-web"].includes(o));
 export const minimoRanking=5;

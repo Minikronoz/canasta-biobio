@@ -1,3 +1,4 @@
+import {ofertaVolumen,paginaMayorista,type Mayorista,type Escala} from "./mayorista.js";
 import {edadPrecio} from "./calidad.js";
 import {monitorMovil} from "./monitor-movil.js";
 import {panelPrivado} from "./monitor-datos.js";
@@ -94,15 +95,23 @@ async function cargar(){
   const desde=diasAntes(hoy,13);
   const inicioSerie=diasAntes(hoy,32);
   const filtro={alcance:"web",sucursalId:null};
-  const lote=await cliente.db("canasta_biobio").collection("observaciones").aggregate<Oferta & {serie:Lectura[];minimo:number|null;cadena:string;precioLitroPublicado:number|null}>([
-      { $match: filtro },
+  const db=cliente.db("canasta_biobio");
+  // Partir por producto mantiene juntos todos sus días y acota la memoria de $group en Atlas.
+  const ids=await db.collection("productos").find({},{projection:{_id:1},sort:{_id:1},batchSize:10000}).toArray();
+  type Registro=Oferta & {mayorista?:Mayorista;serie:Lectura[];minimo:number|null;cadena:string;precioLitroPublicado:number|null};
+  const lote:Registro[]=[];
+  async function leer(inicio:number,fin:number):Promise<void>{
+    const productoId={$gte:ids[inicio]!._id,$lte:ids[fin-1]!._id};
+    try{
+      const filas=await db.collection("observaciones").aggregate<Registro>([
+      { $match: {...filtro,productoId} },
       // Consolidar primero los días chilenos con más de una lectura anterior al índice diario.
       { $project: { productoId:1, fecha:fechaLocal, dia:1, observadoEn:1, categoria:1,
-          precioCLP:1, precioLitroPublicado:1, disponibilidad:1 } },
+          precioCLP:1, mayorista:1, precioLitroPublicado:1, disponibilidad:1 } },
       // Mantener los días antiguos para calcular el mínimo de todo el historial.
       { $group: { _id: {producto:"$productoId",dia:"$fecha"}, obs: { $top: {
           sortBy:{fecha:-1,dia:-1,observadoEn:-1,_id:-1},
-          output:{dia:"$fecha",categoria:"$categoria",precioCLP:"$precioCLP",
+          output:{dia:"$fecha",mayorista:"$mayorista",categoria:"$categoria",precioCLP:"$precioCLP",
             precioLitroPublicado:"$precioLitroPublicado",disponibilidad:"$disponibilidad"}
       } } } },
       // Primera lectura con stock de los últimos 14 días y última lectura, incluso si se agotó.
@@ -120,15 +129,34 @@ async function cargar(){
       { $lookup: { from: "productos", localField: "_id", foreignField: "_id", as: "producto" } },
       { $unwind: "$producto" },
 
-      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", serie:1, minimo:1, categoria:{$ifNull:["$obs.categoria","despensa"]}, nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
+      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", serie:1, minimo:1, categoria:{$ifNull:["$obs.categoria","despensa"]}, mayorista:"$obs.mayorista", nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
         anterior: {$cond:[{$eq:["$previo.disponibilidad","disponible"]},
           {dia:"$previo.dia",precio:"$previo.precioCLP"},null]},
         precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
 
-    ]).toArray();
+      ],{batchSize:3000}).toArray();
+      for(const fila of filas)lote.push(fila);
+    }catch(e){
+      if(!(e instanceof MongoError&&e.code===292)||fin-inicio<2)throw e;
+      const medio=Math.floor((inicio+fin)/2);
+      await leer(inicio,medio);
+      await leer(medio,fin);
+    }
+  }
+  const tamano=9000;
+  async function cargarBloques(inicio:number){
+    for(let i=inicio;i<ids.length;i+=2*tamano)await leer(i,Math.min(ids.length,i+tamano));
+  }
+  await Promise.all([cargarBloques(0),cargarBloques(tamano)]);
   const porOrigen=new Map<string,Oferta[]>();
-  lote.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es") || a.url.localeCompare(b.url));
-  for(const {minimo,serie,...p} of lote){
+  const comparar=new Intl.Collator("es").compare;
+  lote.sort((a,b)=>comparar(a.nombre,b.nombre) || a.url.localeCompare(b.url));
+  const volumen:Escala[]=[];
+  for(const {minimo,serie,mayorista,...p} of lote){
+    if(p.cadena==="alvi"&&mayorista&&p.disponibilidad==="disponible"&&p.precio&&p.observadoEn===hoy){
+      const oferta=ofertaVolumen({...p,precio:p.precio,mayorista});
+      if(oferta)volumen.push(oferta);
+    }
     if(p.observadoEn===hoy && p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
     const origen=p.cadena+"-web";
     const antiguedad=edadPrecio(hoy,p.observadoEn);
@@ -152,7 +180,7 @@ async function cargar(){
     .map(({ofertas,completas,diferencia})=>({completas,diferencia,visibles:ofertas.map(Boolean)}));
   const activas=tiendas.filter(([o])=>porOrigen.has(o));
   const pagina=primerasPaginas(grupos,activas.map(t=>t[0]).join(","));
-  return {pagina,canalesSeccion,oportunidades,portada:destacados(grupos),porOrigen,grupos,muestra,activas,
+  return {volumen,pagina,canalesSeccion,oportunidades,portada:destacados(grupos),porOrigen,grupos,muestra,activas,
     categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
 }
 // Después de un periodo sin visitas, servir la última lectura mientras se
@@ -172,7 +200,7 @@ const crearCache=()=>cacheRenovable(async()=>{
   const nueva=await versionWeb();
   if(anterior && nueva===version && Date.now()-ultimaCarga<3600_000)return anterior;
   const d=await cargar();
-  // Preparar el índice una sola vez para las 14 categorías.
+  // Preparar el índice una sola vez para todas las categorías.
   ranking(d.grupos,diaChile(new Date()),"despensa");
   anterior=d;
   version=nueva;
@@ -186,6 +214,14 @@ function datos(){
   if(hoy!==diaCache){leerCache=crearCache();diaCache=hoy}
   return leerCache();
 }
+app.get("/mayorista",(_req,res)=>res.sendFile(fileURLToPath(new URL("../public/mayorista.html",import.meta.url))));
+app.get("/api/mayorista",async(req,res)=>{
+  try{
+    const {volumen}=await datos();
+    const filtros=new URLSearchParams(req.url.split("?")[1]);
+    res.json(paginaMayorista(volumen,filtros,diaChile(new Date())));
+  }catch(error){registrarError(error);res.sendStatus(503)}
+});
 app.get("/api/portada",async(_req,res)=>{
   try{
     const {oportunidades,portada,activas,categorias,muestra}=await datos();
@@ -315,7 +351,7 @@ app.get("/catalogo.html",(req,res)=>{
 const sitio="https://canasta-biobio.onrender.com";
 app.get("/robots.txt",(_req,res)=>res.type("text").send("User-agent: *\nAllow: /\nDisallow: /monitor/\nDisallow: /api/\nSitemap: "+sitio+"/sitemap.xml\n"));
 app.get("/sitemap.xml",(_req,res)=>{
-  const rutas=["/","/?catalogo=1","/sucursales.html","/ranking.html","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
+  const rutas=["/","/?catalogo=1","/sucursales.html","/ranking.html","/mayorista","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
   res.type("application/xml").send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rutas.map(r=>"<url><loc>"+sitio+r+"</loc></url>").join("")+"</urlset>");
 });
 // Render solo puede leer la configuración cifrada. No expone altas ni cambios.
