@@ -244,7 +244,7 @@ function dibujarPlan(lineas, canales) {
   const salida = el("resultado-plan");
   const abierto = salida.querySelector("details")?.open;
   salida.replaceChildren();
-  el("alcance-plan").textContent = "Precios web de todos los supermercados. La disponibilidad puede variar en tienda.";
+  el("alcance-plan").textContent = "Solo sumamos precios web de hoy. Los anteriores se muestran como referencia en el catálogo.";
   const limite = el("plan-limite").value === "todas" ? canales.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);

@@ -1,3 +1,5 @@
+import {caida} from "./calidad.js";
+import {diasAntes} from "./detector.js";
 import {diaChile,indiceDiario,opcionesDiarias} from "./dia.js";
 import { MongoClient, ObjectId } from "mongodb";
 
@@ -20,12 +22,26 @@ export async function guardarDespensa(uri: string, cadena: string, contexto: { a
     const db = cliente.db("canasta_biobio");
     const productos = db.collection("productos");
     const observaciones = db.collection("observaciones");
+    if(contexto.alcance==="web" && items.length && process.env["CONTROL_COBERTURA"]){
+      const primer=items[0]!;
+      const ayer=diasAntes(diaChile(primer.observadoEn),1);
+      // Separar rutas que comparten categoría, como leches y yogur.
+      const url=new URL(primer.fuente);
+      const prefijo=(url.origin+url.pathname.replace(/\/$/,"")).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+      const previo=await observaciones.countDocuments({...contexto,dia:ayer,categoria,
+        fuente:new RegExp("^"+prefijo+"/?(?:\\?|$)")},{maxTimeMS:15000});
+      if(caida(items.length,previo)){
+        const detalle="Cobertura de "+url.pathname+" bajó de "+previo+" a "+items.length;
+        if(process.env["CONTROL_COBERTURA"]!=="final")throw Error(detalle+". Repetir lectura antes de guardar.");
+        console.warn("::warning::"+detalle+" tras repetir. Se conservan solo lecturas verificadas.");
+      }
+    }
     await observaciones.createIndex(indiceDiario,opcionesDiarias);
     await cliente.withSession(session => session.withTransaction(async () => {
       await productos.bulkWrite(items.map(item => ({
         updateOne: {
           filter: { cadena, url: item.url },
-          update: { $set: { nombre: item.name, marca: item.brand?.name ?? null, imagen: item.image ?? null } },
+          update: { $set: { nombre: item.name, ...(item.brand?.name?.trim()?{marca:item.brand.name.trim()}:{}), imagen: item.image ?? null } },
           upsert: true,
         },
       })), { session });

@@ -1,3 +1,4 @@
+import {edadPrecio} from "./calidad.js";
 import {monitorMovil} from "./monitor-movil.js";
 import {panelPrivado} from "./monitor-datos.js";
 import type {Configuracion} from "./monitor-claves.js";
@@ -128,9 +129,10 @@ async function cargar(){
   const porOrigen=new Map<string,Oferta[]>();
   lote.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es") || a.url.localeCompare(b.url));
   for(const {minimo,serie,...p} of lote){
-    if(p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
+    if(p.observadoEn===hoy && p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
     const origen=p.cadena+"-web";
-    const fila={...p, disponibilidad:p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
+    const antiguedad=edadPrecio(hoy,p.observadoEn);
+    const fila={...p,antiguedad, disponibilidad:p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
       precioLitro:p["precioLitroPublicado"]??calcularPrecioLitro(p["nombre"],p["precio"])};
     if(!porOrigen.has(origen))porOrigen.set(origen,[]);
     porOrigen.get(origen)!.push(fila);
@@ -166,7 +168,7 @@ async function versionWeb(){
 }
 let anterior:Awaited<ReturnType<typeof cargar>>|undefined;
 let version="",ultimaCarga=0;
-const datos=cacheRenovable(async()=>{
+const crearCache=()=>cacheRenovable(async()=>{
   const nueva=await versionWeb();
   if(anterior && nueva===version && Date.now()-ultimaCarga<3600_000)return anterior;
   const d=await cargar();
@@ -177,6 +179,13 @@ const datos=cacheRenovable(async()=>{
   ultimaCarga=Date.now();
   return d;
 },240_000,900_000);
+// Una instantánea del día anterior no puede seguir recomendando ahorros.
+let diaCache="",leerCache=crearCache();
+function datos(){
+  const hoy=diaChile(new Date());
+  if(hoy!==diaCache){leerCache=crearCache();diaCache=hoy}
+  return leerCache();
+}
 app.get("/api/portada",async(_req,res)=>{
   try{
     const {oportunidades,portada,activas,categorias,muestra}=await datos();

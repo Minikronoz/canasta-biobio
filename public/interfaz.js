@@ -126,7 +126,7 @@ function accesosTiendas(activas){
 }
 async function resumenBasicos(){
   const {fechas,basicos,tiendas}=await (await fetch("/api/referencia?canasta=universal")).json();
-  const dia=fechas[0];
+  const dia=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
   const totales=[];
   for(const t of tiendas){
     const precios=new Map(t.precios.filter(p=>p.dia===dia&&p.precio>0).map(p=>[p.item,p.precio]));

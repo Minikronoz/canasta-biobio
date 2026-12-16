@@ -44,8 +44,8 @@ async function cargarDirectorio(){
       progreso.value=c.delDia;
       progreso.setAttribute("aria-label","Precios actualizados hoy en "+nombre);
       const faltan=c.conPrecio-c.delDia;
-      zona.append(crear("p",cantidad(c.conPrecio)+" productos con precio"),progreso,
-        crear("small",cantidad(c.delDia)+" actualizados hoy"+(faltan?" · "+cantidad(faltan)+" de días anteriores":"")),estado,ver);
+      zona.append(crear("p",cantidad(c.delDia)+" productos con precio de hoy"),progreso,
+        crear("small",cantidad(c.conPrecio)+" con precio registrado"+(faltan?" · "+cantidad(faltan)+" de días anteriores":"")),estado,ver);
       const detalle=crear("details");
       const nombres={despensa:"Despensa",bebidas:"Bebidas y botillería",frutas:"Frutas y verduras",panaderia:"Panadería",lacteos:"Lácteos",refrescos:"Bebidas",botilleria:"Botillería",higiene:"Higiene personal"};
       const filas=Object.entries(c.cobertura??{}).sort(([a],[b])=>a.localeCompare(b,"es"));

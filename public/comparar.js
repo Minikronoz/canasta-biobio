@@ -68,7 +68,14 @@ let origenes=[], tiendas=[], pagina=1;
 const moneda = new Intl.NumberFormat("es-CL", {style:"currency", currency:"CLP"});
 const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"medium",timeZone:"UTC"});
 
-const disponible = p => (p?.disponibilidad === "disponible" || p?.disponibilidad === "publicado") && Number.isFinite(p.precio);
+const publicadoConPrecio = p => (p?.disponibilidad === "disponible" || p?.disponibilidad === "publicado") && Number.isFinite(p.precio);
+const disponible=p=>publicadoConPrecio(p)&&(p.antiguedad??0)===0;
+function vigencia(p){
+  const n=p.antiguedad;
+  if(n===0)return "Hoy";
+  if(n===1)return "Ayer";
+  return n>1?"Hace "+n+" días":fechaBreve(p.observadoEn);
+}
 function etiquetaFormato(clave) {
   const [unidad, valor, ml] = clave.split(":");
   if(unidad==="envase")return (valor==="1"?"Individual":valor+" ×")+" "+ml+" ml";
@@ -154,10 +161,17 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const empatadas=comprables.filter(o=>o.p.precio===comprables[0].p.precio);
   const mejor=empatadas.sort((a,b)=>(a.p.detector?.variacion??Infinity)-(b.p.detector?.variacion??Infinity))[0];
   const indicador=mejor && indicadorPrecio(mejor.p);
-  datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : "Sin precio"));
+  const anterior=presentes.filter(o=>publicadoConPrecio(o.p)&&o.p.antiguedad>0)
+    .sort((a,b)=>a.p.antiguedad-b.p.antiguedad)[0];
+  datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : anterior?"Sin precio de hoy":"Sin precio"));
+  if(!mejor&&anterior){
+    const nota=nodo("small",vigencia(anterior.p)+" · "+moneda.format(anterior.p.precio)+" en "+tiendas[anterior.i]);
+    nota.className="precio-anterior";
+    datos.append(nota);
+  }
   if(mejor){
     const lugar=empatadas.length>1 && empatadas.every(o=>o.p.observadoEn===mejor.p.observadoEn)?empatadas.length+" tiendas":tiendas[mejor.i];
-    datos.append(nodo("small",lugar+" · "+fechaBreve(mejor.p.observadoEn)));
+    datos.append(nodo("small",lugar+" · "+vigencia(mejor.p)));
   }
   if(indicador)datos.append(indicador);
   if((mejor?.p.precioKilo || mejor?.p.precioUnidad)){
@@ -198,7 +212,7 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
 
   const paraDetalle=seleccionadas?completas.map((p,i)=>({p,i})).filter(o=>o.p && seleccionadas.has(origenes[o.i])):presentes;
-  const cantidad=paraDetalle.length;
+  const cantidad=paraDetalle.filter(o=>disponible(o.p)).length;
   const comparar=nodo("button",cantidad>1?"Comparar ("+cantidad+")":"Ver detalle");
   comparar.setAttribute("aria-haspopup","dialog");
   comparar.setAttribute("aria-label",comparar.textContent+" · "+producto.nombre);
@@ -272,10 +286,15 @@ function abrirDetalle(producto,presentes){
       seccion.append(nodo("strong",precios.at(-1).p.precio===p.precio?"Mismo precio":"Menor precio"));
     }
     nombre.href=p.url; nombre.target="_blank"; nombre.rel="noopener";
-    fila.append(nombre,nodo("b",disponible(p)?moneda.format(p.precio):p.disponibilidad==="agotado"?"Agotado":"Sin precio"));
+    fila.append(nombre,nodo("b",publicadoConPrecio(p)?moneda.format(p.precio):p.disponibilidad==="agotado"?"Agotado":"Sin precio"));
     const unidad=p.precioKilo?"kg":p.precioLitro?"litro":p.precioUnidad?"unidad":"";
     const medida=disponible(p)&&unidad?moneda.format(p.precioKilo||p.precioLitro||p.precioUnidad)+" / "+unidad+" · ":"";
-    seccion.append(fila,nodo("small",medida+fechaBreve(p.observadoEn)));
+    const fecha=nodo("small",medida+vigencia(p)+" · "+fechaBreve(p.observadoEn));
+    if(p.antiguedad>0){
+      fecha.className="precio-anterior";
+      fecha.append(" · Solo referencia");
+    }
+    seccion.append(fila,fecha);
     const indicador=indicadorPrecio(p,true);
     if(indicador){
       const mas=nodo("details");
@@ -409,8 +428,8 @@ function destacado({p,i,dia,referencia,diferencia,otra,alternativa}){
   imagen.onerror=()=>{imagen.hidden=true};
   const info=nodo("span"), valores=nodo("span");
   const baja=otra===undefined;
-  const origen=baja?tiendas[i]+" · "+fechaBreve(dia)+" → "+fechaBreve(p.observadoEn):
-    tiendas[i]+" vs. "+tiendas[otra]+" · "+fechaBreve(dia);
+  const origen=baja?tiendas[i]+" · "+fechaBreve(dia)+" → "+vigencia(p):
+    tiendas[i]+" vs. "+tiendas[otra]+" · "+vigencia(p);
   info.append(nodo("strong",p.nombre),nodo("small",origen));
   const precios=nodo("span");
   precios.append(nodo("b",moneda.format(p.precio)),nodo(baja?"s":"span",moneda.format(referencia)));
