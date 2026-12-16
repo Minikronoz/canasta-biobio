@@ -1,11 +1,11 @@
-import {createCipheriv,createDecipheriv,randomBytes} from "node:crypto";
+import {createCipheriv,createDecipheriv,randomBytes,pbkdf2} from "node:crypto";
 import {Secret,TOTP} from "otpauth";
 
 export const sitioMonitor="https://canasta-biobio.onrender.com";
 export const nuevaClave=()=>randomBytes(32).toString("base64url");
 export const esClave=(s:unknown):s is string=>typeof s==="string"&&/^[A-Za-z0-9_-]{43}$/.test(s);
 type Sobre={iv:string;datos:string;tag:string};
-export type Configuracion={_id:string;version:string;vence:number;dispositivo:Sobre;semilla:Sobre};
+export type Configuracion={_id:string;version:string;sal:string;semilla:Sobre};
 
 function cifrar(clave:string,texto:string):Sobre{
   const iv=randomBytes(12);
@@ -21,19 +21,27 @@ function abrir(clave:string,s:Sobre){
 function reloj(secret:Secret){
   return new TOTP({issuer:"Canasta Biobío",label:"Monitor privado",secret,digits:6,period:30,algorithm:"SHA1"});
 }
-export function crearAcceso(ahora=Date.now()){
-  const enlace=nuevaClave(),dispositivo=nuevaClave(),secret=new Secret({size:20});
-  const config:Configuracion={_id:"propietario",version:nuevaClave(),vence:ahora+900000,
-    dispositivo:cifrar(enlace,dispositivo),semilla:cifrar(dispositivo,secret.base32)};
-  return {config,enlace,uri:reloj(secret).toString()};
+function derivar(password:string,sal:string){
+  return new Promise<string>((resolve,reject)=>{
+    pbkdf2(password.normalize("NFC"),Buffer.from(sal,"base64url"),600000,32,"sha256",
+      (err,key)=>err?reject(err):resolve(key.toString("base64url")));
+  });
 }
-export function desbloquear(config:Configuracion,dispositivo:string,enlace:string,ahora:number){
-  try{
-    if(enlace){
-      if(ahora>=config.vence||!esClave(enlace))return;
-      dispositivo=abrir(enlace,config.dispositivo);
-    }
-    if(!esClave(dispositivo))return;
-    return {dispositivo,totp:reloj(Secret.fromBase32(abrir(dispositivo,config.semilla)))};
-  }catch{return}
+export function claveValida(password:unknown):password is string{
+  return typeof password==="string" && password.length<=128 && [...password.normalize("NFC").trim()].length>=15;
+}
+export function nuevoAutenticador(){
+  return reloj(new Secret({size:20}));
+}
+export async function crearAcceso(password:string,totp=nuevoAutenticador()){
+  if(!claveValida(password))throw Error("Contraseña inválida");
+  const sal=nuevaClave();
+  const config:Configuracion={_id:"propietario",version:nuevaClave(),sal,
+    semilla:cifrar(await derivar(password,sal),totp.secret.base32)};
+  return {config,uri:totp.toString()};
+}
+export async function desbloquear(config:Configuracion,password:string){
+  if(!esClave(config.sal)||!claveValida(password))return;
+  const clave=await derivar(password,config.sal);
+  try{return reloj(Secret.fromBase32(abrir(clave,config.semilla)))}catch{return}
 }

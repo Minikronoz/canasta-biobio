@@ -787,13 +787,14 @@ import {URI} from "otpauth";
 import {crearAcceso,sitioMonitor} from "../src/monitor-claves.ts";
 import {monitorMovil} from "../src/monitor-movil.ts";
 
-test("Monitor móvil: vinculación, rechazo de reutilización, expiración y revocación",async()=>{
+test("Monitor privado: dos factores y sesiones independientes, rechazo de reutilización, expiración y revocación",async()=>{
   let ahora=1800000000000;
-  const {config,uri,enlace}=crearAcceso(ahora);
+  const password="prueba de dos factores";
+  const {config,uri}=await crearAcceso(password);
   let vigente=config;
   const totp=URI.parse(uri);
   assert.equal(JSON.stringify(config).includes(totp.secret.base32),false);
-  assert.equal(JSON.stringify(config).includes(enlace),false);
+  assert.equal(JSON.stringify(config).includes(password),false);
   const app=expressMonitor();
   app.set("trust proxy",1);
   const panel=expressMonitor.Router();
@@ -811,31 +812,39 @@ test("Monitor móvil: vinculación, rechazo de reutilización, expiración y rev
     const credenciales=r=>r.headers.getSetCookie().map(c=>c.split(";")[0]);
     assert.equal((await pedir("datos")).status,401);
     assert.equal((await pedir("panel.js")).status,401);
+    const entrar=(passwordIngresada=password,token=codigo())=>pedir("entrar","",{codigo:token,password:passwordIngresada});
     assert.equal((await pedir("entrar","",{codigo:codigo()})).status,401);
-    assert.equal((await pedir("entrar","",{codigo:codigo(),enlace},"https://example.org")).status,403);
-    const alta=await pedir("entrar","",{codigo:codigo(),enlace});
+    assert.equal((await pedir("entrar","",{password})).status,401);
+    assert.equal((await pedir("entrar","",{codigo:codigo(),password},"https://example.org")).status,403);
+    assert.equal((await entrar(password+"x")).status,401);
+    assert.equal((await entrar(password,totp.generate({timestamp:ahora-900000}))).status,401);
+    const alta=await entrar();
     assert.equal(alta.status,204);
     for(const c of alta.headers.getSetCookie()){
       for(const bandera of ["Secure","HttpOnly","SameSite=Strict"])assert.ok(c.includes(bandera));
     }
-    const [equipo,temporal]=credenciales(alta);
-    const ambas=equipo+"; "+temporal;
-    assert.equal((await pedir("datos",temporal)).status,401);
-    assert.equal((await pedir("datos",ambas)).status,200);
-    assert.equal((await pedir("salir",ambas,{})).status,204);
-    assert.equal((await pedir("datos",ambas)).status,401);
-    assert.equal((await pedir("entrar",equipo,{codigo:codigo()})).status,401);
+    const sesion=r=>credenciales(r).find(v=>v.startsWith("__Host-cb-sesion="));
+    const pc=sesion(alta);
+    assert.equal((await pedir("datos",pc)).status,200);
+    assert.equal((await entrar()).status,401);
     ahora+=30000;
-    assert.equal((await pedir("entrar","",{codigo:codigo(),enlace})).status,401);
-    const segunda=await pedir("entrar",equipo,{codigo:codigo()});
-    assert.equal(segunda.status,204);
+    const celular=sesion(await entrar());
+    assert.notEqual(pc,celular);
+    assert.equal((await pedir("datos",pc)).status,200);
+    assert.equal((await pedir("datos",celular)).status,200);
+    assert.equal((await pedir("salir",pc,{})).status,204);
+    assert.equal((await pedir("datos",pc)).status,401);
+    assert.equal((await pedir("datos",celular)).status,200);
     ahora+=901000;
-    assert.equal((await pedir("datos",credenciales(segunda).join("; "))).status,401);
-    const tercera=await pedir("entrar",equipo,{codigo:codigo()});
-    assert.equal(tercera.status,204);
+    assert.equal((await pedir("datos",celular)).status,401);
+    const otra=sesion(await entrar());
     vigente=null;
-    assert.equal((await pedir("datos",credenciales(tercera).join("; "))).status,401);
+    assert.equal((await pedir("datos",otra)).status,401);
     vigente=config;
-    assert.equal((await pedir("entrar","",{codigo:codigo(),enlace})).status,401);
+    assert.equal((await pedir("datos",otra)).status,401);
+    for(let i=0;i<5;i++)assert.equal((await entrar(password+"x")).status,401);
+    assert.equal((await entrar()).status,429);
+    ahora+=301000;
+    assert.equal((await entrar()).status,204);
   }finally{server.close()}
 });
