@@ -34,7 +34,9 @@ try{
       await pagina.waitForSelector("#filas tr");
       if(await pagina.locator("#filas tr").count()!==5)throw Error("Faltan tiendas");
       await pagina.waitForSelector("#calidad h2");
-      console.log(await pagina.locator("#calidad").innerText());
+      const calidad=await pagina.locator("#calidad").innerText();
+      if(!calidad.includes("09:00")||!calidad.includes("17:00"))throw Error("Falta un turno en el monitor");
+      console.log(calidad);
       await pagina.click(".jumbo");
       await pagina.waitForSelector("#detalle[open]");
       console.log("Acceso privado, cinco tiendas y detalle verificados.");

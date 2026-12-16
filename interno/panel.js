@@ -53,12 +53,30 @@ function dibujar(){
    ["Cadenas con alerta",num(fallos.length),!total?"Sin lecturas":lista.filter(t=>t.total).length+" cadenas con datos"]
   ];
   $("metricas").innerHTML=metricas.map(([label,n,sub],i)=>'<article><div class="row">'+label+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+iconos[i]+'"/></svg></div><strong>'+n+'</strong><small>'+sub+'</small></article>').join("");
-  const reloj=datos.reloj;
-  const horario=reloj?"Inicio "+reloj.hora+(reloj.alerta?" · Fuera de horario":" · En horario"):
-    datos.github==="error"?"GitHub sin respuesta":"Sin inicio automático registrado";
+  const turnos=datos.turnos??[];
   const calidad=datos.calidad?num(suma("anteriores"))+" precios anteriores excluidos · "+num(suma("sinMarca"))+" disponibles sin marca · "+num(suma("invalidos"))+" precios inválidos":"Calidad pendiente de verificación";
-  $("calidad").innerHTML="<h2>Calidad y horario</h2><p>"+calidad+"</p><p>Programado a las 09:00 de Chile · "+horario+"</p>";
-  $("calidad").classList.toggle("desfase",!!reloj?.alerta);
+  const zona=$("calidad");
+  zona.innerHTML="<h2>Calidad y horarios de Chile</h2><p>"+calidad+"</p>";
+  if(!turnos.length)zona.insertAdjacentHTML("beforeend","<p>Horarios automáticos sin verificar en GitHub.</p>");
+  for(const t of turnos){
+    const fila=document.createElement("p");
+    const titulo=document.createElement("b");
+    titulo.textContent=(t.prevista==="09:00"?"Mañana":"Tarde")+" · "+t.prevista;
+    fila.append(titulo," · "+t.estado+(t.hora?" · Inicio "+t.hora:"")+(t.desfase?" · Fuera de horario":""));
+    if(t.run){
+      const enlace=document.createElement("a");
+      enlace.href="https://github.com/Minikronoz/canasta-biobio/actions/runs/"+Number(t.run);
+      enlace.target="_blank";enlace.rel="noopener noreferrer";enlace.textContent=" Ver ejecución ↗";
+      fila.append(enlace);
+    }
+    zona.append(fila);
+  }
+  if(datos.manual){
+    const nota=document.createElement("p");
+    nota.textContent="La última carga fue manual. Inicio "+datos.manual+".";
+    zona.append(nota);
+  }
+  zona.classList.toggle("desfase",turnos.some(t=>t.alerta));
   const visibles=$("alertas").checked?fallos:lista;
   $("vacio").hidden=!!visibles.length;
   $("filas").innerHTML=visibles.map(t=>{

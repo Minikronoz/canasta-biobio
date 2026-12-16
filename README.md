@@ -83,7 +83,8 @@ La [vista previa](http://127.0.0.1:4173/) combina Atlas con las muestras. Los ar
 - `/api/catalogo?buscar=arroz&orden=menor&pagina=1` devuelve resultados, marcas y formatos.
 - `/api/estado` comprueba el servidor. `/api/estado/precios` responde 503 si Atlas falla o no hay ningún precio disponible de las fechas de hoy o ayer en Chile. Es un control global. Para revisar cada tienda consulta sus registros de importación.
 - `/api/referencia` alimenta el informe y `/api/historial/:origen/:id` las series por producto.
-- GitHub Actions mantiene la carga diaria de despensa de los tres orígenes originales. También se procesan las cinco secciones adicionales y la despensa web de aCuenta. Un fallo se reintenta una vez por categoría. Revisa las horas compartidas de los servicios gratuitos en Render antes de mantenerlos activos todo el día.
+- GitHub Actions actualiza los precios web de Jumbo, Santa Isabel, Unimarc, aCuenta y Alvi a las 09:00 y 17:00 de Chile continental (`America/Santiago`). La segunda ejecución automática empieza el 17 de diciembre de 2026. El monitor distingue los turnos automáticos de las cargas manuales y marca inicios fuera de la ventana de 30 minutos.
+- El índice único de Atlas mantiene una observación por producto, alcance, sucursal y día chileno. Si vuelve a aparecer, se actualizan precio y disponibilidad. Si falta en la segunda carga, se conserva su lectura previa. Los reintentos se limitan a las categorías afectadas.
 
 ## Capturas locales de Despensa
 

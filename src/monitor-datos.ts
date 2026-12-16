@@ -1,7 +1,7 @@
 import express from "express";
 import type {MongoClient,ObjectId} from "mongodb";
 import {fileURLToPath} from "node:url";
-import {horario} from "./calidad.js";
+import {horario,turnosDelDia} from "./calidad.js";
 import {fechaLocal,diaChile} from "./dia.js";
 import {diasAntes} from "./detector.js";
 import {origen,resumen,type Tarea,type Lote} from "./monitor.js";
@@ -64,9 +64,8 @@ export function panelPrivado(cliente:MongoClient){
   }
   type Job={name:string;id:number;steps:{name:string;started_at:string;completed_at:string|null;conclusion:string|null;status:string}[]};
   async function acciones(dia:string){
-    const {workflow_runs}=await github<{workflow_runs:{id:number;created_at:string;event:string}[]}>("actions/workflows/precios.yml/runs?branch=main&per_page=50");
-    const programada=workflow_runs.find(x=>x.event==="schedule"&&diaChile(new Date(x.created_at))===dia);
-    const reloj=programada?horario(Date.parse(programada.created_at)):null;
+    const {workflow_runs}=await github<{workflow_runs:{id:number;created_at:string;event:string;display_title:string;conclusion:string|null}[]}>("actions/workflows/precios.yml/runs?branch=main&per_page=50");
+    const turnos=turnosDelDia(dia,workflow_runs);
     for(const r of workflow_runs.filter(x=>["schedule","workflow_dispatch"].includes(x.event)&&diaChile(new Date(x.created_at))===dia).slice(0,5)){
       const {jobs}=await github<{jobs:Job[]}>("actions/runs/"+r.id+"/jobs");
       const tareas:Tarea[]=[];
@@ -87,9 +86,9 @@ export function panelPrivado(cliente:MongoClient){
         }
         tareas.push({cadena,inicio,segundos,estado,fallos,run:r.id});
       }
-      if(tareas.length)return {tareas,reloj};
+      if(tareas.length)return {tareas,turnos,manual:r.event==="workflow_dispatch"?horario(Date.parse(r.created_at)).hora:null};
     }
-    return {tareas:[],reloj};
+    return {tareas:[],turnos,manual:null};
   }
   const cache=new Map<string,{fin:number;valor:Promise<Awaited<ReturnType<typeof acciones>>|null>}>();
   function trabajos(dia:string){
@@ -114,7 +113,7 @@ export function panelPrivado(cliente:MongoClient){
         return {...t,anteriores,sinMarca,invalidos,alerta:t.alerta||!!(invalidos||sinMarca||anteriores)};
       });
       const serie=dias.slice().reverse().map(fecha=>({fecha,total:lotes.filter(l=>l.dia===fecha).reduce((s,l)=>s+l.total,0)}));
-      res.json({dias,dia,tiendas,serie,calidad:!!revision,reloj:registro?.reloj??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
+      res.json({dias,dia,tiendas,serie,calidad:!!revision,turnos:registro?.turnos??[],manual:registro?.manual??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
     }catch{datos=undefined;res.status(503).json({error:"No se pudo leer Atlas"})}
   });
   router.use(express.static(fileURLToPath(new URL("../interno/",import.meta.url)),{cacheControl:false}));
