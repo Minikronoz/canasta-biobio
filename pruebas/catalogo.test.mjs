@@ -726,3 +726,16 @@ test("Actions recupera solo la categoría pendiente y respeta el bloqueo de acce
     assert.equal(r.stdout.match(/intento frutas/g)?.length??0,codigo===42?0:1);
   }
 });
+
+import {primerasPaginas} from "../src/catalogo.ts";
+test("Primeras páginas: reutilizar solo la consulta pública de la versión actual",()=>{
+  const tiendas="jumbo-web,santa-isabel-web";
+  const buscar=primerasPaginas(grupos,tiendas);
+  const base=new URLSearchParams({pagina:"1",categoria:"",buscar:"",orden:"comparables",cobertura:"todos",tiendas});
+  assert.equal(buscar(base),buscar(base));
+  for(const extra of [{buscar:"leche"},{ids:""},{marcas:"Sur"},{pagina:"2"},{tiendas:"jumbo-web"},{categoria:"cervezas",orden:"litro"},{orden:"menor"},{disponible:"1"}]){
+    const q=new URLSearchParams({...Object.fromEntries(base),...extra});
+    assert.deepEqual(buscar(q),consultar(grupos,q));
+    assert.notEqual(buscar(q),buscar(base));
+  }
+});
