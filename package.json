@@ -4,6 +4,7 @@
   "description": "Comparador de canastas de supermercado por comuna y sucursal en la Región del Biobío, Chile.",
   "main": "index.js",
   "scripts": {
+    "monitor": "node --env-file-if-exists=.env --import tsx src/monitor-local.ts",
     "catalogo:local": "node --env-file-if-exists=.env --import tsx src/catalogo-local.ts",
     "test": "npm run build && node --import tsx --test pruebas/catalogo.test.mjs",
     "dev": "tsx watch src/server.ts",

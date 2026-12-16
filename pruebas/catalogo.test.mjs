@@ -739,3 +739,44 @@ test("Primeras páginas: reutilizar solo la consulta pública de la versión act
     assert.notEqual(buscar(q),buscar(base));
   }
 });
+
+import {origen as origenMonitor,resumen as resumenMonitor} from "../src/monitor.ts";
+test("Monitor separa totales diarios, última ejecución y recuperación",()=>{
+  const datos=[100,200].map((hora,i)=>({hora,total:i?70:10,cadena:"jumbo",categoria:"mascotas",dia:"2026-12-15",precio:i?60:9,agotados:i?10:1}));
+  const [t]=resumenMonitor(datos,"2026-12-15",[{cadena:"jumbo",inicio:150,estado:"failure",fallos:["mascotas"]}]);
+  assert.equal(t.total,80);
+  assert.equal(t.recientes,70);
+  assert.equal(t.alerta,true);
+  assert.equal(t.categorias[0].fallo,true);
+  assert.equal(t.categorias[0].pendiente,false);
+  assert.equal(resumenMonitor(datos,"2026-12-16",[])[0].alerta,false);
+});
+test("Monitor detecta la caída del 15 % sin alertar por separar yogur",()=>{
+  const lote=(dia,categoria,total)=>({cadena:"acuenta",dia,categoria,total,hora:10,precio:total,agotados:0});
+  const a=[lote("2026-12-14","lacteos",100),lote("2026-12-15","lacteos",55),lote("2026-12-15","yoghurt",45)];
+  assert.equal(resumenMonitor(a,"2026-12-15",[])[3].alerta,false);
+  a.push(lote("2026-12-14","carnes",100),lote("2026-12-15","carnes",85));
+  assert.equal(resumenMonitor(a,"2026-12-15",[])[3].alerta,true);
+  assert.equal(origenMonitor("https://www.acuenta.cl/ca/la-boti/80?page=2","bebidas").categoria,"botilleria");
+  assert.equal(origenMonitor("https://www.jumbo.cl.example.org/despensa","despensa"),undefined);
+});
+
+import {sesionPrivada} from "../src/monitor-sesion.ts";
+test("Monitor privado rechaza accesos sin credencial, de otros orígenes y de sesiones pasadas",()=>{
+  const acceso=sesionPrivada(3598);
+  const {username,password}=acceso.httpCredentials;
+  const valido="Basic "+Buffer.from(username+":"+password).toString("base64");
+  function probar(s,auth,host="127.0.0.1:3598",sitio="same-origin"){
+    let codigo=0;
+    const req={headers:{host},get:k=>k==="Sec-Fetch-Site"?sitio:auth};
+    const res={set:()=>res,sendStatus:n=>{codigo=n}};
+    s.proteger(req,res,()=>{codigo=200});
+    return codigo;
+  }
+  assert.equal(probar(acceso,undefined),401);
+  assert.equal(probar(acceso,"Basic incorrecto"),401);
+  assert.equal(probar(acceso,valido,"ejemplo.test"),403);
+  assert.equal(probar(acceso,valido,undefined,"cross-site"),403);
+  assert.equal(probar(acceso,valido),200);
+  assert.equal(probar(sesionPrivada(3598),valido),401);
+});

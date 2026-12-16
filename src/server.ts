@@ -306,6 +306,8 @@ app.get("/sitemap.xml",(_req,res)=>{
   const rutas=["/","/?catalogo=1","/sucursales.html","/ranking.html","/referencia.html","/proyecto.html","/cervezas","/bebidas",...frescos.map(c=>"/"+c)];
   res.type("application/xml").send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rutas.map(r=>"<url><loc>"+sitio+r+"</loc></url>").join("")+"</urlset>");
 });
+// El monitor se ejecuta en otro proceso y nunca se sirve en la web pública.
+app.use(["/interno","/monitor","/monitor-local","/datos","/api/monitor","/panel.js","/panel.css"],(_req,res)=>{res.sendStatus(404)});
 app.use(express.static(fileURLToPath(new URL("../public/", import.meta.url))));
 app.use(((err, _req, res, next)=>{
   if(res.headersSent)return next(err);
