@@ -22,7 +22,7 @@ try{
   const navegador=await chromium.launch({channel:"chrome",headless:verificar});
   try{
     if(verificar){
-      for(const ruta of ["/","/panel.js","/datos"]){
+      for(const ruta of ["/","/panel.js","/datos","/duplicados","/revision.js"]){
         if((await fetch(sesion.origin+ruta)).status!==401)throw Error("Ruta sin protección");
       }
     }
@@ -30,6 +30,15 @@ try{
     const pagina=await contexto.newPage();
     const cierre=new Promise<void>(resolver=>pagina.once("close",()=>resolver()));
     await pagina.goto(sesion.origin);
+    if(process.argv.includes("--duplicados")){
+      await pagina.click("#revisar");
+      await pagina.waitForSelector("#cola h2",{timeout:60000});
+      if(!verificar&&process.argv.includes("--catalogo-local")){
+        const catalogo=await navegador.newPage({viewport:null});
+        await catalogo.goto("http://127.0.0.1:3599/?catalogo=1",{waitUntil:"domcontentloaded"});
+        await pagina.bringToFront();
+      }
+    }
     if(verificar){
       await pagina.waitForSelector("#filas tr");
       if(await pagina.locator("#filas tr").count()!==5)throw Error("Faltan tiendas");
@@ -39,7 +48,10 @@ try{
       console.log(calidad);
       await pagina.click(".jumbo");
       await pagina.waitForSelector("#detalle[open]");
-      console.log("Acceso privado, cinco tiendas y detalle verificados.");
+      await pagina.click("#cerrar");
+      await pagina.click("#revisar");
+      await pagina.waitForSelector("#cola h2",{timeout:60000});
+      console.log("Acceso privado, cinco tiendas, detalle y detector verificados.");
     }else{
       console.log("Panel privado abierto. Cierra su pestaña para terminar la sesión.");
       await cierre;

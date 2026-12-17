@@ -969,3 +969,58 @@ test("No presentar precios de hace dos días como recientes ni juntar días dist
   assert.equal(consultar(g,new URLSearchParams("disponible=1")).filas[0].precio,700);
   assert.equal(consultar(agrupar([[a]]),new URLSearchParams("disponible=1")).total,0);
 });
+
+import {candidatos,evaluar,aplicarRevision} from "../src/duplicados.ts";
+test("Detector privado conserva cada ID y revoca coincidencias si cambia la presentación",()=>{
+  const a=lectura("a",800,1000,{nombre:"Azúcar 1 kg",imagen:"https://example.org/a.jpg"});
+  const b={...a,id:"b",nombre:"Azucar 1 kg",url:"https://example.org/b"};
+  const [grupo]=candidatos([a,b]);
+  const libro={[grupo.id]:{estado:"aprobado",fecha:"2026-12-17"}};
+  const [fila]=agrupar([aplicarRevision([b,a],libro)]);
+  assert.equal(fila.ofertas[0].variantes[0].id,"b");
+  assert.equal(agrupar([aplicarRevision([a,b],{[grupo.id]:{estado:"rechazado"}})]).length,2);
+  assert.equal(agrupar([aplicarRevision([a,{...b,imagen:"otra"}],libro)]).length,2);
+  assert.equal(agrupar([aplicarRevision([a,{...b,precio:801}],libro)]).length,2);
+  for(const cambio of [{marca:"Otro"},{nombre:"Azúcar 2 kg"},{grupoCatalogo:{clave:"existente"}}])
+    assert.equal(candidatos([a,{...b,...cambio}]).length,0);
+});
+test("No aprobar fechas, categorías, precios, formatos ni disponibilidades incompatibles",()=>{
+  const hoy="2026-12-17",fichas=[producto("a",900),producto("b",900)];
+  const base={dia:hoy,precio:900,estado:"disponible",categoria:"despensa"};
+  const leer=(cambio={},p=fichas)=>evaluar(p,new Map([["a",[base]],["b",[{...base,...cambio}]]]),hoy);
+  assert.equal(leer().bloqueo,"");
+  assert.equal(leer().iguales,1);
+  for(const cambio of [{dia:"2026-12-16"},{categoria:"mascotas"},{precio:800},{estado:"agotado"}])assert.ok(leer(cambio).bloqueo);
+  assert.ok(leer({},fichas.map(p=>({...p,nombre:"Azúcar"}))).bloqueo);
+  assert.ok(evaluar(fichas,new Map(),hoy).bloqueo);
+});
+
+test("Render escribe únicamente en la base separada de revisiones",()=>{
+  const roles=[{db:"canasta_revisiones",role:"readWrite"},{db:"canasta_biobio",role:"read"}];
+  const info={authenticatedUsers:[{user:"canasta_render_lectura"}],authenticatedUserRoles:roles};
+  assert.ok(perfilValido(info,"render"));
+  roles[0].db="canasta_biobio";
+  assert.ok(!perfilValido(info,"render"));
+  roles[0].db="canasta_revisiones";
+  roles[0].role="dbOwner";
+  assert.ok(!perfilValido(info,"render"));
+});
+
+test("Las decisiones de Atlas usan versión y descartan registros inválidos",async()=>{
+  const {almacen}=await import("../src/duplicados.ts");
+  const col={
+    async findOneAndUpdate(filtro,cambio,op){
+      assert.deepEqual(filtro,{_id:"propietario",revision:4});
+      assert.equal(cambio.$inc.revision,1);
+      assert.equal(op.writeConcern.w,"majority");
+      return null;
+    },
+    async findOne(){return {revision:4,libro:{invalido:{estado:"aprobado"}}}}
+  };
+  const a=almacen({db(nombre){
+    assert.equal(nombre,"canasta_revisiones");
+    return {collection:n=>{assert.equal(n,"duplicados");return col}};
+  }});
+  assert.equal(await a.guardar(4,{}),null);
+  await assert.rejects(a.leer(),/inválidas/);
+});

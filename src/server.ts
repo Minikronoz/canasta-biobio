@@ -1,3 +1,4 @@
+import {aplicarRevision,decisiones,sincronizar} from "./duplicados.js";
 import {ofertaVolumen,paginaMayorista,type Mayorista,type Escala} from "./mayorista.js";
 import {edadPrecio} from "./calidad.js";
 import {monitorMovil} from "./monitor-movil.js";
@@ -56,6 +57,11 @@ if (cliente) {
     console.error("No se pudo comprobar el acceso mínimo de MongoDB.");
     process.exit(1);
   }
+}
+if(cliente&&process.env.RENDER==="true"){
+  const refrescar=()=>sincronizar(cliente).catch(()=>console.warn("Revisiones sin sincronizar. Se conserva la última copia."));
+  await refrescar();
+  setInterval(refrescar,60000).unref();
 }
 app.get("/api/estado", (_req, res) => {
   res.json({ proyecto: "Canasta Biobío", region: "Biobío", estado: "ok" });
@@ -178,13 +184,20 @@ async function cargar(){
       if(!lista.some(p=>p.url===fila.url))lista.push({...fila,observadoEn:diaChile(new Date(fila.observadoEn)),precioLitro:calcularPrecioLitro(fila.nombre,fila.precio)});
     }
   }
-  const grupos=agrupar(fuentes.map(o=>porOrigen.get(o)??[]));
+  return prepararCatalogo(porOrigen,volumen,muestra);
+}
+function aprobaciones(libro:ReturnType<typeof decisiones>){
+  return Object.keys(libro).filter(id=>libro[id]?.estado==="aprobado").sort().join(",");
+}
+function prepararCatalogo(porOrigen:Map<string,Oferta[]>,volumen:Escala[],muestra:boolean){
+  const libro=decisiones();
+  const grupos=agrupar(fuentes.map(o=>aplicarRevision(porOrigen.get(o)??[],libro)));
   const canalesSeccion=new Map(["cervezas","refrescos",...frescos].map(c=>[c,fuentes.filter((_,i)=>grupos.some(g=>g.ofertas[i]?.categoria===c))]));
   const oportunidades=consultar(grupos,new URLSearchParams({detector:"ofertas",orden:"descuento"})).filas.slice(0,4)
     .map(({ofertas,completas,diferencia})=>({completas,diferencia,visibles:ofertas.map(Boolean)}));
   const activas=tiendas.filter(([o])=>porOrigen.has(o));
   const pagina=primerasPaginas(grupos,activas.map(t=>t[0]).join(","));
-  return {volumen,pagina,canalesSeccion,oportunidades,portada:destacados(grupos),porOrigen,grupos,muestra,activas,
+  return {revisiones:aprobaciones(libro),volumen,pagina,canalesSeccion,oportunidades,portada:destacados(grupos),porOrigen,grupos,muestra,activas,
     categorias:[...new Set(grupos.flatMap(g=>g.ofertas.flatMap(p=>p?[p.categoria]:[])))]};
 }
 // Después de un periodo sin visitas, servir la última lectura mientras se
@@ -212,11 +225,21 @@ const crearCache=()=>cacheRenovable(async()=>{
   return d;
 },240_000,900_000);
 // Una instantánea del día anterior no puede seguir recomendando ahorros.
+type Catalogo=Awaited<ReturnType<typeof cargar>>;
+let previsualizacion:{base:Catalogo;vista:Catalogo}|undefined;
 let diaCache="",leerCache=crearCache();
 function datos(){
   const hoy=diaChile(new Date());
   if(hoy!==diaCache){leerCache=crearCache();diaCache=hoy}
-  return leerCache();
+  return leerCache().then(d=>{
+    if(previsualizacion?.base!==d)previsualizacion=undefined;
+    const ultima=aprobaciones(decisiones());
+    if(ultima===d.revisiones)return d;
+    if(previsualizacion?.base===d&&previsualizacion.vista.revisiones===ultima)return previsualizacion.vista;
+    const vista=prepararCatalogo(d.porOrigen,d.volumen,d.muestra);
+    previsualizacion={base:d,vista};
+    return vista;
+  });
 }
 app.get("/mayorista",(_req,res)=>res.sendFile(fileURLToPath(new URL("../public/mayorista.html",import.meta.url))));
 app.get("/api/mayorista",async(req,res)=>{

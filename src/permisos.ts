@@ -15,7 +15,9 @@ export function perfilValido(info:Identidad | undefined,perfil:Perfil) {
   const [usuario,rol]=perfiles[perfil];
   const roles=info?.authenticatedUserRoles;
   return info?.authenticatedUsers?.length===1 && info.authenticatedUsers[0]?.user===usuario &&
-    roles?.length===1 && roles[0]?.db==="canasta_biobio" && roles[0]?.role===rol;
+    !!roles?.some(r=>r.db==="canasta_biobio"&&r.role===rol) &&
+    (roles.length===1 || (perfil==="render" && roles.length===2 &&
+      roles.some(r=>r.db==="canasta_revisiones"&&r.role==="readWrite")));
 }
 
 export async function verificarPerfil(cliente:MongoClient,perfil:Perfil) {
