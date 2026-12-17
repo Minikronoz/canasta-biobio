@@ -43,7 +43,7 @@ function iniciarCanasta(filas) {
         evento.clientY < rect.top || evento.clientY >= rect.bottom) panel.close();
   });
   for (const {ofertas} of filas) {
-    for (const producto of ofertas.filter(Boolean)) ofertasPorId.set(producto.id, ofertas);
+    registrar(ofertas);
   }
   dibujarCanasta();
 }
@@ -153,11 +153,14 @@ function dibujarTotales() {
   const activos = new Set([...el("tiendas").querySelectorAll("input")].map(c=>c.value));
   const canales = tiendas.map((tienda,i)=>({tienda, i, web:origenes[i].endsWith("-web")}))
     .filter(c => activos.has(origenes[c.i]));
+  const lecturas=lineasCanasta.flatMap(l=>ofertasPorId.get(l.id)??[]);
+  const usarAyer=!lecturas.some(disponible)&&lecturas.some(p=>publicadoConPrecio(p)&&p.antiguedad===1);
+  if(usarAyer)resumen.append(nodo("small","Estimación con precios de ayer"));
   const lineas = lineasCanasta.map(linea=>{
     const ofertas = ofertasPorId.get(linea.id);
     const costos = tiendas.map((_,i)=>{
       const p = ofertas?.[i];
-      if (!disponible(p) || p.precio <= 0) return null;
+      if (!publicadoConPrecio(p) || (p.antiguedad??0)!==(usarAyer?1:0) || p.precio <= 0) return null;
       return p.precio * linea.cantidad;
     });
     return {...linea, costos,ofertas:ofertas??[]};
@@ -170,7 +173,7 @@ function dibujarTotales() {
     resumen.append(nodo("p","Revisa las cantidades. El total supera el límite de cálculo."));
     return;
   }
-  dibujarPlan(lineas, canales);
+  dibujarPlan(lineas, canales, usarAyer);
   const visibles = canales.map(({tienda,i,web})=>{
     const faltantes = lineas.filter(l => l.costos[i] == null).map(l => l.nombre);
     const total = lineas.reduce((s,l)=>s + (l.costos[i] ?? 0),0);
@@ -240,15 +243,15 @@ function planificarCompra(lineas, canales, limite) {
   return {mejor, individual, faltantes};
 }
 
-function dibujarPlan(lineas, canales) {
+function dibujarPlan(lineas, canales, usarAyer) {
   const salida = el("resultado-plan");
   const abierto = salida.querySelector("details")?.open;
   salida.replaceChildren();
-  el("alcance-plan").textContent = "Solo sumamos precios web de hoy. Los anteriores se muestran como referencia en el catálogo.";
+  el("alcance-plan").textContent = usarAyer?"Estimación con precios web de ayer. Confirma los valores en la tienda.":"Solo sumamos precios web de hoy.";
   const limite = el("plan-limite").value === "todas" ? canales.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);
-  void sugerirMarcas(lineas,canales,limite,mejor);
+  if(!usarAyer)void sugerirMarcas(lineas,canales,limite,mejor);
   if (!mejor) {
     if (faltantes.length) {
       salida.append(nodo("b", "Faltan precios para completar tu compra"));

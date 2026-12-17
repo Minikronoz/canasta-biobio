@@ -43,9 +43,8 @@ async function cargarDirectorio(){
       progreso.max=Math.max(c.conPrecio,1);
       progreso.value=c.delDia;
       progreso.setAttribute("aria-label","Precios actualizados hoy en "+nombre);
-      const faltan=c.conPrecio-c.delDia;
-      zona.append(crear("p",cantidad(c.delDia)+" productos con precio de hoy"),progreso,
-        crear("small",cantidad(c.conPrecio)+" con precio registrado"+(faltan?" · "+cantidad(faltan)+" de días anteriores":"")),estado,ver);
+      zona.append(crear("p",cantidad(c.recientes)+" productos con precio de hoy o ayer"),progreso,
+        crear("small",cantidad(c.delDia)+" de hoy · "+cantidad(c.recientes-c.delDia)+" de ayer"),estado,ver);
       if(clave==="alvi"){
         const volumen=crear("a","Compras al por mayor →");
         volumen.href="/mayorista";

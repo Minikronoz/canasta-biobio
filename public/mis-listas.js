@@ -104,7 +104,7 @@ function pintarComparacion(){
   const delta=comparable && planActual && anterior.total!=null?planActual.total-anterior.total:null;
   aviso.textContent="Último ciclo · "+fechaLista(anterior.dia)+(anterior.total==null?" · Sin estimación":" · "+moneda.format(anterior.total));
   if(!comparable)aviso.textContent+=". Cambiaron los productos, cantidades o el límite de tiendas.";
-  else if(delta!==null)aviso.textContent+=delta===0?" · Mismo total":" · "+moneda.format(Math.abs(delta))+(delta<0?" menos hoy":" más hoy");
+  else if(delta!==null)aviso.textContent+=delta===0?" · Mismo total":" · "+moneda.format(Math.abs(delta))+(delta<0?" menos":" más");
 }
 
 function activarLista(lista){

@@ -126,7 +126,9 @@ function accesosTiendas(activas){
 }
 async function resumenBasicos(){
   const {fechas,basicos,tiendas}=await (await fetch("/api/referencia?canasta=universal")).json();
-  const dia=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
+  const hoy=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago"}).format(new Date());
+  const ayer=new Date(Date.parse(hoy)-86400000).toISOString().slice(0,10);
+  const dia=tiendas.some(t=>t.precios.some(p=>p.dia===hoy&&p.precio>0))?hoy:ayer;
   const totales=[];
   for(const t of tiendas){
     const precios=new Map(t.precios.filter(p=>p.dia===dia&&p.precio>0).map(p=>[p.item,p.precio]));

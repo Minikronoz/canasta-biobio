@@ -11,7 +11,7 @@ import {frescos} from "./frescos.js";
 import {rateLimit} from "express-rate-limit";
 import { verificarPerfil } from "./permisos.js";
 import {porDia,fechaLocal,diaChile} from "./dia.js";
-import {agrupar, primerasPaginas, consultar, destacados, paginaDestacada, tiendas, type Oferta} from "./catalogo.js";
+import {coincideId,agrupar, primerasPaginas, consultar, destacados, paginaDestacada, tiendas, type Oferta} from "./catalogo.js";
 import {readFileSync,readdirSync} from "node:fs";
 import { obtenerReferencia } from "./referencia.js";
 import { calcularPrecioLitro } from "./precio-litro.js";
@@ -92,6 +92,7 @@ const web = (origen:string) => origen==="web"?"jumbo":origen.replace(/-web$/,"")
 async function cargar(){
   if (!cliente) throw new Error("Falta la conexión");
   const hoy=diaChile(new Date());
+  const ayer=diasAntes(hoy,1);
   const desde=diasAntes(hoy,13);
   const inicioSerie=diasAntes(hoy,32);
   const filtro={alcance:"web",sucursalId:null};
@@ -129,7 +130,7 @@ async function cargar(){
       { $lookup: { from: "productos", localField: "_id", foreignField: "_id", as: "producto" } },
       { $unwind: "$producto" },
 
-      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", serie:1, minimo:1, categoria:{$ifNull:["$obs.categoria","despensa"]}, mayorista:"$obs.mayorista", nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
+      { $project: { _id: 0, id: { $toString: "$_id" }, cadena:"$producto.cadena", grupoCatalogo:"$producto.grupoCatalogo", serie:1, minimo:1, categoria:{$ifNull:["$obs.categoria","despensa"]}, mayorista:"$obs.mayorista", nombre: "$producto.nombre", marca: "$producto.marca", imagen: "$producto.imagen", url: "$producto.url",
         anterior: {$cond:[{$eq:["$previo.disponibilidad","disponible"]},
           {dia:"$previo.dia",precio:"$previo.precioCLP"},null]},
         precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
@@ -153,11 +154,14 @@ async function cargar(){
   lote.sort((a,b)=>comparar(a.nombre,b.nombre) || a.url.localeCompare(b.url));
   const volumen:Escala[]=[];
   for(const {minimo,serie,mayorista,...p} of lote){
-    if(p.cadena==="alvi"&&mayorista&&p.disponibilidad==="disponible"&&p.precio&&p.observadoEn===hoy){
+    if(p.cadena==="alvi"&&mayorista&&p.disponibilidad==="disponible"&&p.precio&&p.observadoEn>=ayer&&p.observadoEn<=hoy){
       const oferta=ofertaVolumen({...p,precio:p.precio,mayorista});
       if(oferta)volumen.push(oferta);
     }
     if(p.observadoEn===hoy && p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
+    if(p.disponibilidad==="disponible"){
+      for(const l of serie)if(l.dia<p.observadoEn&&(!p.previa||p.previa.dia<l.dia))p.previa=l;
+    }
     const origen=p.cadena+"-web";
     const antiguedad=edadPrecio(hoy,p.observadoEn);
     const fila={...p,antiguedad, disponibilidad:p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
@@ -219,7 +223,9 @@ app.get("/api/mayorista",async(req,res)=>{
   try{
     const {volumen}=await datos();
     const filtros=new URLSearchParams(req.url.split("?")[1]);
-    res.json(paginaMayorista(volumen,filtros,diaChile(new Date())));
+    const hoy=diaChile(new Date());
+    const dia=volumen.some(x=>x.p.observadoEn===hoy)?hoy:diasAntes(hoy,1);
+    res.json({...paginaMayorista(volumen,filtros,dia),ayer:dia!==hoy});
   }catch(error){registrarError(error);res.sendStatus(503)}
 });
 app.get("/api/portada",async(_req,res)=>{
@@ -242,10 +248,11 @@ app.get("/api/ranking",async(req,res)=>{
 });
 app.get("/api/tiendas",async(_req,res)=>{
   try{
-    const {activas,porOrigen}=await datos();
+    const {activas,grupos}=await datos();
     const hoy=diaChile(new Date());
     const canales=activas.map(([origen,nombre])=>{
-      const productos=(porOrigen.get(origen)??[]).filter(p=>!p.muestra);
+      const i=fuentes.indexOf(origen);
+      const productos=grupos.map(g=>g.ofertas[i]).filter((p):p is Oferta=>!!p&&!p.muestra);
       const ultima=productos.reduce((d,p)=>p.observadoEn>d?p.observadoEn:d,"");
       const conPrecio=productos.filter(p=>["disponible","publicado"].includes(p.disponibilidad)&&Number(p.precio)>0);
       const cobertura:Record<string,{precios:number;hoy:number}>=Object.create(null);
@@ -254,7 +261,7 @@ app.get("/api/tiendas",async(_req,res)=>{
         grupo.precios++;
         if(p.observadoEn===hoy)grupo.hoy++;
       }
-      return {origen,nombre,ultima,cobertura,conPrecio:conPrecio.length,delDia:conPrecio.filter(p=>p.observadoEn===hoy).length};
+      return {origen,nombre,ultima,cobertura,recientes:conPrecio.filter(p=>(p.antiguedad??0)<=1).length,conPrecio:conPrecio.length,delDia:conPrecio.filter(p=>p.observadoEn===hoy).length};
     });
     res.set("Cache-Control","public, max-age=60").json({hoy,canales});
   }catch(e){registrarError(e);res.sendStatus(503)}
@@ -292,7 +299,7 @@ app.get("/api/catalogo",async(req,res)=>{
     }
     if(q.get("modo")==="listas"){
       const ids=new Set(q.get("ids")?.split(","));
-      return res.json(grupos.filter(g=>g.ofertas.some(p=>p && ids.has(p.id))).map(g=>g.ofertas));
+      return res.json(grupos.filter(g=>g.ofertas.some(p=>coincideId(p,ids))).map(g=>g.ofertas));
     }
     if(!q.has("tiendas"))q.set("tiendas",activas.map(t=>t[0]).join(","));
     const {filas,...meta}=pagina(q);
@@ -371,7 +378,7 @@ if(cliente && process.env.RENDER==="true"){
   await datos();
   setInterval(()=>{void datos().catch(registrarError)},300_000).unref();
 }
-const servidor=app.listen(port, process.env["MUESTRA_LOCAL"]==="1" ? "127.0.0.1" : "0.0.0.0", ()=>{
+const servidor=app.listen(port, (process.env["MUESTRA_LOCAL"]==="1"||process.env["SOLO_LOCAL"]==="1") ? "127.0.0.1" : "0.0.0.0", ()=>{
   if(cliente)void datos().catch(registrarError);
   const direccion=servidor.address();
   if(direccion && typeof direccion!=="string")console.log("Canasta Biobío disponible en http://localhost:"+direccion.port);
