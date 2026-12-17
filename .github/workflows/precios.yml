@@ -1,10 +1,10 @@
 name: Precios de Canasta Biobío
 run-name: >-
-  ${{ github.event_name == 'schedule' && (github.event.schedule == '0 17 * * *' && 'Precios web 17:00' || 'Precios web 09:00') || (inputs.guardar && 'Precios web manual' || 'Verificación de precios web') }}
+  ${{ github.event_name == 'schedule' && (github.event.schedule == '0 17 * * *' && 'Precios web 17:00' || github.event.schedule == '0 9 * * *' && 'Precios web 09:00' || (github.event.schedule == '46 17 * * *' || github.event.schedule == '16 19 * * *') && 'Respaldo web 17:00' || 'Respaldo web 09:00') || (inputs.guardar && 'Precios web manual' || 'Verificación de precios web') }}
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/guardar-despensa.ts', 'src/calidad.ts', 'src/completar-marcas.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/mayorista.ts', 'src/categorias.ts', 'src/acceso.ts']
+    paths: ['.github/workflows/precios.yml', 'src/importar-*.ts', 'src/paginacion.ts', 'src/guardar-despensa.ts', 'src/calidad.ts', 'src/completar-marcas.ts', 'src/rutas-web.ts', 'src/alvi.ts', 'src/mayorista.ts', 'src/categorias.ts', 'src/acceso.ts', 'src/turnos.ts', 'src/planificar.ts']
   workflow_dispatch:
     inputs:
       guardar:
@@ -15,6 +15,15 @@ on:
     - cron: '0 9 * * *'
       timezone: America/Santiago
     - cron: '0 17 * * *'
+      timezone: America/Santiago
+    # Revisar tras 45 minutos y volver a comprobar tras los reintentos.
+    - cron: '46 9 * * *'
+      timezone: America/Santiago
+    - cron: '46 17 * * *'
+      timezone: America/Santiago
+    - cron: '16 11 * * *'
+      timezone: America/Santiago
+    - cron: '16 19 * * *'
       timezone: America/Santiago
 
 permissions:
@@ -43,18 +52,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - name: Verificar horario de Santiago
-        if: github.event_name == 'schedule' && matrix.tienda == 'jumbo'
-        env:
-          CRON: ${{ github.event.schedule }}
-        run: |
-          node --import tsx --input-type=module <<'NODE'
-          import {horario} from './src/calidad.ts';
-          const turno=process.env.CRON==="0 17 * * *"?17:9;
-          const inicio=horario(Date.now(),turno);
-          console.log("Hora del control en Chile",inicio.hora);
-          if(inicio.alerta)console.warn("::warning::Ejecución fuera del turno de las "+turno+":00 de Chile (30 min de margen). Revisar hora de creación en el monitor.");
-          NODE
       - run: google-chrome --version
       - name: Comprobar primera página sin guardar
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.guardar)
@@ -113,15 +110,26 @@ jobs:
             await cliente.close();
           }
           NODE
-      - name: Actualizar historial en Atlas
+      - name: Planificar categorías pendientes
+        id: plan
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.guardar)
         env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          CRON_PRECIOS: ${{ github.event.schedule }}
+        run: node --import tsx src/planificar.ts "${{ matrix.tienda }}"
+      - name: Actualizar historial en Atlas
+        if: steps.plan.outputs.pasillos != ''
+        env:
+          CRON_PRECIOS: ${{ github.event.schedule }}
+          DIA_CARGA: ${{ steps.plan.outputs.dia }}
+          PASILLOS: ${{ steps.plan.outputs.pasillos }}
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: |
           test -n "$MONGODB_URI" || { echo "::error::Falta el secreto MONGODB_URI"; exit 1; }
           tienda="${{ matrix.tienda }}"
           export CONTROL_COBERTURA=inicial
           importar() {
+            export PASILLO_WEB="$1"
             if [[ "${{ matrix.tienda }}" =~ ^(jumbo|santaisabel)$ ]]; then
               node --import tsx src/importar-despensa.ts "--${{ matrix.tienda }}-web" todas "--categoria=$1"
               return $?
@@ -132,16 +140,7 @@ jobs:
               alvi) node --import tsx src/importar-alvi.ts --guardar "--categoria=$1" ;;
             esac
           }
-          # Un producto puede aparecer en varios pasillos. Importar primero los nuevos
-          # para que en el mismo día prevalezca su categoría histórica.
-          categorias=(frutas panaderia mascotas despensa lacteos carnes bebidas limpieza congelados quesos cecinas)
-          case "${{ matrix.tienda }}" in
-            jumbo) categorias=(snacks bebe higiene hogar huevos mantequillas helados postres hamburguesas apanados pulpas cultivadas manjar comidas churrascos vegetales hielo parrilleros encurtidos yoghurt "${categorias[@]}") ;;
-            unimarc) categorias=(vegetales snacks higiene bebe hogar preparados "${categorias[@]}") ;;
-            santaisabel) categorias=(snacks higiene bebe hogar preparados huevos mantequillas helados postres hamburguesas apanados pulpas cultivadas manjar comidas churrascos vegetales hielo parrilleros encurtidos yoghurt "${categorias[@]}") ;;
-            acuenta) categorias=(snacks desayuno bebe belleza hogar huevos postres preparados despensa bebidas botilleria limpieza congelados carnes lacteos yoghurt quesos cecinas frutas panaderia mascotas higiene) ;;
-            alvi) categorias=(snacks bebe hogar refrigerados lacteos yoghurt quesos cecinas despensa bebidas botilleria limpieza congelados carnes frutas panaderia mascotas higiene) ;;
-          esac
+          read -ra categorias <<< "$PASILLOS"
           echo "### ${{ matrix.tienda }} · precios web" >> "$GITHUB_STEP_SUMMARY"
           fallos=0
           pendientes=()

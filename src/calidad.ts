@@ -15,7 +15,7 @@ export function horario(inicio:number,turno:9|17=9){
 }
 type Ejecucion={event:string;created_at:string;display_title:string;conclusion:string|null;id:number};
 export function turnosDelDia(dia:string,runs:Ejecucion[],ahora=new Date()){
-  const delDia=runs.filter(r=>diaChile(new Date(r.created_at))===dia);
+  const delDia=runs.filter(r=>!r.display_title?.startsWith("Respaldo web ")&&diaChile(new Date(r.created_at))===dia);
   const programados=delDia.filter(r=>r.event==="schedule");
   // Las ejecuciones antiguas, sin hora en el título, pertenecen al único turno de la mañana.
   const turnos=([9,17] as const).map(turno=>{

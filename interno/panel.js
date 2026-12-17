@@ -37,7 +37,7 @@ function ver(t){
   $("info").innerHTML="<b>"+num(t.total)+" productos · "+num(t.precio)+" con precio · "+num(t.agotados)+" agotados</b><p>Duración "+tiempo(d?.segundos)+" · Último lote "+hora(t.hora)+" · "+cambio(t.total,t.previo)+" frente a ayer</p>";
   if(problemas(t).length)$("info").append(document.createTextNode(problemas(t).join(" · ")));
   if(d?.estado==="failure")$("info").innerHTML+="<p>GitHub marcó un fallo. Los conteos de Atlas incluyen posibles recuperaciones posteriores.</p>";
-  $("pasillos").innerHTML=t.categorias.map(c=>'<tr><td>'+c.nombre+(c.fallo?'<small class="negativo">Falló en GitHub</small>':c.pendiente?'<small>Sin actualización</small>':"")+'</td><td>'+num(c.total)+'</td><td>'+num(c.precio)+'</td><td class="'+(c.baja?"negativo":"")+'">'+cambio(c.total,c.previo)+'</td><td>'+hora(c.hora)+'</td></tr>').join("");
+  $("pasillos").innerHTML=t.categorias.map(c=>'<tr><td>'+c.nombre+(c.traslado?"<small>Reubicados · "+c.traslado+"</small>":"")+(c.fallo?'<small class="negativo">Falló en GitHub</small>':c.pendiente?'<small>Sin actualización</small>':"")+'</td><td>'+num(c.total)+'</td><td>'+num(c.precio)+'</td><td class="'+(c.baja?"negativo":"")+'">'+cambio(c.total,c.previo)+'</td><td>'+hora(c.hora)+'</td></tr>').join("");
   $("enlace").innerHTML=(d?'<a target="_blank" rel="noopener noreferrer" href="https://github.com/Minikronoz/canasta-biobio/actions/runs/'+Number(d.run)+'">Revisar ejecución en GitHub ↗</a>':"Duración no disponible")+'<p>— indica que faltan datos comparables. Horas de Chile.</p>';
   $("detalle").showModal();
 }
@@ -57,7 +57,7 @@ function dibujar(){
   const calidad=datos.calidad?num(suma("anteriores"))+" precios anteriores excluidos · "+num(suma("sinMarca"))+" disponibles sin marca · "+num(suma("invalidos"))+" precios inválidos":"Calidad pendiente de verificación";
   const zona=$("calidad");
   zona.innerHTML="<h2>Calidad y horarios de Chile</h2><p>"+calidad+"</p>";
-  if(!turnos.length)zona.insertAdjacentHTML("beforeend","<p>Horarios automáticos sin verificar en GitHub.</p>");
+  if(datos.github==="error")zona.insertAdjacentHTML("beforeend","<p>Horarios automáticos sin verificar en GitHub.</p>");
   for(const t of turnos){
     const fila=document.createElement("p");
     const titulo=document.createElement("b");
@@ -69,14 +69,44 @@ function dibujar(){
       enlace.target="_blank";enlace.rel="noopener noreferrer";enlace.textContent=" Ver ejecución ↗";
       fila.append(enlace);
     }
+    const carga=datos.cargas?.find(c=>c.turno===Number(t.prevista.slice(0,2)));
+    if(t.control){
+      const link=document.createElement("a");
+      link.href="https://github.com/Minikronoz/canasta-biobio/actions/runs/"+Number(t.control.id);
+      const estado=t.control.estado;
+      link.textContent=" · Control de respaldo "+(estado==="success"?"finalizado":estado==="en curso"?estado:"sin completar")+" ↗";
+      link.target="_blank";link.rel="noopener noreferrer";fila.append(link);
+    }
+    if(!carga)fila.append(" · Sin verificación de categorías en Atlas");
+    if(carga?.verificadas){
+      fila.append(" · "+carga.verificadas+" categorías verificadas");
+      if(carga.recuperadas){
+        const link=document.createElement("a");
+        link.href="https://github.com/Minikronoz/canasta-biobio/actions/runs/"+Number(carga.respaldo);
+        link.textContent=" · "+carga.recuperadas+" por respaldo ↗";
+        link.target="_blank";link.rel="noopener noreferrer";
+        fila.append(link);
+      }
+      if(!carga.faltan.length)fila.append(" · Cobertura completa");
+      else{
+        const detalle=document.createElement("details"),titulo=document.createElement("summary");
+        titulo.textContent=carga.faltan.length+" pendientes";
+        detalle.append(titulo,carga.faltan.join(", "));fila.append(detalle);
+        if(carga.vencido)fila.classList.add("negativo");
+      }
+    }else if(carga?.vencido&&t.estado!=="Completada"&&t.estado!=="Aún no programada"){
+      fila.append(" · Más de 45 min sin categorías verificadas");
+      fila.classList.add("negativo");
+    }
     zona.append(fila);
   }
+  if(!datos.movimientos)zona.insertAdjacentHTML("beforeend","<p>Cambios de categoría sin verificar.</p>");
   if(datos.manual){
     const nota=document.createElement("p");
     nota.textContent="La última carga fue manual. Inicio "+datos.manual+".";
     zona.append(nota);
   }
-  zona.classList.toggle("desfase",turnos.some(t=>t.alerta));
+  zona.classList.toggle("desfase",turnos.some(t=>t.alerta)||datos.cargas?.some(c=>c.vencido&&c.verificadas&&c.faltan.length));
   const visibles=$("alertas").checked?fallos:lista;
   $("vacio").hidden=!!visibles.length;
   $("filas").innerHTML=visibles.map(t=>{

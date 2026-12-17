@@ -5,7 +5,8 @@ import {fileURLToPath} from "node:url";
 import {horario,turnosDelDia} from "./calidad.js";
 import {fechaLocal,diaChile} from "./dia.js";
 import {diasAntes} from "./detector.js";
-import {origen,resumen,type Tarea,type Lote} from "./monitor.js";
+import {registros,estadoCargas} from "./turnos.js";
+import {origen,resumen,mover,type Traslados,type Tarea,type Lote} from "./monitor.js";
 
 // Montar exclusivamente después del control de acceso.
 export function panelPrivado(cliente:MongoClient){
@@ -29,6 +30,28 @@ export function panelPrivado(cliente:MongoClient){
       if(tienda)lotes.push({...tienda,dia:_id.dia,hora:_id.id?.getTimestamp?.().getTime()??0,total,precio,agotados});
     }
     return lotes;
+  }
+  async function movimientos(dia:string){
+    const ayer=diasAntes(dia,1),m:Traslados=new Map();
+    type Posicion={fuente:string;categoria:string};
+    const cursor=cliente.db("canasta_biobio").collection("observaciones").aggregate<{
+      _id:{antes:Posicion;ahora:Posicion};total:number
+    }>([
+      {$match:{alcance:"web",sucursalId:null,dia:{$in:[ayer,dia]}}},
+      {$group:{_id:"$productoId",antes:{$max:{$cond:[{$eq:["$dia",ayer]},{fuente:"$fuente",categoria:"$categoria"},null]}},
+        ahora:{$max:{$cond:[{$eq:["$dia",dia]},{fuente:"$fuente",categoria:"$categoria"},null]}}}},
+      {$match:{antes:{$ne:null},ahora:{$ne:null},$expr:{$ne:["$antes","$ahora"]}}},
+      {$group:{_id:{antes:"$antes",ahora:"$ahora"},total:{$sum:1}}}
+    ],{maxTimeMS:15000});
+    for await(const {_id:{antes,ahora},total} of cursor)
+      mover(m,origen(antes.fuente,antes.categoria),origen(ahora.fuente,ahora.categoria),total);
+    return m;
+  }
+  let traslados:{dia:string;fin:number;valor:Promise<Traslados|null>}|undefined;
+  function cambios(dia:string){
+    if(!traslados||traslados.dia!==dia||traslados.fin<Date.now())
+      traslados={dia,fin:Date.now()+180000,valor:movimientos(dia).catch(()=>null)};
+    return traslados.valor;
   }
   async function calidad(dia:string){
     const db=cliente.db("canasta_biobio");
@@ -66,8 +89,11 @@ export function panelPrivado(cliente:MongoClient){
   }
   type Job={name:string;id:number;steps:{name:string;started_at:string;completed_at:string|null;conclusion:string|null;status:string}[]};
   async function acciones(dia:string){
-    const {workflow_runs}=await github<{workflow_runs:{id:number;created_at:string;event:string;display_title:string;conclusion:string|null}[]}>("actions/workflows/precios.yml/runs?branch=main&per_page=50");
-    const turnos=turnosDelDia(dia,workflow_runs);
+    const {workflow_runs}=await github<{workflow_runs:{id:number;created_at:string;event:string;display_title:string;conclusion:string|null}[]}>("actions/workflows/precios.yml/runs?branch=main&per_page=100");
+    const turnos=turnosDelDia(dia,workflow_runs).map(t=>{
+      const b=workflow_runs.find(r=>r.event==="schedule"&&diaChile(new Date(r.created_at))===dia&&r.display_title==="Respaldo web "+t.prevista);
+      return {...t,control:b?{id:b.id,estado:b.conclusion??"en curso"}:null};
+    });
     for(const r of workflow_runs.filter(x=>["schedule","workflow_dispatch"].includes(x.event)&&diaChile(new Date(x.created_at))===dia).slice(0,5)){
       const {jobs}=await github<{jobs:Job[]}>("actions/runs/"+r.id+"/jobs");
       const tareas:Tarea[]=[];
@@ -107,15 +133,21 @@ export function panelPrivado(cliente:MongoClient){
     if(typeof dia!=="string"||!dias.includes(dia))return res.sendStatus(400);
     try{
       if(!datos||datos.hoy!==hoy||datos.fin<Date.now())datos={hoy,fin:Date.now()+30000,valor:atlas(hoy)};
-      const [lotes,registro,revision]=await Promise.all([datos.valor,trabajos(dia),revisar(dia).catch(()=>null)]);
+      const [lotes,registro,revision,mov,marcas]=await Promise.all([
+        datos.valor,trabajos(dia),revisar(dia).catch(()=>null),cambios(dia),
+        registros(cliente.db("canasta_biobio")).find({dia},{maxTimeMS:5000}).toArray().catch(()=>null)
+      ]);
+      const cargas=marcas?estadoCargas(dia,marcas):[];
+      const ultima=cargas.filter(c=>c.verificadas).at(-1);
+      const completas=ultima?new Set(marcas?.filter(m=>m.turno===ultima.turno).map(m=>m.tienda+"/"+m.categoria)):undefined;
       const tareas=registro?.tareas;
-      const tiendas=resumen(lotes,dia,tareas??[]).map(t=>{
+      const tiendas=resumen(lotes,dia,tareas??[],mov??new Map(),completas).map(t=>{
         const q=revision?.get("www."+t.id+".cl");
         const anteriores=q?.anteriores??0,sinMarca=q?.sinMarca??0,invalidos=q?.invalidos??0;
         return {...t,anteriores,sinMarca,invalidos,alerta:t.alerta||!!(invalidos||sinMarca||anteriores)};
       });
       const serie=dias.slice().reverse().map(fecha=>({fecha,total:lotes.filter(l=>l.dia===fecha).reduce((s,l)=>s+l.total,0)}));
-      res.json({dias,dia,tiendas,serie,calidad:!!revision,turnos:registro?.turnos??[],manual:registro?.manual??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
+      res.json({dias,dia,tiendas,serie,cargas,movimientos:!!mov,calidad:!!revision,turnos:registro?.turnos??[9,17].map(h=>({prevista:h===9?"09:00":"17:00",estado:"GitHub sin verificar",alerta:true})),manual:registro?.manual??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
     }catch{datos=undefined;res.status(503).json({error:"No se pudo leer Atlas"})}
   });
   router.use(express.static(fileURLToPath(new URL("../interno/",import.meta.url)),{cacheControl:false}));
