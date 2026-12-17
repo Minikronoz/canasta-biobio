@@ -53,6 +53,7 @@ export function relevancia(valor:string,terminos:string[]){
   let puntos=0;
   for(const t of terminos){
     if(partes.includes(t))puntos+=3;
+    else if(/^\d+$/.test(t)&&partes.some(p=>p===t+"ml"||p===t+"g"))puntos+=2;
     else if(/^\d/.test(t) || !partes.some(p=>p.startsWith(t)))return -1;
   }
   if(partes[0]===terminos[0])puntos+=6;

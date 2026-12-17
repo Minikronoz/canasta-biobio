@@ -257,3 +257,15 @@ body:has(#opciones[open]){overflow:hidden}
 #deshacer-marcas{font-size:14px;margin:8px 0}
 @media(max-width:360px){#alternativas{padding:10px}.opcion-marca{padding:8px}#alternativas .opcion-marca label{grid-template-columns:20px 32px minmax(0,1fr)}.opcion-marca img{width:32px}.opcion-marca a{margin-left:70px}}
 body small.precio-anterior{display:block;color:#804414;background:#fff3db;border-radius:6px;padding:4px 7px;font-size:12px;line-height:1.45}
+
+.resumen-precio{display:grid;gap:5px;background:#e9f4e0;color:#123e35;padding:14px 16px;border-radius:13px;margin:10px 0;font-size:14px;line-height:1.4}
+.resumen-precio strong{font-size:18px;line-height:1.25}
+#detalle .otra-ficha,.fila-historial{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+#detalle .otra-ficha button{font-size:12px;padding:5px 7px;min-height:34px}
+#historial{max-height:90dvh;padding:18px}
+#historial .grafico[hidden]{display:none}
+.fila-historial{padding:10px 0;border-bottom:1px solid #dae2d8}
+.fila-historial b:first-child{flex:1 0 60%}
+.fila-historial span{font-size:12px;color:#466660}
+.fila-historial span.bajo{color:#126339;font-weight:700}
+.fila-historial span.subio{color:#973719;font-weight:700}

@@ -10,10 +10,13 @@ export const tiendas = [
  ["alvi-web","Alvi"]
 ] as const;
 const compararNombre=new Intl.Collator("es").compare;
-export type Oferta = {antiguedad?:number;imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
+type LecturaCorta={dia:string;precio:number};
+export type Oferta = {grupoCatalogo?:{clave:string;marca:string;nombre:string};previa?:LecturaCorta;variantes?:{id:string;url:string}[];antiguedad?:number;imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-const conPrecio = (p:Oferta|null):p is Oferta => !!p && (p.antiguedad??0)===0 && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
+const conPrecio = (p:Oferta|null):p is Oferta => !!p && (p.antiguedad??0)===0 && publicado(p);
+const ayer = (p:Oferta|null):p is Oferta => !!p && p.antiguedad===1 && publicado(p);
+const publicado = (p:Oferta|null):p is Oferta => !!p && ["disponible","publicado"].includes(p.disponibilidad) && Number.isSafeInteger(p.precio) && Number(p.precio)>0;
 type FichaBebida={
   estilo?:string; alcohol?:string; tipo?:string; azucar?:string; gas?:string; retorno?:string;
   envase:string; unidades:number|null; ml:number|null; precioUnidad:number|null;
@@ -65,6 +68,30 @@ function clasificarBebida(p:Oferta):Oferta {
 function pertenece(p:Oferta|null,categoria:string){
   return p?.categoria===categoria || (categoria==="bebidas" && (!!p?.bebida || p?.categoria==="botilleria"));
 }
+export const coincideId=(p:Oferta|null,ids:Set<string>)=>!!p&&(ids.has(p.id)||p.variantes?.some(v=>ids.has(v.id))===true);
+
+// Las fichas de ambas cadenas indican variedad virgen en la descripción técnica.
+function tituloFicha(p:Oferta){
+  const nombre=texto(p.nombre);
+  if(texto(p.marca)==="mi tierra"&&nombre==="aceite de coco mi tierra 350 g"&&
+    /^https:\/\/www\.(jumbo|santaisabel)\.cl\/aceite-de-coco-mi-tierra-350-g\/p$/.test(p.url))
+    return "aceite de coco virgen mi tierra frasco 350 g";
+  return nombre;
+}
+
+// Agrupar presentaciones idénticas sin borrar códigos ni sumar sus historiales.
+function consolidar(lista:Oferta[]){
+  const p=lista[0];
+  const clave=p?.grupoCatalogo?.clave;
+  if(!p||lista.length<2||!p.marca||!clave)return lista;
+  // Una foto o un título compartidos no prueban equivalencia. Revalidar la
+  // metadata revisada en Atlas cada vez que la tienda actualiza sus fichas.
+  if(!lista.every(x=>!x.muestra&&x.categoria===p.categoria&&x.grupoCatalogo?.clave===clave&&
+    x.grupoCatalogo.marca===x.marca&&x.grupoCatalogo.nombre===x.nombre&&
+    x.precio===p.precio&&x.disponibilidad===p.disponibilidad&&x.observadoEn===p.observadoEn))return lista;
+  const [principal,...otras]=[...lista].sort((a,b)=>a.id.localeCompare(b.id));
+  return [{...principal!,variantes:otras.map(({id,url})=>({id,url}))}];
+}
 export function agrupar(catalogos:Oferta[][]) {
   const grupos = new Map<string,Oferta[][]>();
   catalogos.forEach((productos, tienda) => {
@@ -75,7 +102,7 @@ export function agrupar(catalogos:Oferta[][]) {
         : ["lacteos","refrigerados"].includes(original.categoria)&&/^huevos?\b/.test(texto(original.nombre)) ? {...original,categoria:"huevos"}
         : fueraDeSeccion(original.categoria,texto(original.nombre)) ? {...original,categoria:"otros"}
         : clasificarBebida(original);
-      const clave = JSON.stringify([texto(p.marca), texto(p.nombre)]);
+      const clave = JSON.stringify([texto(p.marca), tituloFicha(p)]);
       if (!grupos.has(clave)) grupos.set(clave,catalogos.map(()=>[]));
       grupos.get(clave)![tienda]!.push(p);
     }
@@ -100,7 +127,7 @@ export function agrupar(catalogos:Oferta[][]) {
     if(!fresco && !ficha && producto.categoria==="despensa" && formato){
       const [base,total]=formato.split(":");
       ofertas=ofertas.map(p=>{
-        if(!conPrecio(p) || !Number(total))return p;
+        if(!publicado(p) || !Number(total))return p;
         const valor=Math.round(p.precio!*(base==="un"?1:1000)/Number(total));
         if(base==="g")return {...p,precioKilo:valor};
         if(base==="ml")return {...p,precioLitro:p.precioLitro??valor};
@@ -109,7 +136,17 @@ export function agrupar(catalogos:Oferta[][]) {
     }
     filas.push({fresco,ofertas, formato, busqueda:normalizar(producto.nombre+" "+(producto.marca??""))});
   }
-  for (const grupo of grupos.values()) {
+  for (const originales of grupos.values()) {
+    const grupo=originales.map(lista=>{
+      if(lista.length<2)return lista;
+      const lotes=new Map<string,Oferta[]>();
+      for(const p of lista){
+        const clave=p.grupoCatalogo?.clave??"";
+        if(!lotes.has(clave))lotes.set(clave,[]);
+        lotes.get(clave)!.push(p);
+      }
+      return [...lotes.values()].flatMap(consolidar);
+    });
     const productos = grupo.flat();
     const primero = productos[0]!;
     const mismaRuta = productos.every(p=>new URL(p.url).pathname===new URL(primero.url).pathname);
@@ -187,13 +224,14 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
       const unidades=grupo.ofertas.find(p=>p?.categoria===categoria)?.bebida?.unidades;
       if(unidades)tamanos.add(unidades);
     }
-    if(ids && !grupo.ofertas.some(p=>p && ids.has(p.id)))continue;
+    if(ids && !grupo.ofertas.some(p=>coincideId(p,ids)))continue;
     if(categoria&&!grupo.ofertas.some(p=>pertenece(p,categoria)))continue;
     const puntos=relevancia(grupo.busqueda,terminos);
     if(puntos<0)continue;
     const ofertas=grupo.ofertas.map((p,i)=>{
       if(!seleccion.has(tiendas[i]![0]))return null;
-      if((disponibles || minimo>0 || maximo!==Infinity) && (!conPrecio(p)||p.precio!<minimo||p.precio!>maximo))return null;
+      if(disponibles&&!conPrecio(p)&&!ayer(p))return null;
+      if((minimo>0||maximo!==Infinity)&&(!publicado(p)||(p.antiguedad??0)>1||p.precio!<minimo||p.precio!>maximo))return null;
       if(!detector)return p;
       if(!conPrecio(p))return null;
       const estado=p.detector?.estado;
@@ -217,16 +255,17 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
       if(!ficha || (estilo && ficha.estilo!==estilo) || (envase && ficha.envase!==envase) ||
         (alcohol && ficha.alcohol!==alcohol) || (pack && String(ficha.unidades)!==pack))continue;
     }
-    if((especial || esFresco) && soloBajas && !ofertas.some(p=>conPrecio(p) && p.anterior && p.anterior.dia<p.observadoEn && p.anterior.precio>p.precio!))continue;
-    const precios=ofertas.filter(conPrecio).map(p=>p.precio!);
+    const comparables=ofertas.some(conPrecio)?ofertas.filter(conPrecio):ofertas.filter(ayer);
+    if((especial || esFresco) && soloBajas && !comparables.some(p=>p.anterior && p.anterior.dia<p.observadoEn && p.anterior.precio>p.precio!))continue;
+    const precios=comparables.map(p=>p.precio!);
     if(q.get("cobertura")==="ambos" && precios.length!==seleccion.size)continue;
     if(q.get("cobertura")==="cadenas" && precios.length<2)continue;
     const precio=precios.length?Math.min(...precios):null;
     const diferencia=precios.length>=2?Math.max(...precios)-precio!:null;
     if(producto.marca)marcas.set(texto(producto.marca),producto.marca.trim());
-    const kilo=orden==="kilo"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioKilo || Infinity)):Infinity;
-    const litro=orden==="litro"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioLitro || Infinity)):Infinity;
-    const unidad=orden==="unidad"?Math.min(...ofertas.filter(conPrecio).map(p=>p.precioUnidad??p.bebida?.precioUnidad??Infinity)):Infinity;
+    const kilo=orden==="kilo"?Math.min(...comparables.map(p=>p.precioKilo || Infinity)):Infinity;
+    const litro=orden==="litro"?Math.min(...comparables.map(p=>p.precioLitro || Infinity)):Infinity;
+    const unidad=orden==="unidad"?Math.min(...comparables.map(p=>p.precioUnidad??p.bebida?.precioUnidad??Infinity)):Infinity;
     // Ordenar por la variación del precio que encabeza la tarjeta, incluso en empates.
     const descuento=orden==="descuento"?Math.max(...ofertas.map(p=>
       conPrecio(p) && p.precio===precio && p.detector && "variacion" in p.detector
@@ -288,17 +327,19 @@ export function sugerir(nombres:string[],consulta:string){
 
 // Cada producto participa a lo sumo una vez por lista. Los índices identifican
 // el canal exacto, incluso cuando una cadena ofrece retiro y precio web.
-function clasificar(grupos:Grupo[], categoria="", origen="") {
-  type Cambio = {completas:Grupo["ofertas"]; p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
+type Cambio = {completas:Grupo["ofertas"]; p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
+function clasificar(grupos:Grupo[], categoria="", origen="", previo=false):{bajadas:Cambio[];ahorros:Cambio[]} {
   const bajadas:Cambio[]=[], ahorros:Cambio[]=[];
   const cadena=(i:number)=>{
     const origen=tiendas[i]![0];
     return origen.replace(/-web$/,"");
   };
   for(const {ofertas} of grupos){
+    if(previo&&ofertas.some(conPrecio))continue;
+    const admite=previo?ayer:conPrecio;
     let baja:Cambio|undefined, ahorro:Cambio|undefined;
     for(const [i,p] of ofertas.entries()){
-      if(!conPrecio(p)||p.muestra||!p.observadoEn)continue;
+      if(!admite(p)||p.muestra||!p.observadoEn)continue;
       // Filtrar antes de elegir el ganador conserva ofertas que no lideran el ranking general.
       if(categoria && !pertenece(p,categoria))continue;
       if(origen && tiendas[i]![0]!==origen)continue;
@@ -309,7 +350,7 @@ function clasificar(grupos:Grupo[], categoria="", origen="") {
           baja={completas:ofertas,p,i,dia:antes.dia,referencia:antes.precio,diferencia};
       }
       for(const [j,otra] of ofertas.entries()){
-        if(!conPrecio(otra)||otra.muestra||otra.observadoEn!==p.observadoEn||cadena(i)===cadena(j))continue;
+        if(!admite(otra)||otra.muestra||otra.observadoEn!==p.observadoEn||cadena(i)===cadena(j))continue;
         const diferencia=otra.precio!-p.precio!;
         if(diferencia>(ahorro?.diferencia??0))
           ahorro={completas:ofertas,p,i,otra:j,alternativa:otra,dia:otra.observadoEn,referencia:otra.precio!,diferencia};
@@ -320,6 +361,11 @@ function clasificar(grupos:Grupo[], categoria="", origen="") {
   }
   const mejores=(lista:Cambio[])=>lista.sort((a,b)=>b.diferencia-a.diferencia ||
     b.p.observadoEn.localeCompare(a.p.observadoEn) || a.p.nombre.localeCompare(b.p.nombre,"es") || a.p.id.localeCompare(b.p.id));
+  if(!previo&&(!bajadas.length||!ahorros.length)){
+    const anteriores=clasificar(grupos,categoria,origen,true);
+    if(!bajadas.length)bajadas.push(...anteriores.bajadas);
+    if(!ahorros.length)ahorros.push(...anteriores.ahorros);
+  }
   return {bajadas:mejores(bajadas),ahorros:mejores(ahorros)};
 }
 

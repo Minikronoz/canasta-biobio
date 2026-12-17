@@ -70,6 +70,11 @@ const fecha = new Intl.DateTimeFormat("es-CL", {dateStyle:"medium",timeZone:"UTC
 
 const publicadoConPrecio = p => (p?.disponibilidad === "disponible" || p?.disponibilidad === "publicado") && Number.isFinite(p.precio);
 const disponible=p=>publicadoConPrecio(p)&&(p.antiguedad??0)===0;
+function preciosComparables(presentes){
+  const actuales=presentes.filter(o=>disponible(o.p));
+  return (actuales.length?actuales:presentes.filter(o=>o.p.antiguedad===1&&publicadoConPrecio(o.p)))
+    .sort((a,b)=>a.p.precio-b.p.precio);
+}
 function vigencia(p){
   const n=p.antiguedad;
   if(n===0)return "Hoy";
@@ -92,7 +97,7 @@ function nodo(tag, contenido) {
 }
 function botonFavorito(producto,completas){
   const clave=completas.find(Boolean).id;
-  const marcado=()=>completas.find(p=>p && favoritos.has(p.id));
+  const marcado=()=>completas.flatMap(p=>p?[p,...p.variantes??[]]:[]).find(p=>favoritos.has(p.id));
   const fav=nodo("button");
   fav.type="button";
   fav.className="corazon";
@@ -106,7 +111,7 @@ function botonFavorito(producto,completas){
   pintar(fav);
   fav.onclick=()=>{
     const anterior=marcado();
-    if(anterior)favoritos.delete(anterior.id);
+    if(anterior){for(const p of completas)if(p){favoritos.delete(p.id);for(const v of p.variantes??[])favoritos.delete(v.id)}}
     else if(favoritos.size<100)favoritos.set(clave,minimo(completas));
     else{
       const aviso="Puedes guardar hasta 100 favoritos.";
@@ -157,13 +162,13 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   if(producto.imagen){const img=nodo("img"); img.onerror=()=>img.replaceWith(nodo("small","Sin imagen")); img.src=producto.imagen; img.alt=""; img.loading="lazy"; foto.append(img);}
   datos.append(nodo("small",producto.marca || tiendas[ofertas.findIndex(p=>p?.id===producto.id)]),nodo("h2",producto.nombre));
   const presentes = ofertas.map((p,i)=>({p,i})).filter(o=>o.p);
-  const comprables = presentes.filter(o=>disponible(o.p)).sort((a,b)=>a.p.precio-b.p.precio);
+  const comprables=preciosComparables(presentes);
   const empatadas=comprables.filter(o=>o.p.precio===comprables[0].p.precio);
   const mejor=empatadas.sort((a,b)=>(a.p.detector?.variacion??Infinity)-(b.p.detector?.variacion??Infinity))[0];
   const indicador=mejor && indicadorPrecio(mejor.p);
   const anterior=presentes.filter(o=>publicadoConPrecio(o.p)&&o.p.antiguedad>0)
     .sort((a,b)=>a.p.antiguedad-b.p.antiguedad)[0];
-  datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : anterior?"Sin precio de hoy":"Sin precio"));
+  datos.append(nodo("b",mejor ? moneda.format(mejor.p.precio) : anterior?"Último registro":presentes.every(o=>o.p.disponibilidad==="agotado")?"Agotado":"Sin precio"));
   if(!mejor&&anterior){
     const nota=nodo("small",vigencia(anterior.p)+" · "+moneda.format(anterior.p.precio)+" en "+tiendas[anterior.i]);
     nota.className="precio-anterior";
@@ -212,7 +217,7 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
 
   const paraDetalle=seleccionadas?completas.map((p,i)=>({p,i})).filter(o=>o.p && seleccionadas.has(origenes[o.i])):presentes;
-  const cantidad=paraDetalle.filter(o=>disponible(o.p)).length;
+  const cantidad=preciosComparables(paraDetalle).length;
   const comparar=nodo("button",cantidad>1?"Comparar ("+cantidad+")":"Ver detalle");
   comparar.setAttribute("aria-haspopup","dialog");
   comparar.setAttribute("aria-label",comparar.textContent+" · "+producto.nombre);
@@ -271,30 +276,51 @@ function abrirDetalle(producto,presentes){
   el("nombre-detalle").textContent=producto.nombre;
   const detalle=el("precios-detalle");
   detalle.replaceChildren();
-  const precio=({p})=>disponible(p)?p.precio:Infinity;
-  presentes.sort((a,b)=>precio(a)-precio(b));
-  detalle.append(nodo("small","Precios web. La disponibilidad puede variar en tienda."));
-  const precios=presentes.filter(o=>disponible(o.p));
+  const precios=preciosComparables(presentes);
+  const corte=precios[0]?.p.observadoEn;
+  presentes=[...precios,...presentes.filter(o=>!precios.includes(o))];
+  if(precios.length){
+    const mejor=precios[0].p, diferencia=precios.at(-1).p.precio-mejor.precio;
+    const resumen=nodo("div");resumen.className="resumen-precio";
+    const tiendasMin=precios.filter(o=>o.p.precio===mejor.precio).map(o=>tiendas[o.i]);
+    resumen.append(nodo("small",vigencia(mejor)+" · "+fechaBreve(corte)+" · Precios web"),
+      nodo("strong",moneda.format(mejor.precio)+" en "+tiendasMin.join(", ")),
+      nodo("span",precios.length===1?"Una tienda con precio en esa fecha":diferencia?
+        "Ahorras "+moneda.format(diferencia)+" frente a "+tiendas[precios.at(-1).i]+" por envase":"Todas registraron el mismo precio"));
+    detalle.append(resumen);
+  }else detalle.append(nodo("small","Sin precios recientes para comparar."));
+  detalle.append(nodo("small","Confirma el precio y el stock en la tienda."));
   const comparar=precios.length>1 && precios.every(o=>o.p.observadoEn===precios[0].p.observadoEn);
   for(const {p,i} of presentes){
     const seccion=nodo("section"),fila=nodo("div"),nombre=nodo("a",tiendas[i]);
     seccion.className="cadena-detalle";
     fila.className="precio-cadena";
     nombre.setAttribute("aria-label","Ver producto en "+tiendas[i]+" (nueva pestaña)");
-    if(comparar && disponible(p) && p.precio===precios[0].p.precio){
+    if(comparar && publicadoConPrecio(p) && p.observadoEn===corte && p.precio===precios[0].p.precio){
       seccion.classList.add("mejor-precio");
       seccion.append(nodo("strong",precios.at(-1).p.precio===p.precio?"Mismo precio":"Menor precio"));
     }
     nombre.href=p.url; nombre.target="_blank"; nombre.rel="noopener";
     fila.append(nombre,nodo("b",publicadoConPrecio(p)?moneda.format(p.precio):p.disponibilidad==="agotado"?"Agotado":"Sin precio"));
     const unidad=p.precioKilo?"kg":p.precioLitro?"litro":p.precioUnidad?"unidad":"";
-    const medida=disponible(p)&&unidad?moneda.format(p.precioKilo||p.precioLitro||p.precioUnidad)+" / "+unidad+" · ":"";
-    const fecha=nodo("small",medida+vigencia(p)+" · "+fechaBreve(p.observadoEn));
-    if(p.antiguedad>0){
-      fecha.className="precio-anterior";
-      fecha.append(" · Solo referencia");
+    const medida=publicadoConPrecio(p)&&unidad?moneda.format(p.precioKilo||p.precioLitro||p.precioUnidad)+" / "+unidad+" · ":"";
+    seccion.append(fila);
+    const datos=[];
+    if(medida)datos.push(medida.slice(0,-3));
+    if(p.observadoEn!==corte||!publicadoConPrecio(p))datos.push(vigencia(p)+" · "+fechaBreve(p.observadoEn));
+    else if(p.precio>precios[0].p.precio)datos.push("+"+moneda.format(p.precio-precios[0].p.precio)+" vs. mínimo");
+    if(datos.length)seccion.append(nodo("small",datos.join(" · ")));
+    if(p.previa&&publicadoConPrecio(p)){
+      const cambio=p.precio-p.previa.precio;
+      seccion.append(nodo("small",(cambio===0?"Sin cambio":(cambio>0?"Subió ":"Bajó ")+moneda.format(Math.abs(cambio)))+" desde el "+fechaBreve(p.previa.dia)));
     }
-    seccion.append(fila,fecha);
+    for(const [n,v] of (p.variantes??[]).entries()){
+      const enlace=nodo("a","Otra ficha de la tienda ↗");
+      enlace.href=v.url;enlace.target="_blank";enlace.rel="noopener";
+      const ver=nodo("button","Historial de ficha "+(n+2));
+      ver.onclick=()=>mostrarHistorial(p.nombre,[{id:v.id,origen:origenes[i],nombre:tiendas[i]}]);
+      const extra=nodo("small");extra.className="otra-ficha";extra.append(enlace,ver);seccion.append(extra);
+    }
     const indicador=indicadorPrecio(p,true);
     if(indicador){
       const mas=nodo("details");
@@ -307,7 +333,7 @@ function abrirDetalle(producto,presentes){
   historial.disabled=presentes.every(({p})=>p.muestra);
   historial.textContent=historial.disabled?"Muestra sin historial":"Ver historial de precios";
   historial.onclick=()=>mostrarHistorial(producto.nombre,presentes.map(({p,i})=>({id:p.id,origen:origenes[i],nombre:tiendas[i]})));
-  el("detalle").showModal();
+  el("detalle").showModal();el("detalle").scrollTop=0;
 }
 const claveFav="biobio.favoritos.1";
 const favoritos=new Map();
@@ -322,7 +348,7 @@ function guardarFavoritos(){
   catch{el("aviso").textContent="Los favoritos solo se conservarán en esta pestaña."}
 }
 function registrar(ofertas){
-  for(const p of ofertas)if(p)ofertasPorId.set(p.id,ofertas);
+  for(const p of ofertas)if(p){ofertasPorId.set(p.id,ofertas);for(const v of p.variantes??[])ofertasPorId.set(v.id,ofertas)}
 }
 function alertas(){
   el("favoritos").textContent="♥ Favoritos · "+favoritos.size;
@@ -453,6 +479,10 @@ function presentarPortada({bajadas,ahorros}){
   for(const [id,items] of [["rebajas",bajadas],["ahorros",ahorros]]){
     const lista=el(id).querySelector("div");
     lista.replaceChildren(...items.map(filaExtra));
+    const panel=el(id);
+    panel.querySelector(".ver-mas").hidden=!items.length;
+    const mensaje=id==="rebajas"?"Primera y última lectura en la misma tienda en 14 días.":"Diferencia entre cadenas para el mismo producto y día.";
+    panel.querySelector("p").textContent=items[0]?.p.antiguedad===1?"Precios de ayer · "+fechaBreve(items[0].p.observadoEn)+". "+mensaje:mensaje;
     if(!items.length)lista.append(nodo("p","Sin comparaciones disponibles por ahora."));
   }
   el("destacados").hidden=false;

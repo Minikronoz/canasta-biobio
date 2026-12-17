@@ -870,8 +870,11 @@ test("Un precio anterior permanece en detalle sin competir por ahorro, mínimo n
   assert.equal(destacados(g).ahorros.length,0);
   assert.equal(destacados(g).bajadas.length,0);
   const antiguas=agrupar([[viejo],[{...hoy,antiguedad:1}]]);
-  assert.equal(consultar(antiguas,new URLSearchParams("disponible=1")).filas.length,0);
-  assert.equal(destacados(antiguas).ahorros.length,0);
+  assert.equal(consultar(antiguas,new URLSearchParams("disponible=1")).filas.length,1);
+  assert.equal(destacados(antiguas).ahorros[0].diferencia,400);
+  assert.equal(destacados(antiguas).bajadas[0].p.antiguedad,1);
+  assert.equal(consultar(antiguas,new URLSearchParams()).filas[0].precio,500);
+  assert.equal(destacados(agrupar([[{...viejo,antiguedad:2}]])).bajadas.length,0);
 });
 test("Repetir cuando cae al menos 15 % sin exigir datos previos a una categoría nueva",()=>{
   assert.equal(caida(37,44),true);
@@ -942,4 +945,27 @@ test("Alvi normaliza la medida declarada y descarta paquetes ambiguos",()=>{
   assert.equal(medidaMayorista("170 kg","Papel 170mts"),null);
   assert.equal(medidaMayorista("1800 un","Pasta dental 6 un de 50 g"),null);
   assert.deepEqual(medidaMayorista("1 L","Aceite 1000 ml"),{unidad:"L",cantidad:1});
+});
+
+test("Las equivalencias revisadas en Atlas conservan enlaces e identificadores",()=>{
+  const aceite=(id,precio=2450)=>lectura(id,precio,precio,{grupoCatalogo:{clave:"aceite",marca:"Cuisine & Co",nombre:"Aceite de Maravilla 900 ml"},marca:"Cuisine & Co",nombre:"Aceite de Maravilla 900 ml",imagen:"https://ejemplo.cl/arquivos/ids/"+id+"/Aceite-maravilla-900-ml.jpg"});
+  const g=agrupar([[aceite("a"),aceite("b")],[aceite("c",2430),aceite("d",2430)]]);
+  assert.equal(g.length,1);
+  assert.equal(consultar(g,new URLSearchParams("ids=b")).filas[0].precio,2430);
+  assert.equal(consultar(g,new URLSearchParams("buscar=aceite+900")).total,1);
+  assert.equal(consultar(g,new URLSearchParams("buscar=aceite+90")).total,0);
+  assert.equal(agrupar([[aceite("a"),aceite("b",3000)]]).length,2);
+  assert.equal(agrupar([[aceite("a"),aceite("b"),{...aceite("c"),grupoCatalogo:undefined}]]).length,2);
+  for(const cambio of [{observadoEn:"2026-12-11"},{disponibilidad:"agotado"},{grupoCatalogo:{...aceite("a").grupoCatalogo,nombre:"Otro"}}]){
+    assert.equal(agrupar([[aceite("a"),{...aceite("b"),...cambio}]]).length,2);
+  }
+  assert.equal(agrupar([[aceite("a"),{...aceite("b"),grupoCatalogo:undefined}]]).length,2);
+});
+test("No presentar precios de hace dos días como recientes ni juntar días distintos",()=>{
+  const a=lectura("a",500,600,{antiguedad:2,observadoEn:"2026-12-10"});
+  const b=lectura("b",700,800,{antiguedad:1});
+  const g=agrupar([[a],[b]]);
+  assert.equal(destacados(g).ahorros.length,0);
+  assert.equal(consultar(g,new URLSearchParams("disponible=1")).filas[0].precio,700);
+  assert.equal(consultar(agrupar([[a]]),new URLSearchParams("disponible=1")).total,0);
 });

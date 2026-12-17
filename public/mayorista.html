@@ -14,9 +14,9 @@
 <label>Mínimo exigido<select id="maximo"><option value="">Cualquiera</option><option value="2">Hasta 2 envases</option><option value="3">Hasta 3 envases</option><option value="6">Hasta 6 envases</option><option value="12">Hasta 12 envases</option></select></label>
 <label>Orden<select id="orden"><option value="">Nombre</option><option value="medida" disabled>Menor precio por medida</option><option value="total">Menor gasto mínimo</option><option value="ahorro">Mayor ahorro al mínimo</option></select></label>
 </form>
-<div class="barra"><p id="estado" role="status">Consultando precios de hoy…</p><button id="limpiar">Limpiar filtros</button></div>
+<div class="barra"><p id="estado" role="status">Consultando precios…</p><button id="limpiar">Limpiar filtros</button></div>
 <div id="lista"></div><div class="paginas"><button id="antes">← Anterior</button><span id="pagina"></span><button id="siguiente">Siguiente →</button></div>
-<p class="nota">Simulación en pesos chilenos, sin despacho. Se muestran solo tramos verificados hoy con ahorro por volumen. Los formatos ambiguos se comparan solo por envase.</p>
+<p class="nota">Simulación en pesos chilenos, sin despacho. Se muestran solo tramos de la fecha indicada con ahorro por volumen. Los formatos ambiguos se comparan solo por envase.</p>
 </main>
 <dialog id="resumen" aria-labelledby="titulo"><div class="barra"><h2 id="titulo">Mi cálculo mensual</h2><button id="cerrar" aria-label="Cerrar">×</button></div><p>Cálculo aparte de tus listas regulares. Se guarda en este navegador.</p><div id="lineas"></div><div id="totales" role="status"></div><button id="volver">Seguir comparando</button></dialog>
 </body></html>

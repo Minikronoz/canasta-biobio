@@ -44,7 +44,7 @@ function indice(grupos:Grupo[]){
     const familia=familias.get(ficha.clave)??[];
     familias.set(ficha.clave,familia);
     familia.push({grupo,marca:ficha.marca});
-    for(const p of grupo.ofertas)if(p&&!p.muestra)porId.set(p.id,familia);
+    for(const p of grupo.ofertas)if(p&&!p.muestra){porId.set(p.id,familia);for(const v of p.variantes??[])porId.set(v.id,familia)}
   }
   indices.set(grupos,porId);
   return porId;

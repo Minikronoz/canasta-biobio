@@ -189,7 +189,7 @@
   <div class="rango"><label>Desde ($)<input type="number" min="0" inputmode="numeric" id="desdePrecio" placeholder="0"></label>
   <label>Hasta ($)<input type="number" min="0" inputmode="numeric" id="hastaPrecio" placeholder="Sin límite"></label></div>
   <small role="status" id="error-rango"></small>
-  <label class="check"><input type="checkbox" id="disponible">Solo con precio disponible</label><label>Marca<input type="search" id="marca" maxlength="100" autocomplete="off" placeholder="Escribe una marca"></label><div id="marcas" role="group" aria-label="Marcas"></div><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="cadenas">Con precio en dos o más cadenas</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
+  <label class="check"><input type="checkbox" id="disponible">Con precio de hoy o ayer</label><label>Marca<input type="search" id="marca" maxlength="100" autocomplete="off" placeholder="Escribe una marca"></label><div id="marcas" role="group" aria-label="Marcas"></div><label>Mostrar<select id="cobertura"><option value="todos">Todos los productos</option><option value="cadenas">Con precio en dos o más cadenas</option><option value="ambos">Con precio en todas las tiendas elegidas</option></select></label>
 <label>Formato<select id="formato"><option value="">Todos los formatos</option></select></label>
 <a href="/sucursales.html">Ver supermercados</a><div class="fila-panel pie-panel"><button type="button" id="limpiar">Restablecer</button>
 <button type="button" id="listo">Ver resultados</button></div></dialog>
@@ -266,4 +266,4 @@
   <button id="cesta-movil" aria-haspopup="dialog" aria-controls="canasta" disabled><svg viewBox="0 0 24 24"><path d="M2 9h20l-3 12H5ZM6 9l5-7m7 7-5-7M10 13v4m4-4v4"/></svg>Mis listas<span hidden id="unidades"></span></button>
   <a href="/sucursales.html"><svg viewBox="0 0 24 24"><path d="M3 10l2-7h14l2 7H3zm2 0v11h14V10m-9 11v-7h4v7"/></svg>Tiendas</a>
   <a href="/referencia.html"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>Informe</a>
-</nav><dialog id="historial" aria-labelledby="titulo-historial"><form method="dialog"><button aria-label="Cerrar historial">Cerrar</button></form><h2 id="titulo-historial"></h2><p id="resumen-historial" aria-live="polite"></p><div class="grafico"><canvas id="serie" aria-label="Evolución del precio observado en pesos chilenos" role="img"></canvas></div></dialog></body></html>
+</nav><dialog id="historial" aria-labelledby="titulo-historial"><form method="dialog"><button aria-label="Cerrar historial">Cerrar</button></form><h2 id="titulo-historial"></h2><div id="resumen-historial" aria-live="polite"></div><div class="grafico"><canvas id="serie" aria-label="Evolución del precio observado en pesos chilenos" role="img"></canvas></div></dialog></body></html>

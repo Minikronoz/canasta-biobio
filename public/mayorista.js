@@ -90,7 +90,7 @@ async function cargar(){
     pagina=d.pagina;paginas=d.paginas;
     $("pagina").textContent=pagina+" de "+paginas;
     $("antes").disabled=pagina===1;$("siguiente").disabled=pagina>=paginas;
-    $("estado").textContent=d.total?pesos.format(d.total)+" productos · "+d.dia.split("-").reverse().join("/"):"Sin tramos vigentes para esta selección.";
+    $("estado").textContent=d.total?pesos.format(d.total)+" productos · "+(d.ayer?"Ayer · ":"")+d.dia.split("-").reverse().join("/"):"Sin tramos vigentes para esta selección.";
   }catch(e){if(e.name!=="AbortError"){$("estado").textContent="No pudimos consultar los precios. Vuelve a intentarlo.";$("lista").replaceChildren()}}
 }
 async function abrir(){
@@ -98,7 +98,8 @@ async function abrir(){
   const d=$("resumen");if(!d.open)d.showModal();
   $("lineas").textContent="Actualizando tramos…";$("totales").replaceChildren();
   try{
-    const items=seleccion.size?(await pedir(new URLSearchParams({ids:[...seleccion.keys()].join(",")}))).items:[];
+    const cotizacion=seleccion.size?await pedir(new URLSearchParams({ids:[...seleccion.keys()].join(",")})):{items:[]};
+    const items=cotizacion.items;
     if(consulta!==consultaResumen)return;
     const porId=new Map(items.map(p=>[p.id,p]));
     let total=0,volumen=0,socio=0,faltan=0;
@@ -114,6 +115,7 @@ async function abrir(){
       f.append(quitar);$("lineas").append(f);
     }
     $("totales").replaceChildren(nodo("strong",seleccion.size?(faltan?"Subtotal ":"Total ")+dinero(total):"Agrega productos para empezar."));
+    if(cotizacion.ayer)$("totales").append(nodo("small","Estimación con precios de ayer"));
     if(seleccion.size)$("totales").append(fila("Ahorro por ser socio",dinero(socio)),fila("Ahorro adicional por volumen",dinero(volumen)),fila("Ahorro frente al regular",dinero(socio+volumen)));
   }catch{if(consulta!==consultaResumen)return;$("lineas").textContent="No pudimos confirmar los precios. Inténtalo nuevamente."}
 }
