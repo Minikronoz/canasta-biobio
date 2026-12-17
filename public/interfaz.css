@@ -269,3 +269,30 @@ body small.precio-anterior{display:block;color:#804414;background:#fff3db;border
 .fila-historial span{font-size:12px;color:#466660}
 .fila-historial span.bajo{color:#126339;font-weight:700}
 .fila-historial span.subio{color:#973719;font-weight:700}
+
+/* La portada conserva sus accesos ilustrados. El catálogo usa la misma lista de botones. */
+#contenido.con-pasillos{display:grid;grid-template-columns:224px minmax(0,1fr);gap:24px;align-items:start;max-width:1480px}
+#zona-catalogo{min-width:0}
+#lateral{position:sticky;top:90px;margin-top:16px;min-width:0}
+.pasillos,#menu-pasillos{background:white;border:1px solid #d8e3d9;border-radius:18px;color:var(--pino);padding:12px}
+.pasillos h2,#menu-pasillos h2{font:700 21px Georgia,serif;margin:6px 9px 12px}
+:is(#lateral,#menu-pasillos) .carrusel{display:block;margin:0}
+:is(#lateral,#menu-pasillos) .carrusel>button{display:none}
+:is(#lateral,#menu-pasillos) #categorias{display:flex;flex-direction:column;gap:3px;overflow:auto;scrollbar-width:thin;scrollbar-color:#bdd1c2 transparent;scroll-snap-type:none;max-height:calc(100dvh - 186px);padding:0 4px 0 0;margin:0;overscroll-behavior:contain}
+:is(#lateral,#menu-pasillos) #categorias::-webkit-scrollbar{display:block;width:5px}
+:is(#lateral,#menu-pasillos) #categorias button{border:0;border-radius:10px;min-height:40px;padding:9px 10px;gap:10px;font-size:14px;text-align:left;white-space:normal;line-height:1.25}
+:is(#lateral,#menu-pasillos) #categorias svg{flex:none}
+:is(#lateral,#menu-pasillos) #categorias button[aria-pressed=false]:hover{background:#eff5e9}
+:is(#lateral,#menu-pasillos) #categorias button[aria-pressed=true] svg:not(.dibujo){color:#d5fa84}
+#abrir-pasillos{grid-column:1/-1;text-align:left;font-weight:650;padding-inline:14px;min-height:44px}
+#abrir-pasillos::after{content:"☰";float:right}
+#menu-pasillos{width:min(335px,91vw);margin:auto auto auto 0;border-radius:0 18px 18px 0;max-height:95dvh}
+#menu-pasillos::backdrop{background:#102d2780}
+#cerrar-pasillos{width:42px;font-size:22px;border-radius:50%;padding:0}
+#menu-pasillos #categorias{margin-top:10px;max-height:calc(95dvh - 98px)}
+#menu-pasillos #categorias button{min-height:45px}
+
+:is(#lateral,#menu-pasillos) #categorias::-webkit-scrollbar-thumb{background:#bdd1c2;border-radius:10px}
+:is(#lateral,#menu-pasillos) #categorias::-webkit-scrollbar-track{background:#eff4ed}
+#lateral .pasillos h2{display:flex;align-items:center;justify-content:space-between}
+#lateral .pasillos h2::after{content:"↕";font:16px "Segoe UI",sans-serif;color:#517969}

@@ -1,0 +1,18 @@
+.pestanas{display:flex;gap:6px;margin:22px 0 12px;border-bottom:1px solid #d5e3dc;padding-bottom:12px}.pestanas button{border:0;background:none}.pestanas [aria-pressed=true],#revision .aprobar{background:#113e35;color:white}
+#revision{padding-bottom:40px}#revision .cab{margin-top:18px}.entorno{padding:12px 16px;border-radius:10px;background:#e0eee5;color:#225345}
+#criterios,.bandeja,.pareja{display:grid;gap:16px}#criterios{grid-template-columns:2fr 1fr 1fr;margin:16px 0 8px}
+#criterios label{font-weight:600;font-size:13px;min-width:0}#criterios input,#criterios select{display:block;font:inherit;font-weight:400;background:white;width:100%;border-radius:9px;border:1px solid #c5d8cf;color:inherit;padding:11px;margin-top:4px;height:44px}
+#mensaje-revision{margin:12px 0}.bandeja{grid-template-columns:minmax(255px,30%) minmax(0,1fr);align-items:start}
+#revision section{padding:20px}#revision #cola{padding:12px}#cola h2{font-size:15px;padding:6px 9px 12px}.candidatos{position:relative;max-height:65vh;overflow:auto;scrollbar-width:thin}
+.candidatos button{display:grid;gap:4px;text-align:left;padding:12px;border:1px solid transparent;width:100%;font-weight:400;overflow-wrap:anywhere}
+.candidatos button+button{margin-top:4px}.candidatos button:hover{background:#f1f6ef}.candidatos button[aria-pressed=true]{background:#e8f4de;border-color:#a6ca8e}.candidatos small{font-size:12px}
+#comparacion .cadena{font-weight:650;color:#287252;margin-bottom:5px}#comparacion h2{font-size:22px;line-height:1.2}
+#comparacion .diferente,#comparacion .coincide{margin-top:13px;font-weight:600;border-radius:9px;padding:10px 12px;background:#fff1d5;color:#754508}
+#comparacion .coincide{background:#eef7e7;color:#216043}
+.pareja{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:10px;margin:16px 0}
+.pareja>div{display:flex;flex-direction:column;gap:7px;padding:14px;border:1px solid #dbe5df;border-radius:12px;overflow-wrap:anywhere}
+.pareja img{width:100%;height:126px;object-fit:contain}.pareja b{font-size:14px;line-height:1.3}.pareja strong{font-size:21px}.pareja .ruta{font-family:monospace;font-size:12px;color:#516861}
+.pareja a{color:#116644;margin-top:auto;padding-top:8px;font-weight:600}
+#comparacion label{display:flex;gap:6px;align-items:center;font-size:14px}#comparacion input{width:19px;height:19px;accent-color:#145b42;flex:none}
+.decidir{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}#revision button:disabled{opacity:.48;cursor:default}
+@media(max-width:759px){.bandeja,#criterios{grid-template-columns:1fr 1fr;gap:9px}#criterios label:first-child,.bandeja section{grid-column:1/-1}.candidatos{max-height:195px}#revision .cab{flex-wrap:wrap}#revision section{padding:13px}.pareja{grid-template-columns:repeat(2,minmax(0,1fr))}.pareja>div{padding:9px}.pareja img{height:92px}.pareja strong{font-size:16px}.pareja b,.pareja small,.pareja a{font-size:12px}.decidir button{flex:1}.pestanas button{font-size:13px;padding:10px}#comparacion{scroll-margin-top:10px}}

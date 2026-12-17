@@ -617,17 +617,47 @@ function preparar(d){
   iniciarCanasta([]);
   accesosTiendas(d.activas);
 }
+const anchoPasillos=matchMedia("(min-width: 960px)");
+const carrusel=tira.parentElement,menuPasillos=el("menu-pasillos");
+function situarPasillos(){
+  const inicio=document.body.classList.contains("es-portada");
+  const lateral=!inicio&&anchoPasillos.matches;
+  const abrir=el("abrir-pasillos");
+  el("contenido").classList.toggle("con-pasillos",lateral);
+  el("lateral").hidden=!lateral;
+  abrir.hidden=inicio||lateral;
+  abrir.textContent="Categorías · "+(categorias[esBebidas?"bebidas":categoria]??"Todo");
+  if(inicio||lateral)menuPasillos.close();
+  const destino=inicio?el("filtros"):lateral?el("lateral").firstElementChild:menuPasillos;
+  if(carrusel.parentElement!==destino){
+    if(inicio)el("rotulo-inicio").after(carrusel);
+    else destino.append(carrusel);
+    tira.scrollLeft=0;
+    if(lateral)requestAnimationFrame(centrarPasillo);
+    ajustarCategorias();
+  }
+}
+function centrarPasillo(){
+  const act=tira.querySelector('[aria-pressed=true]');
+  if(act)tira.scrollTop+=act.getBoundingClientRect().top-tira.getBoundingClientRect().top-tira.clientHeight/2+act.offsetHeight/2;
+}
+el("abrir-pasillos").onclick=()=>{menuPasillos.showModal();centrarPasillo()};
+el("cerrar-pasillos").onclick=()=>menuPasillos.close();
+anchoPasillos.addEventListener("change",situarPasillos);
 function prepararCategorias(){
-  if(enSeccion)return;
   for(const [k,v] of Object.entries({"":"Todo",...categorias})){
     const btn=nodo("button",v);
     btn.dataset.categoria=k;
     btn.prepend(iconoCategoria(k));ilustrar(btn,k);
     btn.type="button";
-    btn.setAttribute("aria-pressed",String(k===categoria));
+    btn.setAttribute("aria-pressed",String(k===(esBebidas?"bebidas":categoria)));
     btn.onclick=()=>{
+      menuPasillos.close();
+      if(enSeccion&&k===claveSeccion)return;
       if(k==="cervezas" || k==="bebidas" || Object.hasOwn(seccionesFrescas,k)){location.assign("/"+k);return}
+      if(enSeccion){location.assign("/?catalogo=1"+(k?"&categoria="+k:""));return}
       catalogoAbierto=true;marcasElegidas.clear();categoria=k;
+      window.scrollTo(0,0);
       tira.scrollLeft+=btn.offsetLeft-tira.offsetLeft-(tira.clientWidth-btn.offsetWidth)/2;
       for(const otro of el("categorias").children)otro.setAttribute("aria-pressed",String(otro===btn));
       el("marca").value=el("formato").value="";
@@ -683,6 +713,7 @@ async function mostrar(){
   if(!canalesIniciales && !catalogoAbierto && !enSeccion && !soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
     q.set("portada","1");
   document.body.classList.toggle("es-portada",q.has("portada"));
+  situarPasillos();
   if(!enSeccion)document.querySelector(".portada").hidden=!q.has("portada");
   document.body.classList.remove("cargada");
   if(!q.has("portada"))el("destacados").hidden=true;

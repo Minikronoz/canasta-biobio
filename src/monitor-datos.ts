@@ -1,4 +1,5 @@
 import express from "express";
+import {revisionPrivada} from "./duplicados.js";
 import type {MongoClient,ObjectId} from "mongodb";
 import {fileURLToPath} from "node:url";
 import {horario,turnosDelDia} from "./calidad.js";
@@ -9,6 +10,7 @@ import {origen,resumen,type Tarea,type Lote} from "./monitor.js";
 // Montar exclusivamente después del control de acceso.
 export function panelPrivado(cliente:MongoClient){
   const router=express.Router();
+  router.use("/duplicados",revisionPrivada(cliente));
   async function atlas(hoy:string){
     const desde=diasAntes(hoy,7);
     const datos=await cliente.db("canasta_biobio").collection("observaciones").aggregate<{
