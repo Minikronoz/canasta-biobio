@@ -894,7 +894,7 @@ import {turnosDelDia} from "../src/calidad.ts";
 import {indiceDiario,opcionesDiarias} from "../src/dia.ts";
 test("Actions programa mañana y tarde en Santiago y serializa las cargas",()=>{
   const yaml=readFileSync(new URL("../.github/workflows/precios.yml",import.meta.url),"utf8").replaceAll("\r","");
-  assert.deepEqual([...yaml.matchAll(/- cron: '([^']+)'\n      timezone: America\/Santiago/g)].map(m=>m[1]),["0 9 * * *","0 17 * * *"]);
+  assert.deepEqual([...yaml.matchAll(/- cron: '([^']+)'\n      timezone: America\/Santiago/g)].map(m=>m[1]),["0 9 * * *","0 17 * * *","46 9 * * *","46 17 * * *","16 11 * * *","16 19 * * *"]);
   assert.match(yaml,/group: precios-biobio\n  cancel-in-progress: false/);
   assert.match(yaml,/github.event.schedule == '0 17 \* \* \*'/);
 });
@@ -1023,4 +1023,46 @@ test("Las decisiones de Atlas usan versión y descartan registros inválidos",as
   }});
   assert.equal(await a.guardar(4,{}),null);
   await assert.rejects(a.leer(),/inválidas/);
+});
+
+import {ventana,pendientes,plan,estadoCargas} from "../src/turnos.ts";
+import {mover,resumen as informeTurno} from "../src/monitor.ts";
+
+test("El respaldo espera más de 45 minutos y nunca invade otro turno",()=>{
+  const a=h=>new Date("2026-12-17T"+h+"Z");
+  assert.equal(ventana("46 9 * * *",a("12:45")),null);
+  assert.deepEqual(ventana("46 9 * * *",a("12:46")),{dia:"2026-12-17",turno:9,respaldo:true});
+  assert.equal(ventana("0 9 * * *",a("20:00")),null);
+  assert.equal(ventana("16 11 * * *",a("20:00")),null);
+  assert.equal(ventana("46 17 * * *",a("20:46")).turno,17);
+  assert.equal(ventana("16 19 * * *",new Date("2026-12-18T03:01Z")),null);
+  assert.equal(ventana("46 17 * * *",new Date("2026-07-17T21:45Z")),null);
+  assert.throws(()=>ventana("otro",new Date()));
+});
+test("La recuperación solo importa las combinaciones pendientes de ese día y turno",()=>{
+  const dia="2026-12-17";
+  const todas=Object.entries(plan).flatMap(([tienda,lista])=>lista.map(categoria=>({dia,tienda,categoria,turno:17,run:12,respaldo:false})));
+  assert.equal(todas.length,120);
+  assert.equal(new Set(todas.map(x=>x.tienda+"/"+x.categoria)).size,120);
+  const parcial=todas.filter(x=>x.tienda!=="jumbo"||x.categoria!=="mascotas");
+  assert.deepEqual(pendientes("jumbo",parcial,dia,17),["mascotas"]);
+  assert.deepEqual(pendientes("alvi",parcial,dia,17),[]);
+  assert.equal(pendientes("alvi",parcial,dia,9).length,18);
+  assert.equal(pendientes("alvi",parcial,"2026-12-18",17).length,18);
+  parcial.push({dia,tienda:"jumbo",categoria:"mascotas",turno:17,run:13,respaldo:true});
+  const t=estadoCargas(dia,parcial,new Date(dia+"T20:46Z"))[1];
+  assert.deepEqual(t.faltan,[]);assert.equal(t.recuperadas,1);assert.equal(t.vencido,true);
+  const r={event:"schedule",display_title:"Respaldo web 17:00",id:13,created_at:dia+"T20:46Z",conclusion:"success"};
+  assert.equal(turnosDelDia(dia,[r],new Date(dia+"T21:00Z"))[1].estado,"Sin ejecución");
+});
+test("Reubicar productos de una tienda no oculta pérdidas reales ni cruza cadenas",()=>{
+  const m=new Map(),dia="2026-12-17",inicio={cadena:"jumbo",categoria:"hielo"};
+  const filas=[{...inicio,dia:"2026-12-16",total:5},{...inicio,dia,total:3}];
+  const baja=()=>informeTurno(filas,dia,[],m)[0].categorias[0].baja;
+  mover(m,inicio,{cadena:"alvi",categoria:"bebidas"},2);
+  assert.equal(baja(),true);
+  mover(m,inicio,{cadena:"jumbo",categoria:"bebidas"},1);
+  assert.equal(baja(),true);
+  mover(m,inicio,{cadena:"jumbo",categoria:"bebidas"},1);
+  assert.equal(baja(),false);
 });

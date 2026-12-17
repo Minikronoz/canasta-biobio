@@ -1,4 +1,5 @@
 import type {Mayorista} from "./mayorista.js";
+import {control,registros} from "./turnos.js";
 import {caida} from "./calidad.js";
 import {diasAntes} from "./detector.js";
 import {diaChile,indiceDiario,opcionesDiarias} from "./dia.js";
@@ -18,6 +19,7 @@ interface Item {
 }
 
 export async function guardarDespensa(uri: string, cadena: string, contexto: { alcance: string; sucursalId: string | null }, items: Item[], tarjetas: number, categoria = "despensa") {
+  const marca=contexto.alcance==="web"?control(cadena,items.map(i=>i.observadoEn)):undefined;
   const ejecucionId = new ObjectId();
   const cliente = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
   try {
@@ -71,6 +73,8 @@ export async function guardarDespensa(uri: string, cadena: string, contexto: { a
       { $group: { _id: null, vinculadas: { $sum: 1 }, agotados: { $sum: { $cond: [{ $eq: ["$disponibilidad", "agotado"] }, 1, 0] } }, conPrecio: { $sum: { $cond: [{ $gt: ["$precioCLP", 0] }, 1, 0] } } } },
     ]).toArray();
     if (resumen?.["vinculadas"] !== items.length) throw new Error("La verificación posterior a la importación quedó incompleta.");
+    if(marca)await registros(db).updateOne({_id:marca._id},
+      {$setOnInsert:{...marca,fin:new Date(),total:items.length}},{upsert:true,writeConcern:{w:"majority"}});
     console.log("Ejecución", ejecucionId.toHexString(), "| Observaciones vinculadas:", items.length, "| Con precio:", resumen["conPrecio"], "| Páginas:", new Set(items.map(i => i.pagina)).size, "| Tarjetas:", tarjetas, "| Agotados:", resumen["agotados"]);
   } finally {
     await cliente.close();

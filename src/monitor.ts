@@ -22,7 +22,16 @@ export function origen(fuente:string,categoria:string){
   return {cadena,categoria};
 }
 
-export function resumen(lotes:Lote[],dia:string,tareas:Tarea[]){
+
+export type Traslados=Map<string,Map<string,number>>;
+export function mover(m:Traslados,antes:ReturnType<typeof origen>,hoy:ReturnType<typeof origen>,cantidad:number){
+  if(!antes||!hoy||antes.cadena!==hoy.cadena||antes.categoria===hoy.categoria)return;
+  const clave=antes.cadena+"/"+antes.categoria;
+  const destinos=m.get(clave)??new Map<string,number>();
+  destinos.set(hoy.categoria,(destinos.get(hoy.categoria)??0)+cantidad);
+  m.set(clave,destinos);
+}
+export function resumen(lotes:Lote[],dia:string,tareas:Tarea[],movimientos:Traslados=new Map(),verificadas?:Set<string>){
   const ayer=diasAntes(dia,1);
   const sumar=(a:Lote[])=>a.reduce((s,x)=>s+x.total,0);
   return Object.entries(nombres).map(([id,nombre])=>{
@@ -40,9 +49,12 @@ export function resumen(lotes:Lote[],dia:string,tareas:Tarea[]){
       const previo=comparable?sumar(previos.filter(l=>l.categoria===k)):0,total=sumar(a);
       const hora=Math.max(0,...a.map(l=>l.hora));
       const fallo=!!tarea?.fallos.includes(k);
-      const baja=evaluar && caida(total,previo);
-      const pendiente=!!tarea && hora<tarea.inicio;
-      return {nombre:etiquetas[k]??"Otros",total,previo,hora,fallo,baja,pendiente,
+      const destinos=movimientos.get(id+"/"+k);
+      const traslado=[...(destinos??[])].map(([destino,n])=>n+" a "+(etiquetas[destino]??"Otros")).join(", ");
+      const movidos=[...destinos?.values()??[]].reduce((s,n)=>s+n,0);
+      const baja=evaluar && caida(total+movidos,previo);
+      const pendiente=verificadas?!verificadas.has(id+'/'+k):!!tarea && hora<tarea.inicio;
+      return {traslado,movidos,nombre:etiquetas[k]??"Otros",total,previo,hora,fallo,baja,pendiente,
         precio:a.reduce((s,x)=>s+x.precio,0),agotados:a.reduce((s,x)=>s+x.agotados,0)};
     }).sort((a,b)=>Number(b.fallo)-Number(a.fallo)||Number(b.baja)-Number(a.baja)||b.total-a.total);
     const total=sumar(hoy),previo=sumar(previos);
