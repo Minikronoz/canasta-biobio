@@ -1,8 +1,8 @@
 {
   "name": "canasta-biobio",
   "version": "1.0.0",
-  "description": "Comparador de canastas de supermercado por comuna y sucursal en la Región del Biobío, Chile.",
-  "main": "index.js",
+  "description": "Comparador de precios web de supermercados (Jumbo, Santa Isabel, Unimarc, aCuenta y Alvi) para la Región del Biobío, Chile.",
+  "main": "dist/server.js",
   "scripts": {
     "monitor:vincular": "node --env-file-if-exists=.env --import tsx src/vincular.ts",
     "monitor": "node --env-file-if-exists=.env --import tsx src/monitor-local.ts",

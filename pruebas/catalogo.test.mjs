@@ -845,8 +845,19 @@ test("Monitor privado: dos factores y sesiones independientes, rechazo de reutil
     assert.equal((await pedir("datos",otra)).status,401);
     for(let i=0;i<5;i++)assert.equal((await entrar(password+"x")).status,401);
     assert.equal((await entrar()).status,429);
+    // Otra dirección no queda bloqueada por los fallos ajenos.
+    const desde=(ip,token=codigo())=>fetch(base+"entrar",{method:"POST",redirect:"manual",
+      body:JSON.stringify({codigo:token,password}),
+      headers:{"Content-Type":"application/json",origin:sitioMonitor,"X-Forwarded-For":ip,"X-Forwarded-Host":"canasta-biobio.onrender.com","X-Forwarded-Proto":"https"}});
+    ahora+=30000;
+    assert.equal((await desde("203.0.113.9")).status,204);
     ahora+=301000;
     assert.equal((await entrar()).status,204);
+    // Un ataque repartido entre muchas direcciones sí activa el tope global.
+    for(let i=0;i<50;i++)assert.equal((await fetch(base+"entrar",{method:"POST",body:JSON.stringify({codigo:"000000",password:password+"x"}),
+      headers:{"Content-Type":"application/json",origin:sitioMonitor,"X-Forwarded-For":"198.51.100."+i,"X-Forwarded-Host":"canasta-biobio.onrender.com","X-Forwarded-Proto":"https"}})).status,401);
+    ahora+=30000;
+    assert.equal((await desde("203.0.113.10")).status,429);
   }finally{server.close()}
 });
 import {edadPrecio,caida,horario} from "../src/calidad.ts";
