@@ -1066,3 +1066,24 @@ test("Reubicar productos de una tienda no oculta pérdidas reales ni cruza caden
   mover(m,inicio,{cadena:"jumbo",categoria:"bebidas"},1);
   assert.equal(baja(),false);
 });
+
+test("La renovación que cruza medianoche no duplica el catálogo ni sirve ayer",async()=>{
+  for(const falla of [false,true]){
+    let dia="17",llamadas=0,terminar;
+    const leer=cacheRenovable(()=>new Promise((ok,error)=>{
+      llamadas++;
+      terminar=f=>f?error(new Error("fallo")):ok(dia);
+    }),100,200,()=>0,()=>dia);
+    const antes=leer();
+    dia="18";
+    const visitas=[leer(),leer()];
+    assert.equal(llamadas,1);
+    terminar(falla);
+    await antes.catch(()=>{});
+    assert.equal(llamadas,2);
+    terminar(false);
+    assert.deepEqual(await Promise.all(visitas),["18","18"]);
+    assert.equal(await leer(),"18");
+    assert.equal(llamadas,2);
+  }
+});

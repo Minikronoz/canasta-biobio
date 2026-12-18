@@ -95,7 +95,7 @@ app.get("/api/referencia", async (req, res) => {
 });
 const fuentes = tiendas.map(t=>t[0]);
 const web = (origen:string) => origen==="web"?"jumbo":origen.replace(/-web$/,"");
-async function cargar(){
+async function cargar(previas?:Map<string,Oferta[]>){
   if (!cliente) throw new Error("Falta la conexión");
   const hoy=diaChile(new Date());
   const ayer=diasAntes(hoy,1);
@@ -106,7 +106,40 @@ async function cargar(){
   // Partir por producto mantiene juntos todos sus días y acota la memoria de $group en Atlas.
   const ids=await db.collection("productos").find({},{projection:{_id:1},sort:{_id:1},batchSize:10000}).toArray();
   type Registro=Oferta & {mayorista?:Mayorista;serie:Lectura[];minimo:number|null;cadena:string;precioLitroPublicado:number|null};
-  const lote:Registro[]=[];
+  // Reducir cada bloque antes de pedir el siguiente. Solo quedan la oferta
+  // y sus referencias, nunca las series de 33 días del catálogo completo.
+  const porOrigen=new Map<string,Oferta[]>();
+  const volumen:Escala[]=[];
+  // Reutilizar únicamente cadenas idénticas e inmutables al servir dos versiones.
+  const conocidas=new Map<string,Oferta>();
+  if(previas)for(const lista of previas.values())for(const p of lista)conocidas.set(p.id,p);
+  function incorporar({minimo,serie,mayorista,...p}:Registro){
+    const base=conocidas.get(p.id);
+    if(base){
+      p.id=base.id;
+      if(p.url===base.url)p.url=base.url;
+      if(p.imagen && p.imagen===base.imagen)p.imagen=base.imagen;
+      if(p.nombre===base.nombre)p.nombre=base.nombre;
+      if(p.marca===base.marca)p.marca=base.marca;
+      if(p.categoria===base.categoria)p.categoria=base.categoria;
+      if(p.observadoEn===base.observadoEn)p.observadoEn=base.observadoEn;
+    }
+    if(p.cadena==="alvi"&&mayorista&&p.disponibilidad==="disponible"&&p.precio&&p.observadoEn>=ayer&&p.observadoEn<=hoy){
+      const oferta=ofertaVolumen({...p,precio:p.precio,mayorista});
+      if(oferta)volumen.push(oferta);
+    }
+    if(p.observadoEn===hoy && p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
+    if(p.disponibilidad==="disponible"){
+      for(const l of serie)if(l.dia<p.observadoEn&&(!p.previa||p.previa.dia<l.dia))p.previa=l;
+    }
+    const origen=p.cadena+"-web";
+    const antiguedad=edadPrecio(hoy,p.observadoEn);
+    const fila={...p,antiguedad, disponibilidad:p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
+      precioLitro:p["precioLitroPublicado"]??calcularPrecioLitro(p["nombre"],p["precio"])};
+    if(!porOrigen.has(origen))porOrigen.set(origen,[]);
+    porOrigen.get(origen)!.push(fila);
+  }
+
   async function leer(inicio:number,fin:number):Promise<void>{
     const productoId={$gte:ids[inicio]!._id,$lte:ids[fin-1]!._id};
     try{
@@ -142,7 +175,7 @@ async function cargar(){
         precioLitroPublicado: "$obs.precioLitroPublicado", precio: "$obs.precioCLP", disponibilidad: "$obs.disponibilidad", observadoEn: "$obs.dia" } },
 
       ],{batchSize:3000}).toArray();
-      for(const fila of filas)lote.push(fila);
+      for(const fila of filas)incorporar(fila);
     }catch(e){
       if(!(e instanceof MongoError&&e.code===292)||fin-inicio<2)throw e;
       const medio=Math.floor((inicio+fin)/2);
@@ -150,31 +183,16 @@ async function cargar(){
       await leer(medio,fin);
     }
   }
-  const tamano=9000;
+  const tamano=4500;
   async function cargarBloques(inicio:number){
     for(let i=inicio;i<ids.length;i+=2*tamano)await leer(i,Math.min(ids.length,i+tamano));
   }
   await Promise.all([cargarBloques(0),cargarBloques(tamano)]);
-  const porOrigen=new Map<string,Oferta[]>();
+  conocidas.clear();
   const comparar=new Intl.Collator("es").compare;
-  lote.sort((a,b)=>comparar(a.nombre,b.nombre) || a.url.localeCompare(b.url));
-  const volumen:Escala[]=[];
-  for(const {minimo,serie,mayorista,...p} of lote){
-    if(p.cadena==="alvi"&&mayorista&&p.disponibilidad==="disponible"&&p.precio&&p.observadoEn>=ayer&&p.observadoEn<=hoy){
-      const oferta=ofertaVolumen({...p,precio:p.precio,mayorista});
-      if(oferta)volumen.push(oferta);
-    }
-    if(p.observadoEn===hoy && p.disponibilidad==="disponible")p.detector=evaluarPrecio(hoy,p.observadoEn,p.precio,minimo,serie);
-    if(p.disponibilidad==="disponible"){
-      for(const l of serie)if(l.dia<p.observadoEn&&(!p.previa||p.previa.dia<l.dia))p.previa=l;
-    }
-    const origen=p.cadena+"-web";
-    const antiguedad=edadPrecio(hoy,p.observadoEn);
-    const fila={...p,antiguedad, disponibilidad:p["disponibilidad"]==="disponible"?"publicado":p["disponibilidad"],
-      precioLitro:p["precioLitroPublicado"]??calcularPrecioLitro(p["nombre"],p["precio"])};
-    if(!porOrigen.has(origen))porOrigen.set(origen,[]);
-    porOrigen.get(origen)!.push(fila);
-  }
+  const ordenar=(a:Pick<Oferta,"nombre"|"url">,b:Pick<Oferta,"nombre"|"url">)=>comparar(a.nombre,b.nombre)||a.url.localeCompare(b.url);
+  for(const lista of porOrigen.values())lista.sort(ordenar);
+  volumen.sort((a,b)=>ordenar(a.p,b.p));
   const muestra=process.env["MUESTRA_LOCAL"]==="1" && !process.env["RENDER"];
   if(muestra){
     for(const file of readdirSync(".muestras").filter(f=>f.endsWith(".json"))) for(const fila of JSON.parse(readFileSync(".muestras/"+file,"utf8"))){
@@ -213,32 +231,30 @@ async function versionWeb(){
 }
 let anterior:Awaited<ReturnType<typeof cargar>>|undefined;
 let version="",ultimaCarga=0;
-const crearCache=()=>cacheRenovable(async()=>{
+const leerCache=cacheRenovable(async()=>{
   const nueva=await versionWeb();
   if(anterior && nueva===version && Date.now()-ultimaCarga<3600_000)return anterior;
-  const d=await cargar();
+  const inicio=Date.now();
+  const d=await cargar(anterior?.porOrigen);
   // Preparar el índice una sola vez para todas las categorías.
   ranking(d.grupos,diaChile(new Date()),"despensa");
+  if(process.env.RENDER==="true"){
+    const {heapUsed,rss}=process.memoryUsage();
+    console.info("Catálogo renovado",{grupos:d.grupos.length,ms:Date.now()-inicio,
+      heapMiB:Math.round(heapUsed/1048576),rssMiB:Math.round(rss/1048576)});
+  }
   anterior=d;
   version=nueva;
   ultimaCarga=Date.now();
   return d;
-},240_000,900_000);
-// Una instantánea del día anterior no puede seguir recomendando ahorros.
-type Catalogo=Awaited<ReturnType<typeof cargar>>;
-let previsualizacion:{base:Catalogo;vista:Catalogo}|undefined;
-let diaCache="",leerCache=crearCache();
+},240_000,900_000,Date.now,()=>diaChile(new Date()));
 function datos(){
-  const hoy=diaChile(new Date());
-  if(hoy!==diaCache){leerCache=crearCache();diaCache=hoy}
   return leerCache().then(d=>{
-    if(previsualizacion?.base!==d)previsualizacion=undefined;
     const ultima=aprobaciones(decisiones());
     if(ultima===d.revisiones)return d;
-    if(previsualizacion?.base===d&&previsualizacion.vista.revisiones===ultima)return previsualizacion.vista;
     const vista=prepararCatalogo(d.porOrigen,d.volumen,d.muestra);
-    previsualizacion={base:d,vista};
-    return vista;
+    // Reemplazar los índices juntos, sin conservar una tercera copia al renovar.
+    return Object.assign(d,vista);
   });
 }
 app.get("/mayorista",(_req,res)=>res.sendFile(fileURLToPath(new URL("../public/mayorista.html",import.meta.url))));
@@ -399,6 +415,9 @@ app.use(((err, _req, res, next)=>{
 // esta escucha. Nunca declarar lista una instancia sin catálogo válido.
 if(cliente && process.env.RENDER==="true"){
   await datos();
+}
+// Mantener también la vista previa local lista después de pausas entre pruebas.
+if(cliente && (process.env.RENDER==="true" || process.env.SOLO_LOCAL==="1")){
   setInterval(()=>{void datos().catch(registrarError)},300_000).unref();
 }
 const servidor=app.listen(port, (process.env["MUESTRA_LOCAL"]==="1"||process.env["SOLO_LOCAL"]==="1") ? "127.0.0.1" : "0.0.0.0", ()=>{
