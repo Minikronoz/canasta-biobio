@@ -1087,3 +1087,20 @@ test("La renovación que cruza medianoche no duplica el catálogo ni sirve ayer"
     assert.equal(llamadas,2);
   }
 });
+import {variar} from "../src/catalogo.ts";
+test("La portada ordena bajadas por porcentaje, sin botillería y con variedad de categorías",()=>{
+  const g=agrupar([[
+    lectura("w",269990,298990,{nombre:"Whisky 750 cc",categoria:"botilleria"}),
+    lectura("t",26990,44990,{nombre:"Lego 1 un",categoria:"bebe"}),
+    lectura("a",1290,1990,{nombre:"Arroz 1 kg",categoria:"despensa"}),
+    lectura("b",990,1290,{nombre:"Fideos 400 g",categoria:"despensa"}),
+    lectura("c",790,990,{nombre:"Harina 1 kg",categoria:"despensa"}),
+    lectura("l",900,1000,{nombre:"Leche 1 L",categoria:"lacteos"})
+  ]]);
+  const general=destacados(g).bajadas.map(x=>x.p.nombre);
+  assert.equal(general.includes("Whisky 750 cc"),false);
+  assert.deepEqual(general,["Lego 1 un","Arroz 1 kg","Fideos 400 g"]);
+  assert.deepEqual(paginaDestacada(g,"bajadas","","",1).items.map(x=>x.p.nombre).slice(3),["Leche 1 L","Harina 1 kg"]);
+  assert.equal(paginaDestacada(g,"bajadas","botilleria","",1).items[0].p.nombre,"Whisky 750 cc");
+  assert.deepEqual(variar([{p:{categoria:"x"}},{p:{categoria:"x"}},{p:{categoria:"x"}},{p:{categoria:"y"}}]).map(c=>c.p.categoria),["x","x","y","x"]);
+});

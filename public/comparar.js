@@ -479,7 +479,8 @@ function destacado({p,i,dia,referencia,diferencia,otra,alternativa}){
   info.append(nodo("strong",p.nombre),nodo("small",origen));
   const precios=nodo("span");
   precios.append(nodo("b",moneda.format(p.precio)),nodo(baja?"s":"span",moneda.format(referencia)));
-  valores.append(nodo("b",(baja?"Bajó ":"Ahorra ")+moneda.format(diferencia)),precios);
+  const porcentaje=referencia>0?Math.round(diferencia*100/referencia):0;
+  valores.append(nodo("b",(baja?"Bajó ":"Ahorra ")+moneda.format(diferencia)+(porcentaje>0?" · −"+porcentaje+" %":"")),precios);
   boton.append(imagen,info,valores);
   boton.onclick=()=>{
     if(baja)mostrarHistorial(p.nombre,[{id:p.id,origen:origenes[i],nombre:tiendas[i]}]);
