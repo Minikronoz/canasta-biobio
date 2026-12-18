@@ -1,0 +1,22 @@
+name: Estabilidad de Canasta · 24 horas
+on:
+  workflow_dispatch:
+  schedule:
+    # UTC. La ventana de análisis también se limita en el script.
+    - cron: '41 3-23 18 12 *'
+    - cron: '41 0-6 19 12 *'
+permissions:
+  contents: read
+jobs:
+  estabilidad:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Minikronoz/canasta-biobio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verificar sitio y resumir registros sin publicar su contenido
+        env:
+          RENDER_MONITOR_24H: ${{ secrets.RENDER_MONITOR_24H }}
+        run: node .github/estabilidad.mjs
