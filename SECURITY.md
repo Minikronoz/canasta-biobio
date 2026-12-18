@@ -6,7 +6,7 @@ El servidor de consultas, la importación de precios y las tareas de CI tienen r
 
 ## Operación
 
-- Asignar al servidor público únicamente lectura sobre la base del proyecto. Separar la cuenta de importación de las credenciales de administración. Revisar permisos efectivos y rotar las claves ante cambios de responsables.
+- Asignar al servidor público únicamente lectura sobre la base de precios (`canasta_biobio`). Su única escritura es `canasta_revisiones`, donde el propietario aprueba o revierte agrupaciones de duplicados. Separar la cuenta de importación de las credenciales de administración. Revisar permisos efectivos y rotar las claves ante cambios de responsables.
 - Mantener las capturas, las claves y los archivos de entorno fuera de Git. Una página HTML guardada puede incluir información personal. Usar sesiones sin iniciar sesión y eliminar las capturas cuando dejen de ser necesarias.
 - Revisar dependencias y cambios en los flujos antes de integrar. Las pruebas de aplicación no requieren acceso a Atlas. Las tareas con secretos se limitan a la rama principal y a los pasos que los necesitan.
 - Ante un posible incidente, conservar evidencias sin publicar secretos, suspender la tarea afectada, revocar las credenciales comprometidas y validar la recuperación antes de reanudarla.
@@ -27,4 +27,4 @@ Comunicar hallazgos al responsable del proyecto por un canal privado. Evitar inc
 
 ## Límites de la API
 
-Cada instancia cuenta 120 solicitudes por minuto por dirección IP o grupo IPv6. Las rutas de productos completos y referencia comparten además una cuota de 15. La respuesta HTTP 429 indica la espera en Retry-After. La ruta /api/estado sigue disponible para monitoreo. Los contadores se reinician al reiniciar la instancia. Revisar la configuración de proxy al cambiar de alojamiento y usar un almacén compartido si se escala a varias instancias.
+Cada instancia cuenta 120 solicitudes por minuto por dirección IP o grupo IPv6. Las rutas de productos completos y referencia comparten además una cuota de 15. La respuesta HTTP 429 indica la espera en Retry-After. El acceso al monitor admite 5 intentos fallidos por dirección (o bloque IPv6) cada 5 minutos, con un tope global de 50, para que nadie pueda bloquear al propietario desde otra conexión. La ruta /api/estado sigue disponible para monitoreo. Los contadores se reinician al reiniciar la instancia. Revisar la configuración de proxy al cambiar de alojamiento y usar un almacén compartido si se escala a varias instancias.

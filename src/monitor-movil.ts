@@ -1,11 +1,14 @@
 import express from "express";
-import {rateLimit} from "express-rate-limit";
+import {rateLimit,ipKeyGenerator} from "express-rate-limit";
 import {claveValida,esClave,nuevaClave,desbloquear,sitioMonitor,type Configuracion} from "./monitor-claves.js";
 import {fileURLToPath} from "node:url";
 
 const temporal="__Host-cb-sesion";
 const privada={httpOnly:true,secure:true,sameSite:"strict" as const,path:"/"};
 const raiz=fileURLToPath(new URL("../acceso/",import.meta.url));
+// Los fallos se cuentan por dirección (o bloque IPv6) para que un tercero no
+// pueda bloquear al propietario. El tope global solo frena ataques repartidos.
+const ventana=300000,porDireccion=5,global=50,maxDirecciones=5000;
 function cookie(req:express.Request,nombre:string){
   const valor=req.headers.cookie?.split(/;\s*/).find(v=>v.startsWith(nombre+"="))?.slice(nombre.length+1);
   return esClave(valor)?valor:"";
@@ -14,7 +17,25 @@ function cookie(req:express.Request,nombre:string){
 export function monitorMovil(leer:()=>Promise<Configuracion|null>,panel:express.Router,ahora=Date.now){
   const r=express.Router();
   const sesiones=new Map<string,{fin:number;version:string}>();
-  let contador=-1,version="",ocupado=false,fallos=0,limite=0;
+  const intentos=new Map<string,{fallos:number;fin:number}>();
+  let contador=-1,version="",ocupado=false,fallosGlobales=0,finGlobal=0;
+  function bloqueado(direccion:string,t:number){
+    if(t>=finGlobal){fallosGlobales=0;finGlobal=t+ventana}
+    const r=intentos.get(direccion);
+    if(r&&t>=r.fin)intentos.delete(direccion);
+    return fallosGlobales>=global||(intentos.get(direccion)?.fallos??0)>=porDireccion;
+  }
+  function fallar(direccion:string,t:number){
+    fallosGlobales++;
+    if(!intentos.has(direccion)&&intentos.size>=maxDirecciones){
+      for(const [k,r] of intentos)if(r.fin<=t)intentos.delete(k);
+      // Con la tabla llena de registros vigentes se descarta el más antiguo.
+      if(intentos.size>=maxDirecciones)intentos.delete(intentos.keys().next().value!);
+    }
+    const r=intentos.get(direccion)??{fallos:0,fin:t+ventana};
+    r.fallos++;
+    intentos.set(direccion,r);
+  }
   r.use((req,res,next)=>{
     res.set({"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"});
     if(!req.secure||req.hostname!=="canasta-biobio.onrender.com")return res.sendStatus(403);
@@ -29,8 +50,8 @@ export function monitorMovil(leer:()=>Promise<Configuracion|null>,panel:express.
       const {codigo,password}=req.body??{};
       if(typeof codigo!=="string"||!/^\d{6}$/.test(codigo)||!claveValida(password))return res.sendStatus(401);
       if(ocupado)return res.sendStatus(429);
-      if(ahora()>=limite){fallos=0;limite=ahora()+300000}
-      if(fallos>=5)return res.sendStatus(429);
+      const direccion=ipKeyGenerator(req.ip??"");
+      if(bloqueado(direccion,ahora()))return res.sendStatus(429);
       ocupado=true;
       try{
         const c=await leer();
@@ -39,9 +60,9 @@ export function monitorMovil(leer:()=>Promise<Configuracion|null>,panel:express.
         const totp=await desbloquear(c,password);
         const t=ahora();
         const delta=totp?.validate({token:codigo,timestamp:t,window:1,afterCounter:contador});
-        if(!totp||delta==null){fallos++;return res.sendStatus(401)}
+        if(!totp||delta==null){fallar(direccion,t);return res.sendStatus(401)}
         contador=totp.counter({timestamp:t})+delta;
-        fallos=0;
+        intentos.delete(direccion);
         sesiones.delete(cookie(req,temporal));
         for(const [id,s] of sesiones)if(s.fin<=t)sesiones.delete(id);
         const id=nuevaClave();
