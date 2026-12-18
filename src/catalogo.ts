@@ -330,6 +330,9 @@ export function sugerir(nombres:string[],consulta:string){
 // Cada producto participa a lo sumo una vez por lista. Los índices identifican
 // el canal exacto, incluso cuando una cadena ofrece retiro y precio web.
 type Cambio = {completas:Grupo["ofertas"]; p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
+// Juguetería, tecnología y licores siguen disponibles en su categoría y en
+// «Ver más» con filtro, pero no encabezan la portada de una canasta.
+export const fueraDePortada=new Set(["botilleria","bebe","hogar"]);
 // Como máximo dos artículos seguidos por categoría al inicio; el resto conserva su orden.
 export function variar<T extends {p:{categoria:string}}>(lista:T[],tope=2){
   const usados=new Map<string,number>(),primero:T[]=[],despues:T[]=[];
@@ -373,10 +376,10 @@ function clasificar(grupos:Grupo[], categoria="", origen="", previo=false):{baja
   const desempate=(a:Cambio,b:Cambio)=>b.p.observadoEn.localeCompare(a.p.observadoEn) ||
     a.p.nombre.localeCompare(b.p.nombre,"es") || a.p.id.localeCompare(b.p.id);
   // Con una categoría elegida se ordena por pesos. La portada general ordena por
-  // porcentaje, deja fuera la botillería y reparte las categorías, para que los
+  // porcentaje, deja fuera fueraDePortada y reparte las categorías, para que los
   // artículos caros no acaparen la vista de una canasta de supermercado.
   const mejores=(lista:Cambio[])=>categoria?lista.sort((a,b)=>b.diferencia-a.diferencia||desempate(a,b)):
-    variar(lista.filter(c=>c.p.categoria!=="botilleria")
+    variar(lista.filter(c=>!fueraDePortada.has(c.p.categoria))
       .sort((a,b)=>b.diferencia/b.referencia-a.diferencia/a.referencia||b.diferencia-a.diferencia||desempate(a,b)));
   if(!previo&&(!bajadas.length||!ahorros.length)){
     const anteriores=clasificar(grupos,categoria,origen,true);

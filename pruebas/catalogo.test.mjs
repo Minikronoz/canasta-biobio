@@ -1088,7 +1088,7 @@ test("La renovación que cruza medianoche no duplica el catálogo ni sirve ayer"
   }
 });
 import {variar} from "../src/catalogo.ts";
-test("La portada ordena bajadas por porcentaje, sin botillería y con variedad de categorías",()=>{
+test("La portada ordena bajadas por porcentaje, sin botillería, juguetería ni tecnología, y con variedad de categorías",()=>{
   const g=agrupar([[
     lectura("w",269990,298990,{nombre:"Whisky 750 cc",categoria:"botilleria"}),
     lectura("t",26990,44990,{nombre:"Lego 1 un",categoria:"bebe"}),
@@ -1099,8 +1099,9 @@ test("La portada ordena bajadas por porcentaje, sin botillería y con variedad d
   ]]);
   const general=destacados(g).bajadas.map(x=>x.p.nombre);
   assert.equal(general.includes("Whisky 750 cc"),false);
-  assert.deepEqual(general,["Lego 1 un","Arroz 1 kg","Fideos 400 g"]);
-  assert.deepEqual(paginaDestacada(g,"bajadas","","",1).items.map(x=>x.p.nombre).slice(3),["Leche 1 L","Harina 1 kg"]);
+  assert.deepEqual(general,["Arroz 1 kg","Fideos 400 g","Leche 1 L"]);
+  assert.deepEqual(paginaDestacada(g,"bajadas","","",1).items.map(x=>x.p.nombre),["Arroz 1 kg","Fideos 400 g","Leche 1 L","Harina 1 kg"]);
+  assert.equal(paginaDestacada(g,"bajadas","bebe","",1).items[0].p.nombre,"Lego 1 un");
   assert.equal(paginaDestacada(g,"bajadas","botilleria","",1).items[0].p.nombre,"Whisky 750 cc");
   assert.deepEqual(variar([{p:{categoria:"x"}},{p:{categoria:"x"}},{p:{categoria:"x"}},{p:{categoria:"y"}}]).map(c=>c.p.categoria),["x","x","y","x"]);
 });
