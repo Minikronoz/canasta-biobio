@@ -158,6 +158,7 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   const ofertas=completas.map((p,i)=>visibles[i]?p:null);
   const producto=ofertas.find(Boolean);
   const ficha=nodo("article"), foto=nodo("div"), datos=nodo("div");
+  ficha.className="producto-web";
   foto.className="foto"; datos.className="datos";
   if(producto.imagen){const img=nodo("img"); img.onerror=()=>img.replaceWith(nodo("small","Sin imagen")); img.src=producto.imagen; img.alt=""; img.loading="lazy"; foto.append(img);}
   datos.append(nodo("small",producto.marca || tiendas[ofertas.findIndex(p=>p?.id===producto.id)]),nodo("h2",producto.nombre));
@@ -176,9 +177,16 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   }
   if(mejor){
     const lugar=empatadas.length>1 && empatadas.every(o=>o.p.observadoEn===mejor.p.observadoEn)?empatadas.length+" tiendas":tiendas[mejor.i];
-    datos.append(nodo("small",lugar+" · "+vigencia(mejor.p)));
+    const ubicacion=nodo("small",lugar+" · "+vigencia(mejor.p));
+    ubicacion.className="ubicacion";ubicacion.dataset.origen=empatadas.length>1?"varias":origenes[mejor.i];
+    datos.append(ubicacion);
   }
-  if(indicador)datos.append(indicador);
+  if(indicador){
+    const d=mejor.p.detector;
+    const sello=nodo("small",d.estado==="minimo"?"Mínimo histórico":estadosPrecio[d.estado]);
+    sello.className="sello "+d.estado;sello.title=indicador.innerText||indicador.textContent;
+    datos.append(sello);
+  }
   if((mejor?.p.precioKilo || mejor?.p.precioUnidad)){
     const referencia=nodo("small",moneda.format(mejor.p.precioKilo || mejor.p.precioUnidad)+(mejor.p.precioKilo?" / kg":" / unidad"));
     referencia.className="precio-litro";
@@ -213,7 +221,10 @@ function tarjeta({visibles,diferencia,completas},seleccionadas) {
   }
   const fav=botonFavorito(producto,completas);
   foto.append(fav);
-  if(diferencia>0){const ahorro=nodo("span","Dif. "+moneda.format(diferencia));ahorro.className="ahorro";ahorro.title="Diferencia entre el mayor y el menor precio mostrado";foto.append(ahorro)}
+  if(mejor?.p.detector?.variacion<0 && indicador && ["minimo","bajo"].includes(mejor.p.detector.estado)){
+    const dto=nodo("span","↓ "+Math.abs(mejor.p.detector.variacion).toLocaleString("es-CL",{maximumFractionDigits:1})+" %");
+    dto.className="ahorro rebaja-real";dto.title="Respecto al promedio de la tienda";foto.append(dto);
+  }else if(diferencia>0){const ahorro=nodo("span","Dif. "+moneda.format(diferencia));ahorro.className="ahorro";ahorro.title="Diferencia entre el mayor y el menor precio mostrado";foto.append(ahorro)}
   if(completas.some(p=>p?.muestra)) datos.append(nodo("small","Muestra local"));
 
   const paraDetalle=seleccionadas?completas.map((p,i)=>({p,i})).filter(o=>o.p && seleccionadas.has(origenes[o.i])):presentes;
@@ -394,6 +405,7 @@ new ResizeObserver(ajustarCategorias).observe(tira.parentElement);
 document.fonts.ready.then(ajustarCategorias);
 
 function abrirFiltros(abierto){
+  if(el("opciones").parentElement===el("lateral"))return;
   if(abierto)el("opciones").showModal();else el("opciones").close();
   el("alternar").setAttribute("aria-expanded",String(abierto));
 }
@@ -486,6 +498,7 @@ function presentarPortada({bajadas,ahorros}){
     if(!items.length)lista.append(nodo("p","Sin comparaciones disponibles por ahora."));
   }
   el("destacados").hidden=false;
+  escaparate.portada();
 }
 const selectores=document.querySelectorAll(".selector-portada button");
 for(const boton of selectores)boton.onclick=()=>{
@@ -601,7 +614,7 @@ function preparar(d){
   for(const [o] of d.activas){
     tiendaExtra.add(new Option(tiendas[origenes.indexOf(o)],o));
     const label=nodo("label"),check=nodo("input");
-    check.type="checkbox";check.defaultChecked=true;check.value=o;
+    check.type="checkbox";check.setAttribute("form","filtros");check.defaultChecked=true;check.value=o;
     label.append(check,tiendas[origenes.indexOf(o)]);
     if(enSeccion && !d.canalesSeccion.includes(o)){label.hidden=true;check.defaultChecked=false}
     el("tiendas").append(label);
@@ -625,8 +638,11 @@ function situarPasillos(){
   const abrir=el("abrir-pasillos");
   el("contenido").classList.toggle("con-pasillos",lateral);
   el("lateral").hidden=!lateral;
+  escaparate.adaptar(lateral);
   abrir.hidden=inicio||lateral;
-  abrir.textContent="Categorías · "+(categorias[esBebidas?"bebidas":categoria]??"Todo");
+  const nombrePasillo=categorias[esBebidas?"bebidas":categoria]??"Todo";
+  abrir.textContent="☰ "+(nombrePasillo==="Todo"?"Categorías":nombrePasillo);
+  abrir.setAttribute("aria-label","Categorías · "+nombrePasillo);
   if(inicio||lateral)menuPasillos.close();
   const destino=inicio?el("filtros"):lateral?el("lateral").firstElementChild:menuPasillos;
   if(carrusel.parentElement!==destino){
@@ -700,7 +716,7 @@ campo.onkeydown=e=>{
     items[opcion].scrollIntoView({block:"nearest"});
   }
 };
-async function mostrar(){
+async function mostrar(ampliar=false){
   contarFiltros();
   el("reintentar").hidden=true;
   el("sin-resultados").hidden=true;
@@ -773,7 +789,14 @@ async function mostrar(){
     el("formato").value=formato;
     contarFiltros();
     const seleccionadas=q.get("detector")?new Set((q.get("tiendas")??origenes.join(",")).split(",")):null;
-    el("lista").replaceChildren(...(el("error-rango").textContent?[]:d.filas.map(f=>tarjeta(f,seleccionadas))));
+    const fichas=el("error-rango").textContent?[]:d.filas.map(f=>tarjeta(f,seleccionadas));
+    fichas.slice(0,ampliar?0:4).forEach(f=>{
+      const imagen=f.querySelector(".foto img");
+      if(imagen){imagen.loading="eager";imagen.fetchPriority="high"}
+    });
+    if(ampliar)el("lista").append(...fichas);
+    else el("lista").replaceChildren(...fichas);
+    escaparate.catalogo(d,actual,ampliar);
     el("estado").textContent=el("error-rango").textContent || (d.total?d.total.toLocaleString("es-CL")+(d.total===1?" producto":" productos")+(fresca?({kilo:" · Con peso indicado",litro:" · Con volumen indicado",unidad:" · Con cantidad indicada"}[el("orden").value]??""):""):
       soloFav&&!favoritos.size?"Guarda productos con el corazón para ver aquí sus bajadas de precio.":
       el("detector").value?"Sin coincidencias con este historial y los filtros elegidos. Prueba «Todos los precios».":
@@ -787,6 +810,7 @@ async function mostrar(){
   }catch(error){
     if(actual!==turno)return;
     el("lista").setAttribute("aria-busy","false");
+    if(ampliar){pagina--;el("ampliar").disabled=false}
     el("reintentar").hidden=false;
     el("listo").textContent="Cerrar filtros";
     document.body.classList.remove("cargada");
@@ -872,6 +896,10 @@ if(enSeccion){
   for(const [nombre,id,valor] of [...accesos,["Rebajas","rebaja","1"]]){
     const btn=nodo("button",nombre);
     btn.type="button";
+    const icono=iconoCategoria(claveSeccion);
+    const trazos={rebaja:"M4 5l7 7 4-4 6 9m-7 0h7v-7",alcohol:"M3 3l18 18M6 3h12v6a6 6 0 0 1-12 0zM12 15v6m-4 0h8",envase:"M7 3h10v18H7zM7 6h10M7 18h10"};
+    if(trazos[id])icono.querySelector("path").setAttribute("d",trazos[id]);
+    btn.prepend(icono);
     btn.dataset.filtro=id;
     btn.value=valor;
     btn.onclick=()=>{
@@ -902,5 +930,6 @@ window.addEventListener("pageshow",evento=>{
 });
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
 iniciarInterfaz();
+escaparate.iniciar();
 prepararCategorias();
 mostrar();

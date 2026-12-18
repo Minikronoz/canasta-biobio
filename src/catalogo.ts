@@ -136,7 +136,9 @@ export function agrupar(catalogos:Oferta[][]) {
     }
     filas.push({fresco,ofertas, formato, busqueda:normalizar(producto.nombre+" "+(producto.marca??""))});
   }
-  for (const originales of grupos.values()) {
+  // Liberar los contenedores por tienda a medida que se materializan las filas.
+  for (const [claveGrupo,originales] of grupos) {
+    grupos.delete(claveGrupo);
     const grupo=originales.map(lista=>{
       if(lista.length<2)return lista;
       const lotes=new Map<string,Oferta[]>();

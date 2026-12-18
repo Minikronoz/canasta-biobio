@@ -146,6 +146,7 @@ function dibujarTotales() {
   el("plan-canasta").hidden = !lineasCanasta.length;
   el("titulo-totales").hidden = !lineasCanasta.length;
   if (!lineasCanasta.length) {
+    escaparate.resumir(null);
     actualizarPresupuesto(null);
     resumen.append(nodo("p", "Agrega productos desde el catálogo para comparar tu lista."));
     return;
@@ -170,6 +171,7 @@ function dibujarTotales() {
   if (!Number.isSafeInteger(maximo)) {
     el("plan-canasta").hidden = el("titulo-totales").hidden = true;
     actualizarPresupuesto(null);
+    escaparate.resumir(null);
     resumen.append(nodo("p","Revisa las cantidades. El total supera el límite de cálculo."));
     return;
   }
@@ -251,6 +253,7 @@ function dibujarPlan(lineas, canales, usarAyer) {
   const limite = el("plan-limite").value === "todas" ? canales.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);
+  escaparate.resumir(mejor,individual,usarAyer);
   if(!usarAyer)void sugerirMarcas(lineas,canales,limite,mejor);
   if (!mejor) {
     if (faltantes.length) {
