@@ -156,7 +156,7 @@ function dibujarTotales() {
     .filter(c => activos.has(origenes[c.i]));
   const lecturas=lineasCanasta.flatMap(l=>ofertasPorId.get(l.id)??[]);
   const usarAyer=!lecturas.some(disponible)&&lecturas.some(p=>publicadoConPrecio(p)&&p.antiguedad===1);
-  if(usarAyer)resumen.append(nodo("small","Estimación con precios de ayer"));
+  if(usarAyer&&!window.copiaLocal)resumen.append(nodo("small","Estimación con precios de ayer"));
   const lineas = lineasCanasta.map(linea=>{
     const ofertas = ofertasPorId.get(linea.id);
     const costos = tiendas.map((_,i)=>{
@@ -249,7 +249,7 @@ function dibujarPlan(lineas, canales, usarAyer) {
   const salida = el("resultado-plan");
   const abierto = salida.querySelector("details")?.open;
   salida.replaceChildren();
-  el("alcance-plan").textContent = usarAyer?"Estimación con precios web de ayer. Confirma los valores en la tienda.":"Solo sumamos precios web de hoy.";
+  el("alcance-plan").textContent = window.copiaLocal?"Estimación con la copia del "+window.copiaLocal+". Confirma los precios en tienda.":usarAyer?"Estimación con precios web de ayer. Confirma los valores en la tienda.":"Solo sumamos precios web de hoy.";
   const limite = el("plan-limite").value === "todas" ? canales.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);

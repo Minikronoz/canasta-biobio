@@ -83,7 +83,7 @@ async function sugerirMarcas(lineas,canales,limite,base){
   }
   const cambios=proponerMarcas(lineas,canales,limite,base,opciones,dia);
   if(!cambios.length){
-    estado.textContent="Sin alternativas más económicas verificadas hoy para el mismo formato.";
+    estado.textContent="Sin alternativas más económicas verificadas para el mismo formato.";
     return;
   }
   const detalle=nodo("details"),cabecera=nodo("summary"),ahorro=nodo("strong"),texto=nodo("span");

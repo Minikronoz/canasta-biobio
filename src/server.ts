@@ -1,3 +1,6 @@
+import {Readable} from "node:stream";
+import {pipeline} from "node:stream/promises";
+import {createGzip} from "node:zlib";
 import {aplicarRevision,decisiones,sincronizar} from "./duplicados.js";
 import {ofertaVolumen,paginaMayorista,type Mayorista,type Escala} from "./mayorista.js";
 import {edadPrecio} from "./calidad.js";
@@ -266,6 +269,33 @@ app.get("/api/mayorista",async(req,res)=>{
     const dia=volumen.some(x=>x.p.observadoEn===hoy)?hoy:diasAntes(hoy,1);
     res.json({...paginaMayorista(volumen,filtros,dia),ayer:dia!==hoy});
   }catch(error){registrarError(error);res.sendStatus(503)}
+});
+const motores=new Set(["catalogo","alternativas","emparejar","referencia","busqueda","frescos","precio-litro","dia"].map(n=>n+".js"));
+app.get("/motor/:archivo",(req,res)=>{
+  const archivo=req.params.archivo;
+  if(!motores.has(archivo))return res.sendStatus(404);
+  return res.sendFile(fileURLToPath(new URL("../dist/"+archivo,import.meta.url)));
+});
+
+// Solo datos del catálogo público. No materializar el JSON completo en Render.
+let descargas=0;
+app.get("/api/descarga",limitar(5),async(req,res)=>{
+  if(descargas>=2)return res.sendStatus(503);
+  descargas++;
+  try{
+    const {grupos,activas,categorias,canalesSeccion,portada,oportunidades,muestra}=await datos();
+    const meta={version:1,total:grupos.length,guardado:Date.now(),dia:diaChile(new Date()),tiendas,activas,categorias,
+      canalesSeccion:Object.fromEntries(canalesSeccion),portada,oportunidades,muestra};
+    async function* bloques(){
+      yield JSON.stringify(meta)+"\n";
+      for(let i=0;i<grupos.length;i+=200)yield JSON.stringify(grupos.slice(i,i+200))+"\n";
+    }
+    res.set({"Content-Type":"application/gzip","Cache-Control":"no-store"});
+    await pipeline(Readable.from(bloques()),createGzip({level:3}),res);
+  }catch(error){
+    if(!req.destroyed)registrarError(error);
+    if(!res.headersSent&&!res.destroyed)res.sendStatus(503);
+  }finally{descargas--}
 });
 app.get("/api/portada",async(_req,res)=>{
   try{
