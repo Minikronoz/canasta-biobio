@@ -76,6 +76,7 @@ function preciosComparables(presentes){
     .sort((a,b)=>a.p.precio-b.p.precio);
 }
 function vigencia(p){
+  if(window.copiaLocal)return fechaBreve(p.observadoEn);
   const n=p.antiguedad;
   if(n===0)return "Hoy";
   if(n===1)return "Ayer";
@@ -294,7 +295,7 @@ function abrirDetalle(producto,presentes){
     const mejor=precios[0].p, diferencia=precios.at(-1).p.precio-mejor.precio;
     const resumen=nodo("div");resumen.className="resumen-precio";
     const tiendasMin=precios.filter(o=>o.p.precio===mejor.precio).map(o=>tiendas[o.i]);
-    resumen.append(nodo("small",vigencia(mejor)+" · "+fechaBreve(corte)+" · Precios web"),
+    resumen.append(nodo("small",(window.copiaLocal?"Copia":vigencia(mejor))+" · "+fechaBreve(corte)+" · Precios web"),
       nodo("strong",moneda.format(mejor.precio)+" en "+tiendasMin.join(", ")),
       nodo("span",precios.length===1?"Una tienda con precio en esa fecha":diferencia?
         "Ahorras "+moneda.format(diferencia)+" frente a "+tiendas[precios.at(-1).i]+" por envase":"Todas registraron el mismo precio"));
@@ -318,7 +319,7 @@ function abrirDetalle(producto,presentes){
     seccion.append(fila);
     const datos=[];
     if(medida)datos.push(medida.slice(0,-3));
-    if(p.observadoEn!==corte||!publicadoConPrecio(p))datos.push(vigencia(p)+" · "+fechaBreve(p.observadoEn));
+    if(p.observadoEn!==corte||!publicadoConPrecio(p))datos.push(window.copiaLocal?fechaBreve(p.observadoEn):vigencia(p)+" · "+fechaBreve(p.observadoEn));
     else if(p.precio>precios[0].p.precio)datos.push("+"+moneda.format(p.precio-precios[0].p.precio)+" vs. mínimo");
     if(datos.length)seccion.append(nodo("small",datos.join(" · ")));
     if(p.previa&&publicadoConPrecio(p)){
@@ -341,8 +342,8 @@ function abrirDetalle(producto,presentes){
     detalle.append(seccion);
   }
   const historial=el("ver-historial");
-  historial.disabled=presentes.every(({p})=>p.muestra);
-  historial.textContent=historial.disabled?"Muestra sin historial":"Ver historial de precios";
+  historial.disabled=!!window.copiaLocal||presentes.every(({p})=>p.muestra);
+  historial.textContent=window.copiaLocal?"Historial disponible en línea":historial.disabled?"Muestra sin historial":"Ver historial de precios";
   historial.onclick=()=>mostrarHistorial(producto.nombre,presentes.map(({p,i})=>({id:p.id,origen:origenes[i],nombre:tiendas[i]})));
   el("detalle").showModal();el("detalle").scrollTop=0;
 }
@@ -379,7 +380,7 @@ function alertas(){
   el("bajas").hidden=!cambios.length;
 }
 async function pedir(q){
-  const r=await fetch(q.has("portada")?"/api/portada":"/api/catalogo?"+q);
+  const r=await consultarCanasta(q.has("portada")?"/api/portada":"/api/catalogo?"+q);
   if(r.status===429)throw new Error("limite",{cause:Number(r.headers.get("Retry-After"))||60});
   if(!r.ok)throw Error();
   return r.json();
@@ -495,7 +496,7 @@ function presentarPortada({bajadas,ahorros}){
     const panel=el(id);
     panel.querySelector(".ver-mas").hidden=!items.length;
     const mensaje=id==="rebajas"?"Primera y última lectura en la misma tienda en 14 días.":"Diferencia entre cadenas para el mismo producto y día.";
-    panel.querySelector("p").textContent=items[0]?.p.antiguedad===1?"Precios de ayer · "+fechaBreve(items[0].p.observadoEn)+". "+mensaje:mensaje;
+    panel.querySelector("p").textContent=!window.copiaLocal&&items[0]?.p.antiguedad===1?"Precios de ayer · "+fechaBreve(items[0].p.observadoEn)+". "+mensaje:mensaje;
     if(!items.length)lista.append(nodo("p","Sin comparaciones disponibles por ahora."));
   }
   el("destacados").hidden=false;
@@ -545,7 +546,7 @@ async function cargarDestacados(reiniciar){
   cargarExtra.disabled=true;
   cargarExtra.hidden=reiniciar;
   try{
-    const respuesta=await fetch("/api/destacados?"+params,{signal:consulta.signal});
+    const respuesta=await consultarCanasta("/api/destacados?"+params,{signal:consulta.signal});
     if(!respuesta.ok)throw Error();
     const {items,total}=await respuesta.json();
     if(consulta.signal.aborted)return;
@@ -929,7 +930,7 @@ if(enSeccion){
 window.addEventListener("pageshow",evento=>{
   if(evento.persisted)location.reload();
 });
-if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+
 iniciarInterfaz();
 escaparate.iniciar();
 prepararCategorias();

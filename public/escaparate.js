@@ -141,7 +141,7 @@ const escaparate=(()=>{
   }
   async function obtener(tipo,cat,signal){
     const q=new URLSearchParams({tipo,categoria:cat,pagina:"1"});
-    const r=await fetch("/api/destacados?"+q,{signal,priority:"low"});
+    const r=await consultarCanasta("/api/destacados?"+q,{signal,priority:"low"});
     if(!r.ok)throw Error();
     return (await r.json()).items.slice(0,10);
   }
@@ -209,7 +209,7 @@ const escaparate=(()=>{
     const anterior=aside.querySelector(".mini-lineas");
     const posicion=anterior?.scrollTop??0;
     const foco=[...aside.querySelectorAll(".control-cantidad button")].indexOf(document.activeElement);
-    aside.replaceChildren(nombre,unidades,items,nodo("small",ayer?"Estimación de ayer":"Estimación de hoy"),total);
+    aside.replaceChildren(nombre,unidades,items,nodo("small",window.copiaLocal?"Estimación · copia del "+window.copiaLocal:ayer?"Estimación de ayer":"Estimación de hoy"),total);
     if(plan){
       aside.append(nodo("p",plan.tiendas.map(t=>t.tienda).join(" + ")));
       if(individual?.total>plan.total)aside.append(nodo("b","Ahorras "+moneda.format(individual.total-plan.total)+" al combinar"));
