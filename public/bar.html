@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es-CL"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi Bar · Canasta Biobío</title><meta name="theme-color" content="#2d2034">
+<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/bar.css">
+<script defer src="/conexion.js"></script><script type="module" src="/bar.js"></script></head>
+<body>
+<header><nav><a href="/"><img src="/icon.svg" alt="" width="30">Canasta Biobío</a><a href="/?catalogo=1">← Catálogo familiar</a></nav></header>
+<main>
+<section class="hero"><div><small>BOTILLERÍAS Y SUPERMERCADOS · +18</small>
+<h1>Mi Bar</h1><p>Compara el precio del envase, el litro y cada medida.</p></div>
+<svg aria-hidden="true" viewBox="0 0 290 160" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="144" cy="144" rx="139" ry="9" fill="#211827"/>
+<g transform="rotate(-12 80 88)"><path fill="#d68e5e" stroke="#ffd592" d="M71 14h21v32q22 13 22 27v62H49V73q0-14 22-27z"/><path d="M70 15h23M71 26h21" stroke="#332032"/><path fill="#ffedc7" d="M51 75h61v45H51z"/><path d="M68 97h27m-19 8h12" stroke="#a25b35"/></g>
+<circle cx="210" cy="55" r="33" fill="#f6a371" stroke="#ffdc9b"/><path d="M210 24v62m-31-31h62m-52-21 42 42m0-42-42 42" stroke="#ffdc9b"/>
+<path d="M118 60h103l-51 49z" fill="#e57888"/><path d="M105 48h130l-65 62zM170 110v31m-27 0h54" stroke="#f8e1cb"/>
+<path d="M132 35l29 32" stroke="#ffc88b"/><circle cx="151" cy="55" r="10" fill="#b7c689"/><path d="M260 85v20m-10-10h20M139 12v10m-5-5h10" stroke="#ffe4ba"/></svg>
+</section>
+<div id="sin-red" hidden><span role="status"></span><button></button><button hidden></button><button hidden>Eliminar copia</button></div>
+<div class="filtros">
+<label>Buscar<input type="search" id="buscar" placeholder="Gin, ron, marca…" maxlength="100"></label>
+<label>Tienda<select id="tienda"><option value="">Todas las tiendas</option></select></label>
+<label>Ordenar por<select id="orden"><option value="litro">Menor precio por litro</option><option value="precio">Menor precio por envase</option><option value="medida">Menor costo por medida</option></select></label>
+<label>Medida<select id="medida"><option>30 ml</option><option selected>45 ml</option><option>60 ml</option></select></label>
+</div>
+<div id="tipos" role="group" aria-label="Tipo de bebida"></div>
+<div class="linea"><h2 id="estado" role="status">Consultando precios…</h2><button id="reset">Limpiar filtros</button></div>
+<p id="nota">Precios web sin despacho. Confirma el stock en tienda. Los combos se muestran aparte.</p>
+<section id="lista" aria-label="Resultados"></section>
+<button id="mas" hidden>Mostrar más</button>
+<footer><h2>Consultar directamente</h2><p>La cobertura de las botillerías es parcial. Líquidos corresponde al retiro en Rengo 769, Concepción. Confirma la disponibilidad antes de ir. Bodegón 2.0 solo está disponible por enlace.</p>
+<div><a target="_blank" rel="noopener noreferrer" href="https://www.botilleriaelsurfista.cl/">El Surfista ↗</a><a target="_blank" rel="noopener noreferrer" href="https://www.liquidos.cl/">Líquidos ↗</a><a target="_blank" rel="noopener noreferrer" href="https://www.kamadi.cl/productos">Kamadi ↗</a><a target="_blank" rel="noopener noreferrer" href="https://www.ubereats.com/cl/store/bodegon-20-botilleria-minimarket-concepcion/HsXE_kgzUj2YQmas4KmzMw/1ec5c4fe-4833-523d-9842-66ace0a9b333/8a82b60a-5f10-524a-a6b2-5887dc3bc292?diningMode=DELIVERY&amp;ps=1&amp;scats=8a82b60a-5f10-524a-a6b2-5887dc3bc292&amp;scatsubs=">Bodegón 2.0 · Uber Eats ↗</a><a href="/cervezas">Explorar cervezas →</a></div>
+<p>Solo para mayores de 18 años. Consume responsablemente.</p></footer>
+</main></body></html>

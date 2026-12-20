@@ -1,3 +1,4 @@
+import {seleccionBar} from "/motor/bar.js";
 import {consultar,paginaDestacada,coincideId} from "/motor/catalogo.js";
 import {alternativas} from "/motor/alternativas.js";
 
@@ -33,6 +34,7 @@ async function guardar(){
 function resolver(url,{grupos,meta}){
   const {pathname,searchParams:q}=new URL(url,location.origin);
   const {dia,activas,canalesSeccion,portada,tiendas,categorias,muestra}=meta;
+  if(pathname==="/api/bar")return seleccionBar(grupos,tiendas,meta.botillerias);
   if(pathname==="/api/portada")return meta;
   if(pathname==="/api/destacados")return paginaDestacada(grupos,q.get("tipo"),q.get("categoria")??"",q.get("origen")??"",Number(q.get("pagina")??1));
   const ids=new Set(q.get("ids")?.split(","));

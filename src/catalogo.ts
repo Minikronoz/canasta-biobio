@@ -222,6 +222,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const orden=q.get("orden");
   const filas=[];
   for(const grupo of catalogo){
+    if(!categoria&&!ids&&grupo.ofertas.some(p=>p&&(p.categoria==="cervezas"||p.categoria==="botilleria")))continue;
     if(especial){
       const unidades=grupo.ofertas.find(p=>p?.categoria===categoria)?.bebida?.unidades;
       if(unidades)tamanos.add(unidades);
@@ -332,7 +333,7 @@ export function sugerir(nombres:string[],consulta:string){
 type Cambio = {completas:Grupo["ofertas"]; p:Oferta; i:number; referencia:number; dia:string; diferencia:number; otra?:number; alternativa?:Oferta};
 // Juguetería, tecnología y licores siguen disponibles en su categoría y en
 // «Ver más» con filtro, pero no encabezan la portada de una canasta.
-export const fueraDePortada=new Set(["botilleria","bebe","hogar"]);
+export const fueraDePortada=new Set(["botilleria","cervezas","bebe","hogar"]);
 // Como máximo dos artículos seguidos por categoría al inicio; el resto conserva su orden.
 export function variar<T extends {p:{categoria:string}}>(lista:T[],tope=2){
   const usados=new Map<string,number>(),primero:T[]=[],despues:T[]=[];

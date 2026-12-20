@@ -1,3 +1,5 @@
+import {leerBar} from "./bar-atlas.js";
+import {seleccionBar} from "./bar.js";
 import {Readable} from "node:stream";
 import {pipeline} from "node:stream/promises";
 import {createGzip} from "node:zlib";
@@ -270,7 +272,22 @@ app.get("/api/mayorista",async(req,res)=>{
     res.json({...paginaMayorista(volumen,filtros,dia),ayer:dia!==hoy});
   }catch(error){registrarError(error);res.sendStatus(503)}
 });
-const motores=new Set(["catalogo","alternativas","emparejar","referencia","busqueda","frescos","precio-litro","dia"].map(n=>n+".js"));
+const cargarBar=cacheRenovable(async()=>cliente?leerBar(cliente.db("canasta_biobio")):[],120000,60000,Date.now,()=>diaChile(new Date()));
+async function botillerias(){
+  try{return await cargarBar()}catch(e){registrarError(e);return []}
+}
+app.get("/bar",(_req,res)=>res.sendFile(fileURLToPath(new URL("../public/bar.html",import.meta.url))));
+app.get("/api/bar",async(req,res)=>{
+  try{
+    const {grupos}=await datos();
+    const filas=seleccionBar(grupos,tiendas,await botillerias());
+    res.vary("Accept-Encoding").set("Cache-Control","public, max-age=120");
+    if(!req.acceptsEncodings("gzip"))return res.json(filas);
+    res.type("json").set("Content-Encoding","gzip");
+    await pipeline(Readable.from([JSON.stringify(filas)]),createGzip({level:2}),res);
+  }catch(e){if(!res.headersSent)res.sendStatus(503)}
+});
+const motores=new Set(["bar","catalogo","alternativas","emparejar","referencia","busqueda","frescos","precio-litro","dia"].map(n=>n+".js"));
 app.get("/motor/:archivo",(req,res)=>{
   const archivo=req.params.archivo;
   if(!motores.has(archivo))return res.sendStatus(404);
@@ -284,7 +301,7 @@ app.get("/api/descarga",limitar(5),async(req,res)=>{
   descargas++;
   try{
     const {grupos,activas,categorias,canalesSeccion,portada,oportunidades,muestra}=await datos();
-    const meta={version:1,total:grupos.length,guardado:Date.now(),dia:diaChile(new Date()),tiendas,activas,categorias,
+    const meta={botillerias:await botillerias(),version:1,total:grupos.length,guardado:Date.now(),dia:diaChile(new Date()),tiendas,activas,categorias,
       canalesSeccion:Object.fromEntries(canalesSeccion),portada,oportunidades,muestra};
     async function* bloques(){
       yield JSON.stringify(meta)+"\n";

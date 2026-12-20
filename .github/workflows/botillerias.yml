@@ -1,0 +1,71 @@
+name: Botillerías de Mi Bar
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * *'
+      timezone: America/Santiago
+    - cron: '0 17 * * *'
+      timezone: America/Santiago
+    - cron: '46 9 * * *'
+      timezone: America/Santiago
+    - cron: '46 17 * * *'
+      timezone: America/Santiago
+permissions:
+  contents: read
+concurrency:
+  group: botillerias
+  cancel-in-progress: false
+jobs:
+  actualizar:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.PRECIOS_DIARIOS == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        fuente: [kamadi, surfista, liquidos]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Autorizar temporalmente la IP de este servidor
+        if: github.event_name != 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLIENT_ID: ${{ secrets.ATLAS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ATLAS_CLIENT_SECRET }}
+          PROJECT: ${{ secrets.ATLAS_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          ip=$(curl -4fsS --retry 2 --max-time 15 https://checkip.amazonaws.com)
+          [[ "$ip" == "$(curl -4fsS --retry 2 --max-time 15 https://api.ipify.org)" ]]
+          python -c 'import ipaddress,sys; assert ipaddress.IPv4Address(sys.argv[1]).is_global' "$ip"
+          [[ "$PROJECT" =~ ^[0-9a-f]{24}$ ]]
+          token=$(curl -4fsS --max-time 30 -u "$CLIENT_ID:$CLIENT_SECRET" \
+            -d grant_type=client_credentials https://cloud.mongodb.com/api/oauth/token | jq -er .access_token)
+          echo "::add-mask::$token"
+          body=$(jq -nc --arg ip "$ip" --arg fin "$(date -u -d '+59 minutes' +%FT%TZ)" \
+            '[{ipAddress:$ip,deleteAfterDate:$fin,comment:"Canasta Biobio GitHub Actions"}]')
+          curl -4fsS --max-time 30 -o /dev/null -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.atlas.2023-01-01+json' -H 'Content-Type: application/json' \
+            --data "$body" "https://cloud.mongodb.com/api/atlas/v2/groups/$PROJECT/accessList"
+      - name: Verificar si falta el turno
+        id: plan
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          CRON_PRECIOS: ${{ github.event.schedule }}
+        run: node dist/guardar-bar.js "${{ matrix.fuente }}" --plan
+      - name: Capturar precios públicos sin credenciales
+        if: steps.plan.outputs.pendiente == 'si'
+        run: node src/importar-bar.mjs "${{ matrix.fuente }}"
+      - name: Guardar y releer los precios en Atlas
+        if: steps.plan.outputs.pendiente == 'si'
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          CRON_PRECIOS: ${{ github.event.schedule }}
+        run: node dist/guardar-bar.js "${{ matrix.fuente }}" --guardar

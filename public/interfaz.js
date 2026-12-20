@@ -188,6 +188,7 @@ function iniciarInterfaz(){
 // La URL solo conserva filtros públicos. Las listas personales nunca se serializan.
 let canalesIniciales=null;
 function restaurarConsulta(){
+  if(!enSeccion&&parametros.get("categoria")==="botilleria")location.replace("/bar"+location.search);
   soloFav=parametros.get("favoritos")==="1";
   campo.value=(parametros.get("buscar")||"").slice(0,120);
   pagina=Math.max(1,Math.min(100000,parseInt(parametros.get("pagina"),10)||1));

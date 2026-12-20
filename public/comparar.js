@@ -664,6 +664,7 @@ el("cerrar-pasillos").onclick=()=>menuPasillos.close();
 anchoPasillos.addEventListener("change",situarPasillos);
 function prepararCategorias(){
   for(const [k,v] of Object.entries({"":"Todo",...categorias})){
+    if(k==="cervezas"||k==="botilleria")continue;
     const btn=nodo("button",v);
     btn.dataset.categoria=k;
     btn.prepend(iconoCategoria(k));ilustrar(btn,k);

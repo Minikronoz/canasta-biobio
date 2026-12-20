@@ -166,3 +166,5 @@ diagnostico-retiro/
 *.pfx
 
 .revisiones/
+
+.bar/
