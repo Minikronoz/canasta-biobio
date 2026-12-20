@@ -43,13 +43,17 @@ function tipoRefresco(n:string){
   return /^(?:bebidas?|gaseosas?)\b/.test(n)?"bebida":"";
 }
 function clasificarBebida(p:Oferta):Oferta {
-  if(p.categoria!=="bebidas")return p;
-  const n=texto(p.nombre).replace(/^(?:pack|caja)\s+(?:\d+\s*(?:un(?:idades)?\.?|x)?\s+)?/,"");
+  // Algunas tiendas colocan los estuches con copas y los packs en pasillos de alimentos.
+  if(p.categoria!=="bebidas"&&!/^(?:pack|bipack|caja)\b/i.test(p.nombre))return p;
+  const n=texto(p.nombre).replace(/^(?:bipack|pack|caja)\s+(?:\d+\s*(?:un(?:idades)?\.?|x)?\s+)?/,"");
+  if(p.categoria!=="bebidas"&&!/\d\s*(?:°|º|ml\b|cc\b|lt?\b)/.test(n))return p;
   const cerveza=/^cervezas?\b/.test(n);
   const tipo=tipoRefresco(n);
   if(!cerveza && !tipo){
-    return /^(?:vinos?|coctel(?:es)?|pisco|ron|vodka|whisk[e]?y|licor|gin|espumante|tequila|aperitivo|destilado|sidra|sangria)\b/.test(n)?{...p,categoria:"botilleria"}:p;
+    const alcohol=/^(?:vinos?|coctel(?:es)?|(?:gran |blend de )?pisco|ron|vodka|(?:crema (?:de )?)?whisk[e]?y|licor|gin|espumante|tequila|aperitivo|destilado|sidra|sangria|brandy|aguardiente|bourbon|cachaza|cachaca|champagne|cognac|cola de mono|fernet|jack & coke|mezcal|vermut|vermouth|sake|botanico go barman gin)\b/.test(n);
+    return alcohol?{...p,categoria:"botilleria"}:p;
   }
+  if(p.categoria!=="bebidas"&&!cerveza)return p;
   const envase=formatoBebida(sinMedidaRepetida(p.nombre),cerveza?1500:3000);
   const datos=cerveza?datosCerveza(n):{
     tipo,

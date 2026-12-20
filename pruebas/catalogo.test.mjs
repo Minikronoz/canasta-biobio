@@ -1142,3 +1142,9 @@ test("Mi Bar rechaza capturas parciales, de otra fecha o de otro comercio",()=>{
   assert.throws(()=>validarBar("kamadi","2026-12-21",filas));
   assert.throws(()=>validarBar("kamadi",dia,[...filas,{...filas[0],precio:1}]));
 });
+
+test("Mi Bar identifica destilados fuera de Bebidas sin arrastrar cristalería ni alimentos",()=>{
+  const g=agrupar([[["Pack Gin Tanqueray 43.1° 700 cc + Copa","snacks"],["Pack 4 un. Cóctel Gin Kantal 7° 470 cc","panaderia"],["Fernet 1 L","bebidas"],["Crema Whisky Baileys 750 cc","bebidas"],["Set 4 Copas Gin 660 ml","hogar"],["Ginger Ale 350 cc","bebidas"],["Salsa BBQ Whisky 400 g","despensa"]].map(([nombre,categoria],i)=>({...producto(String(i),2500,"Prueba",nombre),categoria}))]);
+  assert.equal(consultar(g,new URLSearchParams("categoria=botilleria")).total,4);
+  assert.equal(consultar(g,new URLSearchParams()).total,3);
+});
