@@ -119,7 +119,7 @@
       const respuesta=await pedir(motor??=crear(),url);
       fechaEnUso=respuesta.fecha;
       window.copiaLocal=new Date(fechaEnUso).toLocaleDateString("es-CL");
-      document.querySelector("#disponible").nextSibling.textContent="Con precio al guardar o el día anterior";
+      if(document.querySelector("#disponible"))document.querySelector("#disponible").nextSibling.textContent="Con precio al guardar o el día anterior";
       pintar();
       return Response.json(respuesta.resultado);
     }catch(e){pintar("No se pudo leer la copia. Vuelve a descargarla con internet.");throw e}

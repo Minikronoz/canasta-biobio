@@ -1105,3 +1105,40 @@ test("La portada ordena bajadas por porcentaje, sin botillería, juguetería ni 
   assert.equal(paginaDestacada(g,"bajadas","botilleria","",1).items[0].p.nombre,"Whisky 750 cc");
   assert.deepEqual(variar([{p:{categoria:"x"}},{p:{categoria:"x"}},{p:{categoria:"x"}},{p:{categoria:"y"}}]).map(c=>c.p.categoria),["x","x","y","x"]);
 });
+
+import {categoriaBar,volumenBar} from "../src/bar.ts";
+test("Mi Bar separa preparados y excluye alternativas sin alcohol",()=>{
+  for(const n of ["Gin Patagon Berries 7° 473 cc","Ron con cola 350 ml","Gin Kantal lata 470 cc","Vodka Spirit 275 ml","Jack & Coke 350cc"])
+    assert.equal(categoriaBar(n,"botilleria"),"Preparados");
+  for(const n of ["Cerveza Lager 0,0°","Vino sin alcohol","Cerveza Budweiser Zero","Cerveza cero alcohol","Espumante Sinzero"])
+    assert.equal(categoriaBar(n,"botilleria"),"");
+  assert.equal(categoriaBar("TANQUERAY 43.1° 700CC","gin"),"Gin");
+  assert.equal(categoriaBar("Gin + bebida","combo"),"Combos");
+});
+test("Mi Bar calcula volúmenes y evita dividir combos",()=>{
+  assert.equal(volumenBar("Gin Bombay 1.750CC"),1750);
+  assert.equal(volumenBar("Vodka Eristoff Original 37.5° 950 cc"),950);
+  assert.equal(volumenBar("Cerveza 330 CC x24"),7920);
+  assert.equal(volumenBar("Gin 700 cc + tónica 1 L"),null);
+  assert.equal(volumenBar("Ron añejo"),null);
+});
+test("El catálogo general separa botillería y cervezas",()=>{
+  const g=agrupar([["Gin seco 750 ml","Cerveza Lager 330 cc","Agua 1 L"].map((nombre,i)=>({
+    id:String(i),nombre,url:"https://example.org/"+i,marca:null,categoria:"bebidas",precio:1100,disponibilidad:"publicado",observadoEn:"2026-12-19"
+  }))]);
+  assert.equal(consultar(g,new URLSearchParams()).total,1);
+  assert.equal(consultar(g,new URLSearchParams("categoria=botilleria")).total,1);
+  assert.equal(consultar(g,new URLSearchParams("categoria=cervezas")).total,1);
+});
+
+import {validarBar} from "../src/bar-atlas.ts";
+test("Mi Bar rechaza capturas parciales, de otra fecha o de otro comercio",()=>{
+  const dia="2026-12-20";
+  const filas=Array.from({length:45},(_,i)=>({precio:12990,nombre:"Gin "+i,tipo:"gin",url:"https://www.kamadi.cl/productos/gin",observadoEn:dia}));
+  assert.equal(validarBar("kamadi",dia,[...filas,...filas]).length,45);
+  assert.throws(()=>validarBar("kamadi",dia,filas,100));
+  assert.throws(()=>validarBar("kamadi",dia,filas.slice(0,8)));
+  assert.throws(()=>validarBar("surfista",dia,filas));
+  assert.throws(()=>validarBar("kamadi","2026-12-21",filas));
+  assert.throws(()=>validarBar("kamadi",dia,[...filas,{...filas[0],precio:1}]));
+});
