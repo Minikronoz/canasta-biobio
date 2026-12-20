@@ -1,4 +1,4 @@
-const version="canasta-app-3";
+const version="canasta-app-4";
 const shell=new Set(["/","/bar","/bar.js","/bar.css","/motor/bar.js","/offline.html","/conexion.js","/motor-local.js","/catalogo.css","/historial.js","/lista.js",
   "/mis-listas.js","/alternativas.js","/canasta.js","/interfaz.css","/interfaz.js","/escaparate.js","/comparar.js",
   "/comun.css","/comun.js","/escaparate.css","/icon.svg","/icon-192.png","/icon-512.png","/mercado.svg","/manifest.webmanifest",
