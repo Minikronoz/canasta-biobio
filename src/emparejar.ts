@@ -18,6 +18,26 @@ export function sinMedidaRepetida(nombre:string){
   return nombre.replace(/\b(\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l))\s+\1\b/i,"$1");
 }
 
+// Solo para gaseosas individuales. No inferir que una botella genérica de
+// otro tamaño es desechable ni confundir recargas con envase incluido.
+function claveGaseosa(p:Oferta,marca:string,nombre:string,formato:string){
+  const ficha=p.bebida;
+  if(p.categoria!=="refrescos"||ficha?.tipo!=="bebida"||ficha.unidades!==1||!ficha.ml||
+     /\b(pack|combo|vidrio|lata|envase|incluye|recarga|surtid[oa])\b/.test(nombre))return;
+  const base=marca.replace(/^cocacola$/,"coca cola").replace(/^7 up$/,"7up");
+  if(!/^(coca cola|pepsi|fanta|sprite|bilz|pap|kem|crush|7up|canada dry|schweppes|limon soda)$/.test(base))return;
+  const n=nombre.replace(/\bcocacola\b/g,"coca cola").replace(/\b7 up\b/g,"7up");
+  const url=normalizar(p.url);
+  const retorno=(n+" "+url).replace(/\bno retornable\b/g,"desechable");
+  if(/\b(retornable|returnable|retorn|ret|vidrio|envase|pack|recarga)\b/.test(retorno))return;
+  if(ficha.ml!==3000&&!/\b(desechable|no retor)\b/.test(retorno))return;
+  const contenido=(" "+n+" ").replace(" "+base+" "," ").replace(/\b(?:bebida|gaseosa|botella|no retornable|desechable)\b/g," ")
+    .replace(/\bsin azucar(?:es)?\b/g,"zero").replace(new RegExp("\\b"+ficha.ml+"ml\\b")," ").trim().replace(/\s+/g," ");
+  // Mantener sabores, cafeína, Light y Zero separados, incluso con la misma marca.
+  if(base==="coca cola"&&!/^(original|zero|light)$/.test(contenido))return;
+  return {id:["gaseosa",base,formato,contenido].join("|"),nombre:p.nombre};
+}
+
 export function claveProducto(p:Oferta,formato:string,verificado?:string){
   const marca=normalizar(p.marca??"");
   if(!marca||/^(?:otros?|varios|generico|sin marca|no aplica|s m)$/.test(marca))return;
@@ -26,6 +46,8 @@ export function claveProducto(p:Oferta,formato:string,verificado?:string){
   if(!p.bebida && (/[×]|\d\s*x\s*\d|\b(packs?|combo|unidades|granel|aprox|surtido)\b/i.test(p.nombre)))return;
   if(p.bebida && (!p.bebida.unidades||!p.bebida.ml))return;
   const nombre=normalizar(sinMedidaRepetida(p.nombre));
+  const gaseosa=claveGaseosa(p,marca,nombre,formato);
+  if(gaseosa)return gaseosa;
   let tipo=(" "+nombre+" ").replace(" "+marca+" "," ").trim();
   if(tipo.endsWith(" "+marca))tipo=tipo.slice(0,-marca.length).trim();
   tipo=tipo.replace(/\byogh?urt?\b/g,"yogur").replace(/\bg([12])\b/g,"grado $1")

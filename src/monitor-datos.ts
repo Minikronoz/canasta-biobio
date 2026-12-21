@@ -147,7 +147,7 @@ export function panelPrivado(cliente:MongoClient){
         return {...t,anteriores,sinMarca,invalidos,alerta:t.alerta||!!(invalidos||sinMarca||anteriores)};
       });
       const serie=dias.slice().reverse().map(fecha=>({fecha,total:lotes.filter(l=>l.dia===fecha).reduce((s,l)=>s+l.total,0)}));
-      res.json({dias,dia,tiendas,serie,cargas,movimientos:!!mov,calidad:!!revision,turnos:registro?.turnos??[9,17].map(h=>({prevista:h===9?"09:00":"17:00",estado:"GitHub sin verificar",alerta:true})),manual:registro?.manual??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
+      res.json({dias,dia,tiendas,serie,cargas,movimientos:!!mov,calidad:!!revision,turnos:registro?.turnos??[9,17].map(h=>({prevista:h===9?"09:07":"17:07",estado:"GitHub sin verificar",alerta:true})),manual:registro?.manual??null,github:!tareas?"error":tareas.length?"ok":"sin datos",lectura:datos.fin-30000});
     }catch{datos=undefined;res.status(503).json({error:"No se pudo leer Atlas"})}
   });
   router.use(express.static(fileURLToPath(new URL("../interno/",import.meta.url)),{cacheControl:false}));

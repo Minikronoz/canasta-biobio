@@ -21,16 +21,6 @@ async function leer(res){
   return {meta,grupos};
 }
 
-async function guardar(){
-  const res=await fetch(ruta,{cache:"no-store",signal:AbortSignal.timeout(120000)});
-  if(!res.ok)throw Error();
-  const blob=await res.blob();
-  const {meta}=await leer(new Response(blob));
-  const cache=await caches.open("canasta-datos-1");
-  await cache.put(ruta,new Response(blob,{headers:{"X-Guardado":String(meta.guardado)}}));
-  return meta.guardado;
-}
-
 function resolver(url,{grupos,meta}){
   const {pathname,searchParams:q}=new URL(url,location.origin);
   const {dia,activas,canalesSeccion,portada,tiendas,categorias,muestra}=meta;
@@ -49,7 +39,7 @@ function resolver(url,{grupos,meta}){
 let datos;
 onmessage=async({data:{id,url}})=>{
   try{
-    if(!url)return postMessage({id,resultado:await guardar()});
+
     datos??=caches.match(ruta,{cacheName:"canasta-datos-1"}).then(leer);
     const copia=await datos;
     postMessage({id,resultado:resolver(url,copia),fecha:copia.meta.guardado});

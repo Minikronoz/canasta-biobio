@@ -125,8 +125,10 @@ Para Líder y Tottus, ejecuta `npm run catalogo:local -- lider AAAA-MM-DD` o sus
 
 | Turno | Inicio previsto | Primer respaldo | Segundo respaldo |
 | --- | ---: | ---: | ---: |
-| Mañana | 09:00 | 09:46 | 11:16 |
-| Tarde | 17:00 | 17:46 | 19:16 |
+| Mañana | 09:07 | 09:46 | 11:16 |
+| Tarde | 17:07 | 17:46 | 19:16 |
+
+El [flujo de botillerías](.github/workflows/botillerias.yml) utiliza los mismos horarios. Las cargas de respaldo solo escriben si falta el turno. Las ejecuciones manuales se distinguen de las automáticas.
 
 Los horarios usan `America/Santiago`. GitHub Actions puede retrasar tanto los turnos como sus respaldos. En el repositorio se habilitan las cargas programadas con la variable `PRECIOS_DIARIOS=true`. El flujo usa secretos de Actions para la conexión a MongoDB y el acceso temporal a Atlas. Los controles por cambios de código no guardan precios.
 

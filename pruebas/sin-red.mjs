@@ -11,10 +11,20 @@ try{
   let p=await ctx.newPage();
   let descargas=0;
   ctx.on("request",r=>{if(r.url()===base+"/api/descarga")descargas++});
+  // Retener el primer envío para simular el cambio de sección antes de finalizar.
+  let soltar;
+  const espera=new Promise(ok=>{soltar=ok});
+  await ctx.route("**/api/descarga",async r=>{await espera;await r.continue()});
+  const inicio=ctx.waitForEvent("request",{predicate:r=>r.url()===base+"/api/descarga"});
   await p.goto(base,{waitUntil:"domcontentloaded"});
-  // Sin pulsar ningún botón, incluso en la primera visita.
-
+  await inicio;
+  for(const ruta of ["/bebidas","/bar"]){
+    await p.goto(base+ruta,{waitUntil:"domcontentloaded"});
+    await p.getByText(/Guardando precios/).waitFor();
+  }
+  soltar();
   await p.waitForSelector("#sin-red button:nth-of-type(2)",{timeout:120000});
+  await ctx.unroute("**/api/descarga");
   let anterior=await p.evaluate(async()=> (await caches.match("/api/descarga")).headers.get("X-Guardado"));
   assert.ok(Number(anterior)>0);
   assert.equal(descargas,1);

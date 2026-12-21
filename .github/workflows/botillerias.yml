@@ -2,13 +2,17 @@ name: Botillerías de Mi Bar
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '7 9 * * *'
       timezone: America/Santiago
-    - cron: '0 17 * * *'
+    - cron: '7 17 * * *'
       timezone: America/Santiago
     - cron: '46 9 * * *'
       timezone: America/Santiago
     - cron: '46 17 * * *'
+      timezone: America/Santiago
+    - cron: '16 11 * * *'
+      timezone: America/Santiago
+    - cron: '16 19 * * *'
       timezone: America/Santiago
 permissions:
   contents: read

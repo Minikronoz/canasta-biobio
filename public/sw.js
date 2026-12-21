@@ -1,4 +1,4 @@
-const version="canasta-app-4";
+const version="canasta-app-5";
 const shell=new Set(["/","/bar","/bar.js","/bar.css","/motor/bar.js","/offline.html","/conexion.js","/motor-local.js","/catalogo.css","/historial.js","/lista.js",
   "/mis-listas.js","/alternativas.js","/canasta.js","/interfaz.css","/interfaz.js","/escaparate.js","/comparar.js",
   "/comun.css","/comun.js","/escaparate.css","/icon.svg","/icon-192.png","/icon-512.png","/mercado.svg","/manifest.webmanifest",
@@ -38,4 +38,50 @@ self.addEventListener("fetch",e=>{
     }
     return copia;
   })());
+});
+
+// La descarga pertenece al sitio, no a la pestaña que la solicitó.
+const datos="canasta-datos-1",ruta="/api/descarga",fallo="/ultimo-intento-copia";
+let enCurso;
+async function guardarCopia(automatica){
+  const cache=await caches.open(datos);
+  const anterior=await cache.match(ruta);
+  const fecha=Number(anterior?.headers.get("X-Guardado"))||0;
+  if(automatica){
+    if(fecha&&Date.now()-fecha<12*3600000)return {fecha};
+    const intento=Number((await cache.match(fallo))?.headers.get("X-Intento"));
+    if(Date.now()-intento<10*60000)return {fecha,pausa:true};
+  }
+  try{
+    const r=await fetch(ruta,{cache:"no-store",signal:AbortSignal.timeout(120000)});
+    if(!r.ok)throw Error();
+    const blob=await r.blob();
+    // Validar cada bloque sin mantener el catálogo descomprimido en memoria.
+    const lector=blob.stream().pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader();
+    let resto="",meta,total=0;
+    for(;;){
+      const {value,done}=await lector.read();
+      if(done)break;
+      const lineas=(resto+value).split("\n");
+      resto=lineas.pop();
+      for(const linea of lineas){
+        const bloque=JSON.parse(linea);
+        if(!meta)meta=bloque;
+        else if(Array.isArray(bloque))total+=bloque.length;
+        else throw Error();
+      }
+    }
+    if(resto||!total||meta?.version!==1||meta.total!==total||!Number.isSafeInteger(meta.guardado))throw Error();
+    await cache.put(ruta,new Response(blob,{headers:{"X-Guardado":String(meta.guardado)}}));
+    await cache.delete(fallo);
+    return {fecha:meta.guardado};
+  }catch{
+    await cache.put(fallo,new Response("",{headers:{"X-Intento":String(Date.now())}}));
+    return {fecha,error:true};
+  }
+}
+self.addEventListener("message",e=>{
+  if(e.data?.tipo!=="guardar-catalogo"||!e.ports[0])return;
+  enCurso??=guardarCopia(e.data.automatica).finally(()=>{enCurso=undefined});
+  e.waitUntil(enCurso.then(r=>e.ports[0].postMessage(r),()=>e.ports[0].postMessage({error:true})));
 });
