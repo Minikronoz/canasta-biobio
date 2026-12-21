@@ -5,7 +5,8 @@ import type {MongoClient,ObjectId} from "mongodb";
 import express from "express";
 import {diaChile} from "./dia.js";
 import {diasAntes} from "./detector.js";
-import type {Oferta} from "./catalogo.js";
+import {type Oferta,contradiceFormato,formatoProducto} from "./catalogo.js";
+import {claveProducto,sinMedidaRepetida} from "./emparejar.js";
 
 type Ficha=Pick<Oferta,"id"|"nombre"|"marca"|"url"|"imagen"|"grupoCatalogo">;
 type Lectura={dia:string;precio:number|null;estado:string;categoria:string};
@@ -72,7 +73,21 @@ export function candidatos(fichas:Ficha[]){
     const lista=indice.get(clave);
     if(lista)lista.push(p);else indice.set(clave,[p]);
   }
-  return [...indice.values()].filter(l=>l.length>1&&!l.some(p=>p.grupoCatalogo)).map(lista=>{
+  // Mantener intactas las revisiones de títulos exactos. Proponer también
+  // fichas sueltas con el mismo contenido y marca para revisión manual.
+  const equivalentes=new Map<string,Ficha[]>();
+  for(const lista of indice.values()){
+    if(lista.length!==1)continue;
+    const p=lista[0]!;
+    const formato=formatoProducto(sinMedidaRepetida(p.nombre));
+    if(!formato||p.grupoCatalogo||contradiceFormato(p.url,formato))continue;
+    const clave=claveProducto({...p,categoria:"revision"},formato,undefined,true);
+    if(!clave)continue;
+    const otras=equivalentes.get(clave.id)??[];
+    otras.push(p);
+    equivalentes.set(clave.id,otras);
+  }
+  return [...indice.values(),...equivalentes.values()].filter(l=>l.length>1&&!l.some(p=>p.grupoCatalogo)).map(lista=>{
     lista.sort((a,b)=>a.id.localeCompare(b.id));
     const id=firma(lista.map(p=>[p.id,p.marca,p.nombre,p.url,p.imagen]));
     return {id,lista};
@@ -95,13 +110,13 @@ export function evaluar(lista:Ficha[],hist:Map<string,Lectura[]>,hoy:string){
 
 export function aplicarRevision(productos:Oferta[],libro:Libro){
   if(!Object.values(libro).some(r=>r.estado==="aprobado"))return productos;
-  const aprobados=new Map<string,string>();
+  const aprobados=new Map<string,{clave:string;tituloComun:string}>();
   for(const {id,lista} of candidatos(productos)){
-    if(libro[id]?.estado==="aprobado")for(const p of lista)aprobados.set(p.id,id);
+    if(libro[id]?.estado==="aprobado")for(const p of lista)aprobados.set(p.id,{clave:id,tituloComun:texto(lista[0]!.nombre)});
   }
   return productos.map(p=>{
     const clave=aprobados.get(p.id);
-    return clave&&p.marca?{...p,grupoCatalogo:{clave,marca:p.marca,nombre:p.nombre}}:p;
+    return clave&&p.marca?{...p,grupoCatalogo:{...clave,marca:p.marca,nombre:p.nombre}}:p;
   });
 }
 
