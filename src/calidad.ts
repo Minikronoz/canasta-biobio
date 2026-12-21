@@ -19,14 +19,15 @@ export function turnosDelDia(dia:string,runs:Ejecucion[],ahora=new Date()){
   const programados=delDia.filter(r=>r.event==="schedule");
   // Las ejecuciones antiguas, sin hora en el título, pertenecen al único turno de la mañana.
   const turnos=([9,17] as const).map(turno=>{
-    const prevista=turno===9?"09:00":"17:00";
-    const run=programados.find(r=>r.display_title?.endsWith("17:00")===(turno===17));
+    const prevista=dia<"2026-12-22"?(turno===9?"09:00":"17:00"):(turno===9?"09:07":"17:07");
+    const run=programados.find(r=>/17:(?:00|07)$/.test(r.display_title)===(turno===17));
     if(!run){
       const previo=turno===17&&dia<"2026-12-17";
-      const vencido=!previo&&(dia<diaChile(ahora)||(dia===diaChile(ahora)&&horario(+ahora,turno).diferencia>30));
+      const vencido=!previo&&(dia<diaChile(ahora)||(dia===diaChile(ahora)&&horario(+ahora,turno).diferencia>(prevista.endsWith(":07")?37:30)));
       return {prevista,estado:previo?"Aún no programada":vencido?"Sin ejecución":"Pendiente",alerta:vencido};
     }
     const reloj=horario(Date.parse(run.created_at),turno);
+    if(run.display_title.endsWith(":07"))reloj.alerta=reloj.diferencia<7||reloj.diferencia>37;
     const estado=run.conclusion===null?"En curso":run.conclusion==="success"?"Completada":run.conclusion==="skipped"?"Omitida":"No completada";
     return {prevista,estado,hora:reloj.hora,desfase:reloj.alerta,run:run.id,
       alerta:reloj.alerta||!!(run.conclusion&&run.conclusion!=="success")};

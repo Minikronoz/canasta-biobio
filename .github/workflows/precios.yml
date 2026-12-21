@@ -1,6 +1,6 @@
 name: Precios de Canasta Biobío
 run-name: >-
-  ${{ github.event_name == 'schedule' && (github.event.schedule == '0 17 * * *' && 'Precios web 17:00' || github.event.schedule == '0 9 * * *' && 'Precios web 09:00' || (github.event.schedule == '46 17 * * *' || github.event.schedule == '16 19 * * *') && 'Respaldo web 17:00' || 'Respaldo web 09:00') || (inputs.guardar && 'Precios web manual' || 'Verificación de precios web') }}
+  ${{ github.event_name == 'schedule' && (github.event.schedule == '7 17 * * *' && 'Precios web 17:07' || github.event.schedule == '7 9 * * *' && 'Precios web 09:07' || (github.event.schedule == '46 17 * * *' || github.event.schedule == '16 19 * * *') && 'Respaldo web 17:07' || 'Respaldo web 09:07') || (inputs.guardar && 'Precios web manual' || 'Verificación de precios web') }}
 on:
   push:
     branches: [main]
@@ -12,9 +12,9 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '7 9 * * *'
       timezone: America/Santiago
-    - cron: '0 17 * * *'
+    - cron: '7 17 * * *'
       timezone: America/Santiago
     # Revisar tras 45 minutos y volver a comprobar tras los reintentos.
     - cron: '46 9 * * *'

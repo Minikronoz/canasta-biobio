@@ -13,12 +13,12 @@ export const plan:Record<string,string[]>={
 export type Marca={_id:string;dia:string;turno:number;tienda:string;categoria:string;run:number;fin:Date;total:number;respaldo:boolean};
 export const registros=(db:Db)=>db.collection<Marca>("cargas_verificadas");
 export function ventana(cron:string,ahora:Date){
-  const turno=cron==="0 9 * * *"||cron==="46 9 * * *"||cron==="16 11 * * *"?9:
-    cron==="0 17 * * *"||cron==="46 17 * * *"||cron==="16 19 * * *"?17:null;
+  const turno=cron==="7 9 * * *"||cron==="0 9 * * *"||cron==="46 9 * * *"||cron==="16 11 * * *"?9:
+    cron==="7 17 * * *"||cron==="0 17 * * *"||cron==="46 17 * * *"||cron==="16 19 * * *"?17:null;
   if(!turno)throw Error("Horario desconocido");
-  const respaldo=!cron.startsWith("0 ");
+  const respaldo=!/^(0|7) /.test(cron);
   const {diferencia}=horario(+ahora,turno);
-  if(diferencia<(respaldo?46:0)||diferencia>=(turno===9?480:420))return null;
+  if(diferencia<(respaldo?46:cron.startsWith("7 ")?7:0)||diferencia>=(turno===9?480:420))return null;
   return {dia:diaChile(ahora),turno,respaldo};
 }
 export function pendientes(tienda:string,marcas:Marca[],dia:string,turno:number){

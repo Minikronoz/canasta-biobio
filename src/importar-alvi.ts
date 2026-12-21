@@ -2,7 +2,7 @@ import {Paginacion} from "./paginacion.js";
 import {AccesoPendiente,revisarPagina} from "./acceso.js";
 import {chromium} from "playwright";
 import {muestra} from "./categorias.js";
-import {leerAlvi} from "./alvi.js";
+import {leerAlvi,validarPaginaAlvi} from "./alvi.js";
 import {rutasAlvi,seccion} from "./rutas-web.js";
 import {guardarDespensa} from "./guardar-despensa.js";
 
@@ -37,9 +37,15 @@ async function importar(){
         await p.waitForTimeout(200);
       }
       await p.waitForTimeout(700);
-      const {items,total:tarjetas}=leerAlvi(await p.content(),n,fuente);
+      let lectura=leerAlvi(await p.content(),n,fuente);
+      // Alvi puede reemplazar el listado mientras carga. Releer antes de aceptar una diferencia.
+      if(lectura.total!==esperadas){
+        await p.waitForTimeout(1800);
+        lectura=leerAlvi(await p.content(),n,fuente);
+      }
+      const {items,total:tarjetas}=lectura;
       console.log(ruta,n,"de",paginas,items.filter(i=>i.offers.price).length,"precios regulares de",tarjetas,"tarjetas",items.filter(i=>i.mayorista?.tramos.some(t=>t.desde>1)).length,"con volumen",items.filter(i=>i.mayorista?.medida).length,"con medida");
-      if(tarjetas!==esperadas||!items.length)throw Error("Página incompleta "+n+" de "+paginas);
+      validarPaginaAlvi(esperadas,tarjetas,items.length);
       for(const item of items){
         const previo=unicos.get(item.url);
         if(previo&&previo.offers.price!==item.offers.price)throw Error("Precios incompatibles");

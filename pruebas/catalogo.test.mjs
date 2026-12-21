@@ -894,9 +894,9 @@ import {turnosDelDia} from "../src/calidad.ts";
 import {indiceDiario,opcionesDiarias} from "../src/dia.ts";
 test("Actions programa mañana y tarde en Santiago y serializa las cargas",()=>{
   const yaml=readFileSync(new URL("../.github/workflows/precios.yml",import.meta.url),"utf8").replaceAll("\r","");
-  assert.deepEqual([...yaml.matchAll(/- cron: '([^']+)'\n      timezone: America\/Santiago/g)].map(m=>m[1]),["0 9 * * *","0 17 * * *","46 9 * * *","46 17 * * *","16 11 * * *","16 19 * * *"]);
+  assert.deepEqual([...yaml.matchAll(/- cron: '([^']+)'\n      timezone: America\/Santiago/g)].map(m=>m[1]),["7 9 * * *","7 17 * * *","46 9 * * *","46 17 * * *","16 11 * * *","16 19 * * *"]);
   assert.match(yaml,/group: precios-biobio\n  cancel-in-progress: false/);
-  assert.match(yaml,/github.event.schedule == '0 17 \* \* \*'/);
+  assert.match(yaml,/github.event.schedule == '7 17 \* \* \*'/);
 });
 test("Dos turnos independientes, sin contar ejecuciones manuales ni otras fechas",()=>{
   const dia="2026-12-17";
@@ -1032,6 +1032,8 @@ test("El respaldo espera más de 45 minutos y nunca invade otro turno",()=>{
   const a=h=>new Date("2026-12-17T"+h+"Z");
   assert.equal(ventana("46 9 * * *",a("12:45")),null);
   assert.deepEqual(ventana("46 9 * * *",a("12:46")),{dia:"2026-12-17",turno:9,respaldo:true});
+  assert.deepEqual(ventana("7 9 * * *",a("12:07")),{dia:"2026-12-17",turno:9,respaldo:false});
+  assert.equal(ventana("7 17 * * *",a("20:07")).turno,17);
   assert.equal(ventana("0 9 * * *",a("20:00")),null);
   assert.equal(ventana("16 11 * * *",a("20:00")),null);
   assert.equal(ventana("46 17 * * *",a("20:46")).turno,17);
@@ -1147,4 +1149,27 @@ test("Mi Bar identifica destilados fuera de Bebidas sin arrastrar cristalería n
   const g=agrupar([[["Pack Gin Tanqueray 43.1° 700 cc + Copa","snacks"],["Pack 4 un. Cóctel Gin Kantal 7° 470 cc","panaderia"],["Fernet 1 L","bebidas"],["Crema Whisky Baileys 750 cc","bebidas"],["Set 4 Copas Gin 660 ml","hogar"],["Ginger Ale 350 cc","bebidas"],["Salsa BBQ Whisky 400 g","despensa"]].map(([nombre,categoria],i)=>({...producto(String(i),2500,"Prueba",nombre),categoria}))]);
   assert.equal(consultar(g,new URLSearchParams("categoria=botilleria")).total,4);
   assert.equal(consultar(g,new URLSearchParams()).total,3);
+});
+
+test("Coca-Cola 3 L conserva un precio por tienda y no cruza retornables, packs o recetas",()=>{
+  const gaseosa=(id,nombre,marca="Coca-Cola")=>({...producto(id,3000,marca,nombre),categoria:"bebidas",url:"https://example.org/"+id});
+  const grupos=agrupar([
+    [gaseosa("a","Bebida Coca-Cola Original 3 L"),gaseosa("b","Bebida Coca-Cola Zero 3 L"),gaseosa("c","Bebida Coca-Cola Light 3 L")],
+    [gaseosa("d","Bebida Coca Cola original desechable 3 L","coca cola"),gaseosa("e","Bebida Coca Cola zero desechable 3 L","coca cola"),gaseosa("f","Bebida Coca Cola light desechable 3 L")],
+    [gaseosa("g","Bebida Original Botella 3 L Coca-Cola","CocaCola"),gaseosa("h","Bebida Sin Azúcar Botella 3000 ml Coca-Cola","CocaCola"),
+     gaseosa("i","Bebida Original Botella Retornable 3 L Coca-Cola"),gaseosa("j","Bebida Coca-Cola Original 2 L"),
+     gaseosa("k","Pack 2 un. Bebida Coca-Cola Original 3 L"),gaseosa("l","Bebida Coca-Cola Original 3 L + Envase"),
+     gaseosa("m","Bebida Coca-Cola Original sin cafeína 3 L")]
+  ]);
+  const ids=grupos.map(g=>g.ofertas.filter(Boolean).map(p=>p.id).join(""));
+  assert.deepEqual(ids.sort(),["adg","beh","cf","i","j","k","l","m"]);
+});
+
+import {validarPaginaAlvi} from "../src/alvi.ts";
+test("Alvi admite una variación mínima y rechaza listados parciales",()=>{
+  assert.doesNotThrow(()=>validarPaginaAlvi(31,30,30));
+  assert.throws(()=>validarPaginaAlvi(50,4,4));
+  assert.throws(()=>validarPaginaAlvi(31,30,29));
+  assert.throws(()=>validarPaginaAlvi(8,7,7));
+  assert.throws(()=>validarPaginaAlvi(31,32,32));
 });

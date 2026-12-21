@@ -37,3 +37,14 @@ export function leerAlvi(html:string,pagina:number,fuente:string){
   }
   return {items,total:enlaces.length};
 }
+
+// Solo tolerar una ficha ausente cuando la cobertura final siga siendo válida.
+// No aceptar páginas de error ni relajar las comprobaciones de precios.
+export function validarPaginaAlvi(esperadas:number,tarjetas:number,leidas:number){
+  if(tarjetas===esperadas&&leidas>0)return;
+  if(esperadas>=20&&tarjetas===esperadas-1&&leidas>=Math.ceil(esperadas*0.95)){
+    console.warn("::warning::Alvi mostró "+tarjetas+" de "+esperadas+" tarjetas. Se comprobará la cobertura total.");
+    return;
+  }
+  throw Error("Página incompleta de Alvi: "+tarjetas+" tarjetas de "+esperadas+", "+leidas+" fichas legibles");
+}

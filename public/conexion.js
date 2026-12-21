@@ -52,16 +52,23 @@
     if(ocupado||!navigator.onLine)return;
     ocupado=true;
     pintar("Guardando precios para usar sin conexión…");
-    let w,aviso;
+    let aviso;
     try{
       if(!await registro)throw Error();
-      await Promise.race([navigator.serviceWorker.ready,new Promise((_,fallar)=>setTimeout(fallar,30000))]);
-      w=crear();
-      fecha=(await pedir(w)).resultado;
+      const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,fallar)=>setTimeout(fallar,30000))]);
+      const respuesta=await new Promise((ok,fallar)=>{
+        const canal=new MessageChannel();
+        const plazo=setTimeout(()=>{canal.port1.close();fallar()},145000);
+        canal.port1.onmessage=e=>{clearTimeout(plazo);canal.port1.close();ok(e.data)};
+        reg.active.postMessage({tipo:"guardar-catalogo",automatica},[canal.port2]);
+      });
+      if(respuesta.error)throw Error();
+      fecha=respuesta.fecha;
+      if(respuesta.pausa&&!fecha)aviso="Descarga pendiente. Puedes reintentar manualmente.";
       if(!automatica)localStorage.removeItem(pausa);
       if(window.copiaLocal&&!automatica)location.reload();
     }catch{aviso=fecha?"No se pudo actualizar. Conservas la copia anterior.":"No se pudo guardar. Revisa la conexión y el espacio libre."}
-    finally{w?.terminate();ocupado=false;pintar(aviso)}
+    finally{ocupado=false;pintar(aviso)}
   }
   // Revalidar dentro del bloqueo para compartir una descarga entre pestañas.
   const exclusiva=fn=>navigator.locks?navigator.locks.request("canasta-descarga",fn):fn();
