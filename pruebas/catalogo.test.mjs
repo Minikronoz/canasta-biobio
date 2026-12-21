@@ -1173,3 +1173,35 @@ test("Alvi admite una variación mínima y rechaza listados parciales",()=>{
   assert.throws(()=>validarPaginaAlvi(8,7,7));
   assert.throws(()=>validarPaginaAlvi(31,32,32));
 });
+
+test("Catálogo completo: une pasillos compatibles y conserva filtros e IDs",()=>{
+  const a=producto("a",1500,"Costa","Galletas de chocolate Costa 0,2 kg");
+  const b={...producto("b",1200,"COSTA","Galleta chocolate bolsa 200 gr"),categoria:"snacks"};
+  const g=agrupar([[a],[b]]);
+  assert.equal(g.length,1);
+  assert.deepEqual(g[0].ofertas.map(x=>x.id),["a","b"]);
+  for(const categoria of ["despensa","snacks"])assert.equal(consultar(g,new URLSearchParams({categoria})).total,1);
+  for(const cambio of [{marca:"Otra"},{nombre:"Galleta chocolate 250 g"},{nombre:"Galleta chocolate sin azúcar 200 g"},
+    {nombre:"Pack 2 x 100 g galleta chocolate"},{url:"https://example.org/galleta-210-gr"},{categoria:"mascotas"}])
+    assert.equal(agrupar([[a],[{...b,...cambio}]]).length,2);
+});
+test("Variedades y presentaciones distintas se mantienen separadas",()=>{
+  for(const [categoria,a,b] of [
+    ["botilleria","Vino Gran Reserva 750 ml","Vino Reserva botella 750 cc"],
+    ["lacteos","Yogur frutilla 120 g","Yogurt sabor frambuesa pote 120 g"],
+    ["quesos","Queso gauda laminado 250 g","Queso gauda envasado trozo 250 g"],
+    ["limpieza","Detergente líquido botella 1 L","Detergente líquido recarga 1 L"]
+  ])assert.equal(agrupar([a,b].map((nombre,i)=>[{...producto(String(i),1000,"Marca",nombre),categoria}])).length,2);
+});
+test("Dentro de una tienda se exige revisión para equivalencias entre nombres distintos",()=>{
+  const a=producto("a",800,"Sol","Galletas limón Sol 200 g");
+  const b=producto("b",800,"Sol","Galleta limón bolsa 0,2 kg");
+  const [g]=candidatos([a,b]);
+  assert.ok(g);
+  for(const estado of ["rechazado","aprobado"]){
+    const lista=aplicarRevision([a,b],{[g.id]:{estado}});
+    assert.equal(agrupar([lista]).length,estado==="aprobado"?1:2);
+  }
+  assert.equal(candidatos([a,{...b,marca:"Otra"}]).length,0);
+  assert.equal(candidatos([a,{...b,nombre:"Galleta limón bolsa 250 g"}]).length,0);
+});

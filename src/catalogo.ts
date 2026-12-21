@@ -1,4 +1,4 @@
-import {claveProducto,sinMedidaRepetida} from "./emparejar.js";
+import {familia,claveProducto,sinMedidaRepetida} from "./emparejar.js";
 import {basicoVerificado} from "./referencia.js";
 import {normalizar,prepararBusqueda,relevancia} from "./busqueda.js";
 import type {Evaluacion} from "./detector.js";
@@ -11,7 +11,7 @@ export const tiendas = [
 ] as const;
 const compararNombre=new Intl.Collator("es").compare;
 type LecturaCorta={dia:string;precio:number};
-export type Oferta = {grupoCatalogo?:{clave:string;marca:string;nombre:string};previa?:LecturaCorta;variantes?:{id:string;url:string}[];antiguedad?:number;imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
+export type Oferta = {grupoCatalogo?:{clave:string;marca:string;nombre:string;tituloComun?:string};previa?:LecturaCorta;variantes?:{id:string;url:string}[];antiguedad?:number;imagen?:string;detector?:Evaluacion|null;precioUnidad?:number|null;precioKilo?:number|null;bebida?:FichaBebida;precioLitro?:number|null;precioLitroPublicado?:number|null;id:string; nombre:string; marca:string|null; precio:number|null; disponibilidad:string; url:string; categoria:string; observadoEn:string; anterior?:{dia:string;precio:number}|null; muestra?:boolean};
 type Grupo = {fresco:ReturnType<typeof fichaFresco>|null;ofertas:(Oferta|null)[]; formato:string; busqueda:string};
 const texto = (s?:string|null) => (s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const conPrecio = (p:Oferta|null):p is Oferta => !!p && (p.antiguedad??0)===0 && publicado(p);
@@ -106,7 +106,7 @@ export function agrupar(catalogos:Oferta[][]) {
         : ["lacteos","refrigerados"].includes(original.categoria)&&/^huevos?\b/.test(texto(original.nombre)) ? {...original,categoria:"huevos"}
         : fueraDeSeccion(original.categoria,texto(original.nombre)) ? {...original,categoria:"otros"}
         : clasificarBebida(original);
-      const clave = JSON.stringify([texto(p.marca), tituloFicha(p)]);
+      const clave = JSON.stringify([texto(p.marca), p.grupoCatalogo?.tituloComun??tituloFicha(p)]);
       if (!grupos.has(clave)) grupos.set(clave,catalogos.map(()=>[]));
       grupos.get(clave)![tienda]!.push(p);
     }
@@ -162,6 +162,10 @@ export function agrupar(catalogos:Oferta[][]) {
       grupo.forEach((lista,i)=>lista.forEach(p=>fila(grupo.map((_,j)=>i===j?p:null))));
     }
   }
+  return combinar(combinar(filas,false),true);
+}
+
+function combinar(filas:Grupo[],ampliar:boolean){
   // Conservar la ficha exacta si una cadena tiene dos candidatos equivalentes.
   const indice=new Map<string,Grupo[]>();
   for(const g of filas){
@@ -169,9 +173,9 @@ export function agrupar(catalogos:Oferta[][]) {
     for(const [i,p] of g.ofertas.entries()){
       if(!p)continue;
       const origen=tiendas[i]?.[0];
-      const k=claveProducto(p,g.formato,origen?basicoVerificado(origen,p):undefined);
+      const k=claveProducto(p,g.formato,origen?basicoVerificado(origen,p):undefined,ampliar);
       if(!k||p.muestra){claves.clear();break}
-      claves.add([p.categoria,g.formato,k.id].join("|"));
+      claves.add([ampliar?familia(p.categoria):p.categoria,g.formato,k.id].join("|"));
     }
     if(claves.size!==1)continue;
     const id=[...claves][0]!;
@@ -181,7 +185,8 @@ export function agrupar(catalogos:Oferta[][]) {
   }
   const absorbidos=new Set<Grupo>();
   for(const lista of indice.values()){
-    if(lista.length<2||catalogos.some((_,i)=>lista.filter(g=>g.ofertas[i]).length>1))continue;
+    if(lista.length<2||lista[0]!.ofertas.some((_,i)=>lista.filter(g=>g.ofertas[i]).length>1))continue;
+    if(ampliar && lista.some(g=>g.ofertas.some(p=>p && contradiceFormato(p.url,g.formato))))continue;
     const principal=lista[0]!;
     for(const otra of lista.slice(1)){
       otra.ofertas.forEach((p,i)=>{if(p)principal.ofertas[i]=p});
@@ -191,8 +196,17 @@ export function agrupar(catalogos:Oferta[][]) {
   }
   return filas.filter(g=>!absorbidos.has(g));
 }
-// Expresa el contenido total en ml, g o unidades para comparar formatos equivalentes.
-function formatoProducto(nombre:string) {
+
+// Los enlaces a veces conservan el formato de una presentación antigua.
+// Una contradicción impide ampliar la comparación con más tiendas.
+export function contradiceFormato(url:string,formato:string){
+  if(!/^(g|ml):/.test(formato))return false;
+  const ruta=new URL(url).pathname.replace(/-/g," ");
+  return [...ruta.matchAll(/\b(\d{1,5})\s*(grs?|g|kg|ml|cc|lts?|l)\b/gi)]
+    .some(m=>formatoProducto(m[0])!==formato);
+}
+// Contenido total en ml, g o unidades.
+export function formatoProducto(nombre:string) {
   const cantidades = [...texto(nombre).matchAll(/(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(mililitros?|ml|cc|cl|litros?|lts?|l|kilogramos?|kilos?|kgs?|gramos?|grs?|g|unidades|unidad|unds?|uds?|un)\b/g)];
   if (cantidades.length !== 1) return "";
   const [medida, pack, valor, unidad] = cantidades[0]!;

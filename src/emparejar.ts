@@ -20,7 +20,8 @@ export function sinMedidaRepetida(nombre:string){
 
 // Solo para gaseosas individuales. No inferir que una botella genérica de
 // otro tamaño es desechable ni confundir recargas con envase incluido.
-function claveGaseosa(p:Oferta,marca:string,nombre:string,formato:string){
+type Identidad=Pick<Oferta,"nombre"|"marca"|"categoria"|"bebida"|"url">;
+function claveGaseosa(p:Identidad,marca:string,nombre:string,formato:string){
   const ficha=p.bebida;
   if(p.categoria!=="refrescos"||ficha?.tipo!=="bebida"||ficha.unidades!==1||!ficha.ml||
      /\b(pack|combo|vidrio|lata|envase|incluye|recarga|surtid[oa])\b/.test(nombre))return;
@@ -38,7 +39,34 @@ function claveGaseosa(p:Oferta,marca:string,nombre:string,formato:string){
   return {id:["gaseosa",base,formato,contenido].join("|"),nombre:p.nombre};
 }
 
-export function claveProducto(p:Oferta,formato:string,verificado?:string){
+
+// Conservar el pasillo original de cada oferta. Solo se comparte la clave
+// de comparación entre secciones que venden las mismas presentaciones.
+export function familia(categoria:string){
+  if(["despensa","snacks","panaderia"].includes(categoria))return "secos";
+  if(["lacteos","refrigerados","postres","huevos"].includes(categoria))return "frio";
+  return categoria;
+}
+
+function equivalencias(tipo:string,categoria:string){
+  let t=tipo.replace(/\bgalletas?\b/g,"galleta").replace(/\bfideos?\b/g,"fideo")
+    .replace(/\b(?:unidad(?:es)?|unds?|uds?)\b/g,"un").replace(/\bdoy pack\b/g,"doypack")
+    .replace(/\bshampu\b/g,"shampoo").replace(/\bsin azucares\b/g,"sin azucar");
+  // No quitar el sabor en "sin sabor", ni equivaler fruta real y saborizante.
+  if(/\b(yogur|helado|gelatina|galleta|jalea|gomitas|caramelo|postre|papas fritas|leche saborizada)\b/.test(t)
+    && !/\b(sin|con|no|natural|trozos)\b/.test(t))t=t.replace(/\bsabor (?=[a-z])/, "");
+  if(categoria==="quesos" && /\bqueso\b/.test(t))t=t.replace(/\benvasado\b/,"");
+  if(categoria==="botilleria" && /\b(vino|gin|whisky|whiskey|ron|pisco|vodka|espumante|tequila)\b/.test(t))
+    t=t.replace(/\bbotella\b/,"");
+  if(categoria==="limpieza" && /\b(lavalozas|detergente liquido|cloro|limpiador|suavizante)\b/.test(t))
+    t=t.replace(/\bbotella\b/,"");
+  if(/\b(yogur|postre|flan|helado)\b/.test(t))t=t.replace(/\bpote\b/,"");
+  if(/\b(galleta|papas fritas|ramitas|fideo|harina|frutos secos|avena|pan molde|arvejas|choclo|pistachos|mani|alimento seco)\b/.test(t))
+    t=t.replace(/\bbolsa\b/,"");
+  return t.trim().replace(/\s+/g," ");
+}
+
+export function claveProducto(p:Identidad,formato:string,verificado?:string,ampliar=false){
   const marca=normalizar(p.marca??"");
   if(!marca||/^(?:otros?|varios|generico|sin marca|no aplica|s m)$/.test(marca))return;
   if(verificado)return {id:"ficha:"+verificado,nombre:verificado};
@@ -52,6 +80,7 @@ export function claveProducto(p:Oferta,formato:string,verificado?:string){
   if(tipo.endsWith(" "+marca))tipo=tipo.slice(0,-marca.length).trim();
   tipo=tipo.replace(/\byogh?urt?\b/g,"yogur").replace(/\bg([12])\b/g,"grado $1")
     .replace(/\bdetergente en polvo\b/,"detergente polvo");
+  if(ampliar)tipo=equivalencias(tipo,p.categoria);
   // Equivalencias acotadas a presentaciones revisadas en las cinco cadenas.
   if(marca==="maggi" && /^sopa\b/.test(tipo) && ["g:14","g:68","g:76"].includes(formato)){
     tipo=tipo.replace(/\b5 porciones\b/,"").replace(/\bsabor\b/,"");
