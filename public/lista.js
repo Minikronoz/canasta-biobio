@@ -10,6 +10,8 @@ function leerPresupuesto(texto) {
   return Number.isSafeInteger(valor) && valor > 0 ? valor : NaN;
 }
 
+const contarAyer = tiendas => tiendas.reduce((n,t) => n + t.productos.filter(p => p.ayer).length, 0);
+
 function actualizarPresupuesto(plan) {
   planActual = plan;
   const hayLista = lineasCanasta.length > 0;
@@ -20,6 +22,16 @@ function actualizarPresupuesto(plan) {
   el("exportar-lista").hidden = !hayLista;
   el("estado-exportar").textContent = "";
   el("gasto-lista").textContent = total == null ? "Sin estimación" : moneda.format(total);
+  const compras = hayLista ? plan?.tiendas ?? [] : [];
+  el("tiendas-lista").hidden = !compras.length;
+  el("tiendas-lista").replaceChildren(...compras.map(({tienda,subtotal}) => {
+    const fila = nodo("li");
+    fila.append(nodo("span", tienda), nodo("b", moneda.format(subtotal)));
+    return fila;
+  }));
+  const deAyer = contarAyer(compras);
+  el("vigencia-lista").hidden = !deAyer;
+  el("vigencia-lista").textContent = deAyer ? "Incluye " + textoAyer(deAyer) : "";
   campo.setAttribute("aria-invalid", String(invalido));
   barra.hidden = !limite || total == null;
   const excedido = !!limite && total > limite;
@@ -38,8 +50,10 @@ function actualizarPresupuesto(plan) {
 function datosParaExportar() {
   const fecha = new Intl.DateTimeFormat("es-CL",{timeZone:"America/Santiago",dateStyle:"medium"}).format(new Date());
   const grupos = planActual?.tiendas ?? [{tienda:"Productos", productos:lineasCanasta.map(({nombre,cantidad})=>({nombre,cantidad}))}];
+  const deAyer = contarAyer(planActual?.tiendas ?? []);
   return {nombre:listaActiva.nombre,fecha, grupos, total:planActual?.total,
     nota:"Precios referenciales en CLP. Sin traslado ni despacho." +
+      (deAyer ? " Incluye " + textoAyer(deAyer) + "." : "") +
       (planActual?.webs ? " Los precios web no confirman stock local." : "")};
 }
 

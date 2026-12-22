@@ -115,12 +115,14 @@
   <div class="canasta-cuerpo"><p id="aviso-canasta" role="status"></p>
     <section id="ciclo-lista" hidden><div><strong id="frecuencia-actual"></strong><small id="siguiente-lista"></small></div><button id="completar-lista">Completar ciclo</button></section>
     <p id="comparacion-lista" hidden></p>
-    <section id="presupuesto-lista" aria-label="Presupuesto de la lista">
+    <section id="presupuesto-lista" aria-label="Total y presupuesto de la lista">
+      <div class="fila-gasto"><span>Gasto estimado</span><strong id="gasto-lista"></strong></div>
+      <ul id="tiendas-lista" aria-label="Dónde comprar" hidden></ul>
+      <small id="vigencia-lista" hidden></small>
       <div class="fila-limite">
         <label for="presupuesto">Presupuesto máximo <small>Opcional · CLP</small></label>
         <div class="importe"><span aria-hidden="true">$</span><input type="text" id="presupuesto" inputmode="numeric" autocomplete="off" placeholder="Sin límite" aria-describedby="saldo-lista"></div>
       </div>
-      <div class="fila-gasto"><span>Gasto estimado</span><strong id="gasto-lista"></strong></div>
       <progress id="avance-lista" aria-label="Presupuesto utilizado" hidden></progress>
       <div id="saldo-lista" role="status"></div>
     </section>

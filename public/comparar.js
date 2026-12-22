@@ -577,7 +577,7 @@ for(const boton of document.querySelectorAll(".ver-mas")){
     explorar.dataset.tipo=boton.dataset.tipo;
     el("titulo-explorar").textContent=boton.parentElement.querySelector("h2").textContent;
     el("criterio").textContent=boton.dataset.tipo==="bajadas"?
-      "Bajadas en los últimos 14 días, de mayor a menor en pesos.":
+      "Bajadas en los últimos 14 días. Elige una categoría para ordenarlas de mayor a menor en pesos.":
       "Elige dónde comprar más barato. Comparamos el mismo producto y día con otra cadena.";
     explorar.showModal();
     limpiarDestacados();
@@ -729,6 +729,18 @@ async function mostrar(ampliar=false){
   if(canalesIniciales)q.set("tiendas",[...canalesIniciales].join(","));
   else if(tiendas.length)q.set("tiendas",[...el("tiendas").querySelectorAll("input:checked")].map(c=>c.value).join(","));
   aplicarExtras(q);
+  if(el("error-rango").textContent){
+    el("estado").textContent=el("error-rango").textContent;
+    el("listo").textContent="Revisa los precios";
+    el("lista").replaceChildren();
+    el("lista").setAttribute("aria-busy","false");
+    el("compartir-busqueda").disabled=true;
+    el("anterior").disabled=el("siguiente").disabled=true;
+    el("pagina").textContent="";
+    const ampliarBoton=el("ampliar");
+    if(ampliarBoton)ampliarBoton.hidden=true;
+    return;
+  }
   if(!canalesIniciales && !catalogoAbierto && !enSeccion && !soloFav && pagina===1 && !categoria && !campo.value.trim() && el("activos").hidden && el("orden").value==="comparables")
     q.set("portada","1");
   document.body.classList.toggle("es-portada",q.has("portada"));
@@ -813,7 +825,18 @@ async function mostrar(ampliar=false){
   }catch(error){
     if(actual!==turno)return;
     el("lista").setAttribute("aria-busy","false");
-    if(ampliar){pagina--;el("ampliar").disabled=false}
+    if(ampliar){
+      pagina=Math.max(1,pagina-1);
+      const boton=el("ampliar");
+      if(boton){
+        boton.disabled=false;
+        el("compartir-busqueda").disabled=false;
+        el("listo").textContent="Cerrar filtros";
+        document.body.classList.add("cargada");
+        el("estado").textContent=error?.message==="limite"?"Demasiadas consultas. Vuelve a intentar en "+error.cause+" segundos.":"No se pudieron cargar más productos. Inténtalo nuevamente.";
+        return;
+      }
+    }
     el("reintentar").hidden=false;
     el("listo").textContent="Cerrar filtros";
     document.body.classList.remove("cargada");
@@ -855,7 +878,16 @@ el("filtros").oninput=e=>{
   clearTimeout(timer);turno++;pagina=1;
   timer=setTimeout(mostrar,["buscar","marca"].includes(e.target.id)?220:0);
 };
-el("limpiar").onclick=()=>{el("filtros").reset();campo.value="";marcasElegidas.clear();soloFav=false;if(enSeccion){pagina=1;mostrar()}else el("categorias").firstChild?.click()};
+el("limpiar").onclick=()=>{
+  clearTimeout(timer);
+  cerrarLista();
+  el("filtros").reset();
+  campo.value=el("marca").value=el("desdePrecio").value=el("hastaPrecio").value="";
+  el("disponible").checked=false;
+  for(const id of ["formato","cobertura","detector",...filtrosSeccion])el(id).selectedIndex=0;
+  for(const check of el("tiendas").querySelectorAll("input"))check.checked=check.defaultChecked;
+  canalesIniciales=null;
+  marcasElegidas.clear();soloFav=false;if(enSeccion){pagina=1;mostrar()}else el("categorias").firstChild?.click()};
 for(const [id,salto] of [["anterior",-1],["siguiente",1]])el(id).onclick=()=>{
  pagina+=salto;mostrar();el("estado").scrollIntoView();
 };

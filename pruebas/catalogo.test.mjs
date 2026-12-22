@@ -380,6 +380,34 @@ test("A igual precio se prefiere una sola tienda y luego el retiro",()=>{
   assert.equal(r.individual.total,300);
 });
 
+const ventanaLista={};
+const {costosVigentes,textoAlcance}=runInNewContext(readFileSync(new URL("../public/canasta.js",import.meta.url),"utf8")+"\n({costosVigentes,textoAlcance})",
+  {window:ventanaLista,publicadoConPrecio:p=>["disponible","publicado"].includes(p?.disponibilidad)&&Number.isFinite(p.precio)});
+const lecturaLista=(precio,antiguedad,disponibilidad="publicado")=>({precio,antiguedad,disponibilidad});
+const plano=x=>JSON.parse(JSON.stringify(x));
+test("Un precio de ayer completa la lista solo si ninguna tienda tiene el de hoy",()=>{
+  const vigentes=(ofertas,n=1)=>plano(costosVigentes(ofertas,canalesPlan,n));
+  assert.deepEqual(vigentes([lecturaLista(900,1),lecturaLista(1000,0),null],2),{costos:[null,2000,null],ayer:false});
+  assert.deepEqual(vigentes([lecturaLista(900,1),null,lecturaLista(800,2)],2),{costos:[1800,null,null],ayer:true});
+  assert.deepEqual(vigentes([lecturaLista(900,1),lecturaLista(1000,0,"agotado"),null]),{costos:[900,null,null],ayer:true});
+  assert.deepEqual(vigentes([lecturaLista(900,2),lecturaLista(0,1),null]),{costos:[null,null,null],ayer:false});
+  // Un canal inactivo no aporta precios ni bloquea el de ayer.
+  assert.deepEqual(plano(costosVigentes([lecturaLista(900,1),null,lecturaLista(700,0)],canalesPlan.slice(0,2),1)),{costos:[900,null,null],ayer:true});
+});
+test("La recomendación combina productos de hoy y de ayer e identifica cuáles son",()=>{
+  const lineas=[["Huevos",[lecturaLista(4390,1),null,null]],["Bebida",[lecturaLista(2500,0),lecturaLista(2000,0),null]]]
+    .map(([nombre,ofertas])=>({nombre,cantidad:1,...costosVigentes(ofertas,canalesPlan,1)}));
+  const {mejor}=planificar(lineas,canalesPlan,2);
+  assert.equal(mejor.total,6390);
+  assert.deepEqual(plano(mejor.tiendas.flatMap(t=>t.productos.map(p=>[t.tienda,p.nombre,p.ayer]))),[["Local A","Huevos",true],["Local B","Bebida",false]]);
+  assert.match(textoAlcance(lineas),/Incluye 1 precio de ayer/);
+  assert.equal(textoAlcance(lineas.slice(1)),"Solo sumamos precios web de hoy.");
+  assert.match(textoAlcance(lineas.slice(0,1)),/^Estimación con precios web de ayer/);
+  ventanaLista.copiaLocal="20-12-2026";
+  assert.equal(textoAlcance(lineas),"Estimación con la copia del 20-12-2026. Incluye 1 precio anterior a la copia. Confirma los precios en tienda.");
+  delete ventanaLista.copiaLocal;
+});
+
 test("El detector usa los 30 días anteriores, sin el día evaluado ni días sin precio",()=>{
   const dia="2026-12-14";
   const serie=[{dia,precio:600},{dia:"2026-11-13",precio:100},{dia:"2026-11-14",precio:900},
@@ -1163,6 +1191,53 @@ test("Coca-Cola 3 L conserva un precio por tienda y no cruza retornables, packs 
   ]);
   const ids=grupos.map(g=>g.ofertas.filter(Boolean).map(p=>p.id).join(""));
   assert.deepEqual(ids.sort(),["adg","beh","cf","i","j","k","l","m"]);
+});
+
+test("Coca-Cola 3 L reconoce denominaciones Zero sin mezclar otras recetas",()=>{
+  const bebida=(id,nombre,marca="Coca-Cola")=>({...producto(id,2500,marca,nombre),categoria:"bebidas"});
+  const grupos=agrupar([
+    [bebida("a","Bebida Coca-Cola Zero 3 L")],
+    [bebida("b","Bebida Coca Cola Cero Azúcar 3000 ml","Coca Cola")],
+    [bebida("c","Bebida CocaCola Zero Azúcar 3 L","CocaCola")],
+    [bebida("d","Bebida Coca-Cola Sin Azúcar Añadida 3 L")],
+    [bebida("e","Bebida Coca-Cola Zero sin cafeína 3 L")]
+  ]);
+  assert.deepEqual(grupos.map(g=>g.ofertas.filter(Boolean).map(p=>p.id).join("")).sort(),["abc","d","e"]);
+});
+
+test("Lácteos y despensa comparan marca, medida y variante entre cadenas",()=>{
+  const casos=[
+    ["lacteos","Sur","Leche Entera Sur 1 L","Leche entera 1000 ml","Leche entera sin lactosa 1 L"],
+    ["lacteos","Sur","Leche semidescremada 1 L","Leche semi descremada 1000 ml","Leche descremada 1 L"],
+    ["lacteos","Sur","Leche entera sin lactosa 1 L","Leche entera libre de lactosa 1000 ml","Leche semidescremada sin lactosa 1 L"],
+    ["lacteos","Sur","Leche entera sin lactosa 1 L","Leche deslactosada entera 1000 ml","Leche entera 1 L"],
+    ["lacteos","Sur","Yogur frutilla 125 g","Yoghurt sabor frutilla pote 125 gr","Yogur vainilla 125 g"],
+    ["lacteos","Sur","Yogur chocolate 125 g","Yogurt chocolate 125 g","Yogur chocolate light 125 g"],
+    ["despensa","Campo","Arroz grado 1 1 kg","Arroz G1 bolsa 1000 g","Arroz grado 2 1 kg"],
+    ["despensa","Campo","Fideos espagueti 400 g","Fideo espagueti bolsa 400 gr","Fideos espagueti integral 400 g"],
+    ["despensa","Campo","Galletas chocolate 200 g","Galleta chocolate bolsa 0,2 kg","Galletas chocolate sin azúcar 200 g"]
+  ];
+  for(const [categoria,marca,a,b,c] of casos){
+    const ficha=(id,nombre,m=marca)=>({...producto(id,1000,m,nombre),categoria});
+    const grupos=agrupar([[ficha("a",a)],[ficha("b",b,marca.toUpperCase())],[ficha("c",c)],[ficha("d",a,"Otra")]]);
+    const ids=grupos.map(g=>g.ofertas.filter(Boolean).map(p=>p.id).join("")).sort();
+    assert.deepEqual(ids,["ab","c","d"],a+" / "+b+" / "+c);
+  }
+});
+
+test("Las variantes conservan restricciones, tamaños y presentaciones incompatibles",()=>{
+  for(const [categoria,a,b] of [
+    ["lacteos","Leche entera 1 L","Leche entera 500 ml"],
+    ["lacteos","Leche semidescremada 1 L","Pack 2 x 500 ml leche semidescremada"],
+    ["lacteos","Yogur natural 125 g","Yogur vainilla 125 g"],
+    ["despensa","Arroz grado 1 1 kg","Arroz grado 1 500 g"],
+    ["despensa","Fideos 400 g","Fideos sin gluten 400 g"],
+    ["bebidas","Jugo naranja sin azúcar 1 L","Jugo naranja sin azúcar añadida 1 L"],
+    ["bebidas","Agua mineral con gas 1 L","Agua mineral sin gas 1 L"]
+  ]){
+    const grupos=agrupar([a,b].map((nombre,i)=>[{...producto(String(i),1000,"Sur",nombre),categoria}]));
+    assert.equal(grupos.length,2,a+" / "+b);
+  }
 });
 
 import {validarPaginaAlvi} from "../src/alvi.ts";
