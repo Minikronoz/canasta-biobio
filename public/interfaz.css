@@ -262,7 +262,10 @@ body small.precio-anterior{display:block;color:#804414;background:#fff3db;border
 .resumen-precio strong{font-size:18px;line-height:1.25}
 #detalle .otra-ficha,.fila-historial{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 #detalle .otra-ficha button{font-size:12px;padding:5px 7px;min-height:34px}
-#historial{max-height:90dvh;padding:18px}
+#historial{max-height:90dvh;padding:18px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+body:has(#historial[open]){overflow:hidden}
+#historial .grafico{position:relative;min-width:0;height:clamp(170px,36dvh,265px)}
+@media(max-width:480px){#historial{padding:12px}#historial h2{font-size:17px}}
 #historial .grafico[hidden]{display:none}
 .fila-historial{padding:10px 0;border-bottom:1px solid #dae2d8}
 .fila-historial b:first-child{flex:1 0 60%}

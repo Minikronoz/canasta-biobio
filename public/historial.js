@@ -21,15 +21,21 @@ async function mostrarHistorial(nombre, ofertas) {
   zonaGrafico.hidden=true;dialog.scrollTop=0;
   dialog.showModal();
   try {
-    const [series]=await Promise.all([Promise.all(ofertas.map(async o=>{
+    const [resultados]=await Promise.all([Promise.allSettled(ofertas.map(async o=>{
       const r=await fetch("/api/historial/"+o.origen+"/"+o.id);
       if(!r.ok)throw new Error();
       const puntos=await r.json();
-      return {label:o.nombre,data:puntos.map(v=>({x:Date.parse(v.observadoEn),y:v.precioCLP}))};
+      const data=puntos.map(v=>({x:Date.parse(v.observadoEn),y:v.precioCLP}))
+        .filter(p=>Number.isFinite(p.x)&&Number.isSafeInteger(p.y)&&p.y>0)
+        .sort((a,b)=>a.x-b.x);
+      return {label:o.nombre,data};
     })),cargarGrafico()]);
     if(turno!==consultaHistorial || !dialog.open)return;
+    const series=resultados.filter(r=>r.status==="fulfilled").map(r=>r.value);
+    const fallidas=resultados.flatMap((r,i)=>r.status==="rejected"?[ofertas[i].nombre]:[]);
+    if(!series.length&&fallidas.length)throw new Error();
     const dias=[...new Set(series.flatMap(s=>s.data.map(p=>p.x)))].sort((a,b)=>a-b);
-    if(!dias.length){resumen.textContent="Sin precios disponibles en estas tiendas.";return}
+    if(!dias.length){resumen.textContent=fallidas.length?"Sin precios disponibles en las tiendas consultadas. No se pudo consultar: "+fallidas.join(", ")+".":"Sin precios disponibles en estas tiendas.";return}
     const fechaCorta=x=>new Date(x).toLocaleDateString("es-CL",{day:"numeric",month:"short",timeZone:"UTC"});
     const puntos=series.flatMap(s=>s.data.map(v=>({...v,tienda:s.label})));
     const minimo=puntos.reduce((a,b)=>b.y<a.y||b.y===a.y&&b.x>a.x?b:a);
@@ -40,6 +46,7 @@ async function mostrarHistorial(nombre, ofertas) {
       nodo("span",minimo.tienda+" · "+fechaCorta(minimo.x)));
     if(dias.length>1)cab.append(nodo("span",ultimo===minimo.y?"La última lectura iguala el mínimo.":"El mejor precio del "+fechaCorta(dias.at(-1))+" supera el mínimo en "+moneda.format(ultimo-minimo.y)+"."));
     resumen.replaceChildren(cab);
+    if(fallidas.length)resumen.append(nodo("p","Historial parcial. No se pudo consultar: "+fallidas.join(", ")+"."));
     const estable=series.every(s=>s.data.every(v=>v.y===s.data[0].y));
     if(estable&&dias.length>1&&series.some(s=>s.data.length>1))resumen.append(nodo("p","Sin cambios en las tiendas con más de una lectura."));
     for(const {label,data} of series){
