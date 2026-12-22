@@ -54,7 +54,8 @@ function normalizarVariante(tipo:string){
   let t=tipo;
   if(/\b(?:leche|yogur)\b/.test(t)){
     t=t.replace(/\bsemi descremad([oa])\b/g,"semidescremad$1")
-      .replace(/\blibre de lactosa\b/g,"sin lactosa");
+      .replace(/\blibre de lactosa\b/g,"sin lactosa")
+      .replace(/\bdeslactosad[oa]\b/g,"sin lactosa");
   }
   if(/\barroz\b/.test(t)){
     t=t.replace(/\bgrado\s*([12])\b/g,"grado $1");

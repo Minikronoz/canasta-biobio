@@ -1182,6 +1182,7 @@ test("Lácteos y despensa comparan marca, medida y variante entre cadenas",()=>{
     ["lacteos","Sur","Leche Entera Sur 1 L","Leche entera 1000 ml","Leche entera sin lactosa 1 L"],
     ["lacteos","Sur","Leche semidescremada 1 L","Leche semi descremada 1000 ml","Leche descremada 1 L"],
     ["lacteos","Sur","Leche entera sin lactosa 1 L","Leche entera libre de lactosa 1000 ml","Leche semidescremada sin lactosa 1 L"],
+    ["lacteos","Sur","Leche entera sin lactosa 1 L","Leche deslactosada entera 1000 ml","Leche entera 1 L"],
     ["lacteos","Sur","Yogur frutilla 125 g","Yoghurt sabor frutilla pote 125 gr","Yogur vainilla 125 g"],
     ["lacteos","Sur","Yogur chocolate 125 g","Yogurt chocolate 125 g","Yogur chocolate light 125 g"],
     ["despensa","Campo","Arroz grado 1 1 kg","Arroz G1 bolsa 1000 g","Arroz grado 2 1 kg"],
