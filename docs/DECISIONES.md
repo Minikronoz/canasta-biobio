@@ -12,4 +12,6 @@
 
 **Celular.** La copia local se intenta renovar tras 12 horas al usar el sitio. Se conserva la última copia válida ante fallos y se limita el reintento automático durante 10 minutos. Mostrar su fecha y respetar ahorro de datos y desactivación. No asumir que una pestaña nueva implica una descarga nueva.
 
+**Prioridad de búsqueda.** Esperar 8 s de reposo sin consultas activas, o 15 s si el navegador no informa la conexión. Aplazar el guardado automático en 3G o inferior, con ahorro de datos, menos de 1,5 Mbps estimados o latencia de al menos 350 ms. Al escribir se interrumpe la transferencia automática compartida y se espera al menos un minuto en la pestaña que la inició antes de reintentar desde cero. No registrar esa interrupción como fallo ni cancelar una copia solicitada manualmente. Probar con `node pruebas/prioridad-movil.mjs` y `node pruebas/sin-red.mjs` contra el servidor local.
+
 **Referencia de validación.** El PR 55, integrado en `1d33d19`, se comprobó el 21 de diciembre de 2026 sobre 41.058 tarjetas. Hubo 9.314 con precios del día en dos o más cadenas, 1.191 en tres o más y 82 en cinco. Son medidas históricas, no umbrales fijos. Los datos de pruebas EAN están descritos en [tareas](TAREAS.md).

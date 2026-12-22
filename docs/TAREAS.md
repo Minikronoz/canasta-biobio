@@ -4,7 +4,7 @@ Punto de partida del código publicado en el PR 55. Consultar el historial antes
 
 | ID | Responsable inicial | Estado | Entrega |
 | --- | --- | --- | --- |
-| UX-01 | Claude | Informe entregado | [Informe](UX-01.md). Hallazgos 1 y 4 implementados en `claude/base-y-lista`. Pendientes 2, 3 y 5 |
+| UX-01 | Claude | Informe entregado | [Informe](UX-01.md). Hallazgos 1 y 4 implementados en `claude/base-y-lista`. Hallazgo 2 en la rama local `mejora/prioridad-busquedas`. Pendientes 3 y 5 |
 | EAN-01 | Codex | Prototipo local | Medir cobertura y conflictos antes de conectar Atlas |
 | SEG-01 | Claude | Corregido en `claude/base-y-lista` | `parse5` 8.1.1 mediante `overrides`. Retirarlo cuando cheerio lo incluya |
 | QA-01 | Codex y propietario | Espera UX-01 | Revisar hallazgos, seleccionar mejoras y acordar alcance |
