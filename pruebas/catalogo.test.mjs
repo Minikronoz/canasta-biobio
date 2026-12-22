@@ -479,6 +479,32 @@ test("Las marcas se combinan y el rango solo considera los precios elegibles",()
   assert.equal(buscar("formato=g:37").total,0);
   assert.equal(buscar("cobertura=cadenas").total,1);
 });
+test("Cada marca aparece una vez aunque las tiendas la escriban distinto",()=>{
+  const p=(id,marca,nombre,precio=2500)=>({...producto(id,precio,marca,nombre),categoria:"bebidas"});
+  const origen=[
+    [p("a","Coca-Cola","Bebida Coca-Cola Zero 3 L"),p("n","Nestlé","Leche Condensada Nestlé 397 g"),p("i","Iansa Agro","Arroz Iansa Agro 1 kg"),p("b","Barcel","Snack Barcel 100 g")],
+    [p("s","Sprite Zero","Bebida Sprite Zero Chill Lata 350 cc"),p("r","Barceló","Ron Barceló 700 cc")],
+    [p("c","coca cola zero","Bebida Coca Cola Zero 3 L"),p("m","nestle","Leche condensada Nestlé 397 g"),p("t","sprite","Bebida Sprite zero chill lata 350 ml"),p("k","iansa","Azúcar Iansa 1 kg")],
+    [p("d","CocaCola","Bebida Sin Azúcar Botella 3 L Coca-Cola"),p("o","Nestle","Leche Condensada 397 g Nestle")]
+  ];
+  const antes=JSON.stringify(origen);
+  const g=agrupar(origen);
+  const consulta=q=>consultar(g,new URLSearchParams("categoria=bebidas&"+q));
+  assert.deepEqual(consulta("").marcas,["Barcel","Barceló","Coca-Cola","Iansa","Iansa Agro","Nestlé","Sprite"]);
+  assert.equal(JSON.stringify(origen),antes);
+  const juntos=g.map(x=>x.ofertas.filter(Boolean).map(o=>o.id).join(""));
+  for(const x of ["acd","nmo","st"])assert.ok(juntos.includes(x),x+" en "+juntos);
+  // Los enlaces guardados con la escritura anterior siguen funcionando.
+  for(const m of ["Coca-Cola","coca cola","CocaCola","coca cola zz"])assert.equal(consulta(new URLSearchParams({marcas:m})).total,1,m);
+  assert.equal(consulta("marca=coca+co").total,1);
+  assert.equal(consulta("marca=iansa").total,1);
+});
+test("Una distancia de cinco veces no se presenta como ahorro",()=>{
+  const p=(id,precio,nombre="Néctar Watt's Tuttifrutilla 200 ml",marca="Watt's")=>producto(id,precio,marca,nombre);
+  const g=agrupar([[p("a",2290)],[p("b",2250)],[p("c",290,"Néctar Watts tuttifrutilla 200 ml","watts")],[p("d",300)]]);
+  assert.deepEqual(g.map(x=>x.ofertas.filter(Boolean).map(o=>o.id).join("")).sort(),["ab","cd"]);
+  assert.equal(agrupar([[p("a",1000)],[p("b",4900)]]).length,1);
+});
 test("El catálogo solo compara una fuente web por supermercado",()=>{
   assert.ok(tiendas.every(([o])=>o.endsWith("-web")));
   assert.equal(new Set(tiendas.map(([,n])=>n)).size,tiendas.length);

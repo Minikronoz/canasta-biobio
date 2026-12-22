@@ -287,7 +287,7 @@ app.get("/api/bar",async(req,res)=>{
     await pipeline(Readable.from([JSON.stringify(filas)]),createGzip({level:2}),res);
   }catch(e){if(!res.headersSent)res.sendStatus(503)}
 });
-const motores=new Set(["bar","catalogo","alternativas","emparejar","referencia","busqueda","frescos","precio-litro","dia"].map(n=>n+".js"));
+const motores=new Set(["bar","catalogo","alternativas","emparejar","marcas","referencia","busqueda","frescos","precio-litro","dia"].map(n=>n+".js"));
 app.get("/motor/:archivo",(req,res)=>{
   const archivo=req.params.archivo;
   if(!motores.has(archivo))return res.sendStatus(404);

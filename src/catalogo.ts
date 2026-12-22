@@ -1,4 +1,5 @@
 import {familia,claveProducto,sinMedidaRepetida} from "./emparejar.js";
+import {claveMarca,nombresMarca} from "./marcas.js";
 import {basicoVerificado} from "./referencia.js";
 import {normalizar,prepararBusqueda,relevancia} from "./busqueda.js";
 import type {Evaluacion} from "./detector.js";
@@ -96,6 +97,13 @@ function consolidar(lista:Oferta[]){
   const [principal,...otras]=[...lista].sort((a,b)=>a.id.localeCompare(b.id));
   return [{...principal!,variantes:otras.map(({id,url})=>({id,url}))}];
 }
+// Una tienda rotula a veces un pack como una unidad. Con cinco veces de distancia
+// el contenido no es el mismo: separar en vez de anunciar un ahorro falso.
+function corteImprobable(ofertas:(Oferta|null)[]){
+  const precios=ofertas.flatMap(p=>publicado(p)?[p.precio!]:[]);
+  const corte=5*Math.min(...precios);
+  return precios.length>1&&Math.max(...precios)>=corte?corte:0;
+}
 export function agrupar(catalogos:Oferta[][]) {
   const grupos = new Map<string,Oferta[][]>();
   catalogos.forEach((productos, tienda) => {
@@ -106,7 +114,7 @@ export function agrupar(catalogos:Oferta[][]) {
         : ["lacteos","refrigerados"].includes(original.categoria)&&/^huevos?\b/.test(texto(original.nombre)) ? {...original,categoria:"huevos"}
         : fueraDeSeccion(original.categoria,texto(original.nombre)) ? {...original,categoria:"otros"}
         : clasificarBebida(original);
-      const clave = JSON.stringify([texto(p.marca), p.grupoCatalogo?.tituloComun??tituloFicha(p)]);
+      const clave = JSON.stringify([claveMarca(p.marca), p.grupoCatalogo?.tituloComun??tituloFicha(p)]);
       if (!grupos.has(clave)) grupos.set(clave,catalogos.map(()=>[]));
       grupos.get(clave)![tienda]!.push(p);
     }
@@ -157,12 +165,24 @@ export function agrupar(catalogos:Oferta[][]) {
     const primero = productos[0]!;
     const mismaRuta = productos.every(p=>new URL(p.url).pathname===new URL(primero.url).pathname);
     if (grupo.every(lista=>lista.length<=1) && primero.marca && (mismaRuta || /\d/.test(primero.nombre))) {
-      fila(grupo.map(lista=>lista[0]??null));
+      const ofertas=grupo.map(lista=>lista[0]??null),corte=corteImprobable(ofertas);
+      if(corte){
+        const caro=(p:Oferta|null)=>publicado(p)&&p.precio!>=corte;
+        fila(ofertas.map(p=>caro(p)?null:p));
+        fila(ofertas.map(p=>caro(p)?p:null));
+      }else fila(ofertas);
     } else {
       grupo.forEach((lista,i)=>lista.forEach(p=>fila(grupo.map((_,j)=>i===j?p:null))));
     }
   }
-  return combinar(combinar(filas,false),true);
+  const combinadas=combinar(combinar(filas,false),true);
+  // Mostrar una sola escritura por marca, sin tocar las fichas de origen.
+  const nombres=nombresMarca(function*(){for(const lista of catalogos)for(const p of lista)yield p.marca}());
+  for(const g of combinadas)g.ofertas=g.ofertas.map(p=>{
+    const marca=p?.marca?nombres.get(claveMarca(p.marca)):undefined;
+    return p&&marca&&marca!==p.marca?{...p,marca}:p;
+  });
+  return combinadas;
 }
 
 function combinar(filas:Grupo[],ampliar:boolean){
@@ -187,10 +207,11 @@ function combinar(filas:Grupo[],ampliar:boolean){
   for(const lista of indice.values()){
     if(lista.length<2||lista[0]!.ofertas.some((_,i)=>lista.filter(g=>g.ofertas[i]).length>1))continue;
     if(ampliar && lista.some(g=>g.ofertas.some(p=>p && contradiceFormato(p.url,g.formato))))continue;
-    const principal=lista[0]!;
-    for(const otra of lista.slice(1)){
-      otra.ofertas.forEach((p,i)=>{if(p)principal.ofertas[i]=p});
-      if(!principal.busqueda.includes(otra.busqueda))principal.busqueda+=" "+otra.busqueda;
+    const corte=corteImprobable(lista.flatMap(g=>g.ofertas));
+    const caro=(g:Grupo)=>g.ofertas.some(p=>publicado(p)&&p.precio!>=corte);
+    for(const [principal,...otras] of corte?[lista.filter(g=>!caro(g)),lista.filter(caro)]:[lista])for(const otra of otras){
+      otra.ofertas.forEach((p,i)=>{if(p)principal!.ofertas[i]=p});
+      if(!principal!.busqueda.includes(otra.busqueda))principal!.busqueda+=" "+otra.busqueda;
       absorbidos.add(otra);
     }
   }
@@ -233,7 +254,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
   const tamanos=new Set<number>();
   const {terminos,correccion}=prepararBusqueda(catalogo,q.get("buscar")??"");
   const minimo=Number(q.get("desdePrecio")||0), maximo=Number(q.get("hastaPrecio")||Infinity);
-  const seleccionMarcas=new Set(q.getAll("marcas").map(texto));
+  const seleccionMarcas=new Set(q.getAll("marcas").map(claveMarca));
   const disponibles=q.get("disponible")==="1";
   const marcas = new Map<string,string>();
   const ids = q.has("ids") ? new Set(q.get("ids")!.split(",")) : null;
@@ -283,7 +304,7 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     if(q.get("cobertura")==="cadenas" && precios.length<2)continue;
     const precio=precios.length?Math.min(...precios):null;
     const diferencia=precios.length>=2?Math.max(...precios)-precio!:null;
-    if(producto.marca)marcas.set(texto(producto.marca),producto.marca.trim());
+    if(producto.marca)marcas.set(claveMarca(producto.marca),producto.marca.trim());
     const kilo=orden==="kilo"?Math.min(...comparables.map(p=>p.precioKilo || Infinity)):Infinity;
     const litro=orden==="litro"?Math.min(...comparables.map(p=>p.precioLitro || Infinity)):Infinity;
     const unidad=orden==="unidad"?Math.min(...comparables.map(p=>p.precioUnidad??p.bebida?.precioUnidad??Infinity)):Infinity;
@@ -291,11 +312,14 @@ export function consultar(catalogo:Grupo[], q:URLSearchParams) {
     const descuento=orden==="descuento"?Math.max(...ofertas.map(p=>
       conPrecio(p) && p.precio===precio && p.detector && "variacion" in p.detector
         ? -p.detector.variacion : -Infinity)):-Infinity;
-    if(seleccionMarcas.size && !seleccionMarcas.has(texto(producto.marca)))continue;
+    if(seleccionMarcas.size && !seleccionMarcas.has(claveMarca(producto.marca)))continue;
     filas.push({cobertura:precios.length,puntos,producto,ofertas,precio,diferencia,kilo,litro,unidad,descuento,formato:grupo.formato,completas:grupo.ofertas});
   }
-  const marca=texto(q.get("marca"));
-  const filtradas=filas.filter(f=>marcas.has(marca)?texto(f.producto.marca)===marca:texto(f.producto.marca).includes(marca));
+  const marca=claveMarca(q.get("marca"));
+  const filtradas=marca?filas.filter(f=>{
+    const clave=claveMarca(f.producto.marca);
+    return marcas.has(marca)?clave===marca:clave.includes(marca);
+  }):filas;
   const formatos=[...new Set(filtradas.map(f=>f.formato).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   const formato=q.get("formato");
   const resultados=formato?filtradas.filter(f=>f.formato===formato):filtradas;

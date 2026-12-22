@@ -3,6 +3,8 @@ const cadenaDe=o=>o.replace(/-web$/,"");
 const parametros=new URLSearchParams(location.search);
 let catalogoAbierto=parametros.has("catalogo")||parametros.has("ofertas");
 let marcasPosibles=[];
+// "coca cola" encuentra Coca-Cola y "watts", Watt's.
+const textoMarca=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 
 function recientes(){
   try{return JSON.parse(localStorage.getItem("busquedas")||"[]").filter(x=>typeof x==="string").slice(0,5)}catch{return []}
@@ -20,10 +22,9 @@ function sugerencias(d={}){
     if(opciones.size)opciones.set("Borrar búsquedas recientes",{borrar:true});
   }else{
     for(const n of (d.sugerencias||[]).slice(0,4))opciones.set(n,{});
-    const texto=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-    const prefijo=texto(campo.value);
+    const prefijo=textoMarca(campo.value);
     if(prefijo.length>=2){
-      const marcas=(d.marcas||[]).filter(m=>texto(m).startsWith(prefijo)).slice(0,2);
+      const marcas=(d.marcas||[]).filter(m=>textoMarca(m).startsWith(prefijo)).slice(0,2);
       for(const m of marcas)opciones.set(m,{marca:"Marca"});
     }
     for(const p of d.ejemplos||[])if(p.nombre.length<=campo.maxLength)opciones.set(p.nombre,p);
@@ -56,11 +57,15 @@ function sugerencias(d={}){
 
 function pintarMarcas(datos){
   marcasPosibles=datos;
-  const texto=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-  const filtro=texto(el("marca").value.trim());
+  // Un enlace antiguo puede traer otra escritura de la misma marca.
+  for(const m of [...marcasElegidas]){
+    const actual=!datos.includes(m)&&datos.find(d=>textoMarca(d)===textoMarca(m));
+    if(actual){marcasElegidas.delete(m);marcasElegidas.add(actual)}
+  }
+  const filtro=textoMarca(el("marca").value);
   const caja=el("marcas");
   const foco=caja.contains(document.activeElement)?document.activeElement.value:null;
-  const opciones=[...new Set([...marcasElegidas,...datos])].filter(m=>texto(m).includes(filtro));
+  const opciones=[...new Set([...marcasElegidas,...datos])].filter(m=>textoMarca(m).includes(filtro));
   caja.replaceChildren(...opciones.map(m=>{
     const label=nodo("label"),check=nodo("input");
     check.type="checkbox";check.value=m;check.checked=marcasElegidas.has(m);
