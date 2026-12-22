@@ -1,4 +1,5 @@
 import {normalizar} from "./busqueda.js";
+import {claveMarca,patronMarca} from "./marcas.js";
 import type {Oferta} from "./catalogo.js";
 
 type Grupo={ofertas:(Oferta|null)[]};
@@ -12,14 +13,14 @@ export function identidad(p:Oferta){
   if(!marca || /^(?:otros?|generico|sin marca|varios|no aplica)$/.test(marca) ||
     !["despensa","lacteos","quesos","cecinas","congelados","refrescos","limpieza","bebidas"].includes(p.categoria))return;
   if(/[+×%]|\d\s*x\s*\d|\b(?:pack|packs|combo|surtido|oferta|granel|aprox|unidades|uds|un)\b/i.test(p.nombre))return;
-  const nombre=(" "+normalizar(p.nombre)+" ").replace(" "+marca+" "," ").trim();
+  const nombre=(" "+normalizar(p.nombre)+" ").replace(patronMarca(p.marca!).dentro," ").trim().replace(/\s+/g," ");
   const medidas=nombre.match(/\b\d+(?:g|ml)\b/g);
   if(medidas?.length!==1 || !parseInt(medidas[0]!))return;
   // No redondear fracciones de gramos ni interpretar separadores de miles.
   if(/\d[.,]\d{3}|\d[.,]\d+\s*(?:g|gr|ml|cc)\b/i.test(p.nombre))return;
   const tipo=nombre.replace(/\b\d+(?:g|ml)\b/," ").replace(/\s+/g," ").trim();
   if(!/[a-z]{3}/.test(tipo) || /^(?:aceite|arroz|leche|agua|jugo|queso|yogur|yoghurt|bebida|cafe|sal|harina|pasta|azucar|te|pollo|carne|detergente|botella|bolsa|lata)$/.test(tipo))return;
-  return {clave:[p.categoria,tipo,medidas[0]].join("|"),marca:marca.replaceAll(" ","")};
+  return {clave:[p.categoria,tipo,medidas[0]].join("|"),marca:claveMarca(p.marca)};
 }
 
 function indice(grupos:Grupo[]){

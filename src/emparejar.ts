@@ -1,4 +1,5 @@
 import {normalizar} from "./busqueda.js";
+import {claveMarca,patronMarca} from "./marcas.js";
 import type {Oferta} from "./catalogo.js";
 
 // Solo omitir el envase habitual en familias específicas. Un envase alternativo
@@ -25,9 +26,9 @@ function claveGaseosa(p:Identidad,marca:string,nombre:string,formato:string){
   const ficha=p.bebida;
   if(p.categoria!=="refrescos"||ficha?.tipo!=="bebida"||ficha.unidades!==1||!ficha.ml||
      /\b(pack|combo|vidrio|lata|envase|incluye|recarga|surtid[oa])\b/.test(nombre))return;
-  const base=marca.replace(/^cocacola$/,"coca cola").replace(/^7 up$/,"7up");
+  const base=({cocacola:"coca cola",canadadry:"canada dry",limonsoda:"limon soda"} as Record<string,string>)[marca]??marca;
   if(!/^(coca cola|pepsi|fanta|sprite|bilz|pap|kem|crush|7up|canada dry|schweppes|limon soda)$/.test(base))return;
-  const n=nombre.replace(/\bcocacola\b/g,"coca cola").replace(/\b7 up\b/g,"7up");
+  const n=nombre.replace(patronMarca(marca).todos,base);
   const url=normalizar(p.url);
   const retorno=(n+" "+url).replace(/\bno retornable\b/g,"desechable");
   if(/\b(retornable|returnable|retorn|ret|vidrio|envase|pack|recarga)\b/.test(retorno))return;
@@ -87,8 +88,8 @@ function equivalencias(tipo:string,categoria:string){
 }
 
 export function claveProducto(p:Identidad,formato:string,verificado?:string,ampliar=false){
-  const marca=normalizar(p.marca??"");
-  if(!marca||/^(?:otros?|varios|generico|sin marca|no aplica|s m)$/.test(marca))return;
+  const marca=claveMarca(p.marca);
+  if(!marca||/^(?:otros?|varios|generico|sinmarca|noaplica|sm)$/.test(marca))return;
   if(verificado)return {id:"ficha:"+verificado,nombre:verificado};
   if(!formato||/[+%]|\d[.,]\d+\s*(?:gr?s?|ml|cc)\b/i.test(p.nombre))return;
   if(!p.bebida && (/[×]|\d\s*x\s*\d|\b(packs?|combo|unidades|granel|aprox|surtido)\b/i.test(p.nombre)))return;
@@ -96,8 +97,9 @@ export function claveProducto(p:Identidad,formato:string,verificado?:string,ampl
   const nombre=normalizar(sinMedidaRepetida(p.nombre));
   const gaseosa=claveGaseosa(p,marca,nombre,formato);
   if(gaseosa)return gaseosa;
-  let tipo=(" "+nombre+" ").replace(" "+marca+" "," ").trim();
-  if(tipo.endsWith(" "+marca))tipo=tipo.slice(0,-marca.length).trim();
+  const patron=patronMarca(p.marca!);
+  let tipo=nombre.replace(patron.dentro," ").trim().replace(/\s+/g," ");
+  tipo=tipo.replace(patron.final,"");
   tipo=tipo.replace(/\byogh?urt?\b/g,"yogur").replace(/\bg([12])\b/g,"grado $1")
     .replace(/\bdetergente en polvo\b/,"detergente polvo");
   tipo=normalizarVariante(tipo);
@@ -120,5 +122,5 @@ export function claveProducto(p:Identidad,formato:string,verificado?:string,ampl
   // Ordenar palabras no debe intercambiar "sin azúcar con gas" y "sin gas con azúcar".
   const restricciones=tipo.match(/\b(?:sin|con|no)\s+\w+/g)??[];
   const id=[marca,formato,variante,restricciones.sort().join(","),palabras.sort().join(" ")].join("|");
-  return {id,nombre:nombre.includes(marca)?p.nombre:p.nombre+" · "+p.marca};
+  return {id,nombre:patron.dentro.test(nombre)?p.nombre:p.nombre+" · "+p.marca};
 }

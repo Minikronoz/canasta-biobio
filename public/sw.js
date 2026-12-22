@@ -1,8 +1,8 @@
-const version="canasta-app-6";
+const version="canasta-app-7";
 const shell=new Set(["/","/bar","/bar.js","/bar.css","/motor/bar.js","/offline.html","/conexion.js","/motor-local.js","/catalogo.css","/historial.js","/lista.js",
   "/mis-listas.js","/alternativas.js","/canasta.js","/interfaz.css","/interfaz.js","/escaparate.js","/comparar.js",
   "/comun.css","/comun.js","/escaparate.css","/icon.svg","/icon-192.png","/icon-512.png","/mercado.svg","/manifest.webmanifest",
-  ...["catalogo","alternativas","emparejar","referencia","busqueda","frescos","precio-litro","dia"].map(n=>"/motor/"+n+".js")]);
+  ...["catalogo","alternativas","emparejar","marcas","referencia","busqueda","frescos","precio-litro","dia"].map(n=>"/motor/"+n+".js")]);
 const paginas=new Set(["/","/bar","/bar.html","/index.html","/cervezas","/bebidas","/lacteos","/quesos","/cecinas","/carnes","/limpieza","/congelados"]);
 self.addEventListener("install",e=>e.waitUntil((async()=>{
   const c=await caches.open(version);

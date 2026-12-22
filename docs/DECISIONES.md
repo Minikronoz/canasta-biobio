@@ -6,6 +6,8 @@
 
 **Comparación.** Unificar únicamente con marca, contenido, unidades, envase y variedad compatibles. Distinguir retornables, sin azúcar, Light, sabor, graduación, reserva y multipacks. Una etiqueta ambigua o un tamaño contradictorio requiere revisión. Conservar enlaces, IDs, historial y favoritos. La agrupación visual no borra documentos. Alternativas de otra marca son sugerencias separadas.
 
+**Marcas.** Cada marca se muestra con una sola escritura. Se ignoran mayúsculas, tildes, espacios y signos, y se corrigen variantes publicadas como marca («coca cola zero») con la lista revisada de `src/marcas.ts`. Atlas conserva el texto de la tienda. Las líneas propias (Nivea Men, Iansa Agro) y las marcas parecidas (Barcel y Barceló) siguen separadas. Dos ofertas con precios a cinco veces o más de distancia no se unen: suele ser un pack rotulado como unidad.
+
 **Ahorro.** Mostrar precio por kg, litro o unidad cuando la medida sea inequívoca. Diferenciar brecha entre tiendas del mismo día y rebaja histórica en una tienda. Una lista incompleta muestra subtotal y faltantes. Alvi separa tramos por volumen del precio regular. El informe exige los 15 básicos para un total completo.
 
 **Celular.** La copia local se intenta renovar tras 12 horas al usar el sitio. Se conserva la última copia válida ante fallos y se limita el reintento automático durante 10 minutos. Mostrar su fecha y respetar ahorro de datos y desactivación. No asumir que una pestaña nueva implica una descarga nueva.
