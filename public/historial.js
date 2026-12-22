@@ -58,7 +58,7 @@ async function mostrarHistorial(nombre, ofertas) {
     if(dias.length===1){resumen.append(nodo("p","El gráfico aparecerá con una segunda fecha."));return}
     zonaGrafico.hidden=false;
     const colores=["#14634d","#aa482a","#325d9b","#865798","#876518","#596569","#157b90","#ad3661"];
-    grafico=new Chart(document.getElementById("serie"),{type:"line",data:{labels:dias.map(d=>fecha.format(new Date(d))),datasets:series.map((s,i)=>({...s,data:dias.map(d=>s.data.find(p=>p.x===d)?.y??null),borderColor:colores[i],backgroundColor:colores[i],pointRadius:4}))},
+    grafico=new Chart(document.getElementById("serie"),{type:"line",data:{labels:dias.map(d=>fecha.format(new Date(d))),datasets:series.map((s,i)=>({...s,data:dias.map(d=>s.data.find(p=>p.x===d)?.y??null),borderColor:colores[i%colores.length],backgroundColor:colores[i%colores.length],pointRadius:4,spanGaps:true}))},
       options:{responsive:true,maintainAspectRatio:false,scales:{x:{type:"category",ticks:{maxTicksLimit:5,maxRotation:0}},y:{ticks:{callback:v=>moneda.format(v)}}},
       plugins:{tooltip:{callbacks:{label:i=>i.dataset.label+" · "+moneda.format(i.parsed.y)}}}}});
   }catch{if(turno===consultaHistorial)resumen.textContent="No se pudo cargar el historial.";}
