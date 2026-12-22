@@ -6,6 +6,12 @@ assert.ok(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const browser=await chromium.launch({channel:"chrome"});
 try{
   const ctx=await browser.newContext({viewport:{width:390,height:844}});
+  await ctx.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  // No depender de la estimación de red de la máquina de pruebas.
+  await ctx.addInitScript(()=>Object.defineProperties(navigator.connection,{
+    effectiveType:{value:"4g",configurable:true},downlink:{value:10,configurable:true},
+    rtt:{value:50,configurable:true}
+  }));
   const errores=[];
   ctx.on("page",p=>p.on("pageerror",e=>errores.push(e.message)));
   let p=await ctx.newPage();
@@ -15,7 +21,7 @@ try{
   let soltar;
   const espera=new Promise(ok=>{soltar=ok});
   await ctx.route("**/api/descarga",async r=>{await espera;await r.continue()});
-  const inicio=ctx.waitForEvent("request",{predicate:r=>r.url()===base+"/api/descarga"});
+  const inicio=ctx.waitForEvent("request",{timeout:30000,predicate:r=>r.url()===base+"/api/descarga"});
   await p.goto(base,{waitUntil:"domcontentloaded"});
   await inicio;
   for(const ruta of ["/bebidas","/bar"]){
@@ -29,7 +35,7 @@ try{
   assert.ok(Number(anterior)>0);
   assert.equal(descargas,1);
   await p.reload({waitUntil:"domcontentloaded"});
-  await p.waitForTimeout(2000);
+  await p.waitForTimeout(9000);
   assert.equal(descargas,1);
   // Simular una copia de hace 13 horas y un navegador con ahorro de datos.
   await p.evaluate(async()=>{
@@ -38,13 +44,14 @@ try{
   });
   await p.addInitScript(()=>Object.defineProperty(navigator.connection,"saveData",{value:true,configurable:true}));
   await p.reload({waitUntil:"domcontentloaded"});
-  await p.waitForTimeout(2000);
+  await p.waitForTimeout(9000);
   assert.equal(descargas,1);
+  const renovacion=ctx.waitForEvent("request",{timeout:25000,predicate:r=>r.url()===base+"/api/descarga"});
   await p.evaluate(()=>{
     delete navigator.connection.saveData;
     navigator.connection.dispatchEvent(new Event("change"));
   });
-  await p.getByText(/Guardando precios/).waitFor();
+  await renovacion;
   await p.waitForSelector("#sin-red button:nth-of-type(2)",{timeout:60000});
   anterior=await p.evaluate(async()=> (await caches.match("/api/descarga")).headers.get("X-Guardado"));
   assert.equal(descargas,2);
@@ -60,11 +67,13 @@ try{
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
   await p.fill("#buscar","coca");
   await p.waitForFunction(()=>/coca/i.test(document.querySelector("#lista h2")?.textContent));
+  await p.press("#buscar","Escape");
   const nombre=await p.locator("#lista h2").first().innerText();
   await p.locator('#lista [aria-label^="Agregar a mi lista"]').first().click();
   await p.goto(base+"/",{waitUntil:"domcontentloaded"});
   await p.click("#cesta-movil");
-  await p.locator("#canasta").getByText(nombre,{exact:true}).first().waitFor();
+  // El nombre puede llevar el aviso de precio anterior y repetirse entre los faltantes.
+  await p.locator("#lineas-canasta .producto-canasta").filter({hasText:nombre}).waitFor();
   assert.match(await p.innerText("#canasta"),/copia del/);
   await p.click("#cerrar-canasta");
   await p.setViewportSize({width:1366,height:850});
@@ -79,7 +88,7 @@ try{
   await p.getByText("Eliminar copia",{exact:true}).click();
   await p.getByText(/Guardado automático desactivado/).waitFor();
   await p.reload({waitUntil:"domcontentloaded"});
-  await p.waitForTimeout(2100);
+  await p.waitForTimeout(9000);
   assert.equal(descargas,3);
   assert.deepEqual(errores,[]);
   console.log("Copia, descarga interrumpida, búsqueda, lista, escritorio y reconexión correctos.");

@@ -1,4 +1,4 @@
-const version="canasta-app-7";
+const version="canasta-app-8";
 const shell=new Set(["/","/bar","/bar.js","/bar.css","/motor/bar.js","/offline.html","/conexion.js","/motor-local.js","/catalogo.css","/historial.js","/lista.js",
   "/mis-listas.js","/alternativas.js","/canasta.js","/interfaz.css","/interfaz.js","/escaparate.js","/comparar.js",
   "/comun.css","/comun.js","/escaparate.css","/icon.svg","/icon-192.png","/icon-512.png","/mercado.svg","/manifest.webmanifest",
@@ -42,20 +42,26 @@ self.addEventListener("fetch",e=>{
 
 // La descarga pertenece al sitio, no a la pestaña que la solicitó.
 const datos="canasta-datos-1",ruta="/api/descarga",fallo="/ultimo-intento-copia";
-let enCurso;
+let enCurso,controlAutomatico,esperarHasta=0;
 async function guardarCopia(automatica){
   const cache=await caches.open(datos);
   const anterior=await cache.match(ruta);
   const fecha=Number(anterior?.headers.get("X-Guardado"))||0;
   if(automatica){
     if(fecha&&Date.now()-fecha<12*3600000)return {fecha};
+    if(esperarHasta>Date.now())return {fecha,reintentar:esperarHasta-Date.now()};
     const intento=Number((await cache.match(fallo))?.headers.get("X-Intento"));
     if(Date.now()-intento<10*60000)return {fecha,pausa:true};
   }
+  const control=new AbortController();
+  const plazo=setTimeout(()=>control.abort(),120000);
+  if(automatica)controlAutomatico=control;
   try{
-    const r=await fetch(ruta,{cache:"no-store",signal:AbortSignal.timeout(120000)});
+    const r=await fetch(ruta,{cache:"no-store",priority:"low",signal:control.signal});
     if(!r.ok)throw Error();
     const blob=await r.blob();
+    controlAutomatico=undefined;
+    clearTimeout(plazo);
     // Validar cada bloque sin mantener el catálogo descomprimido en memoria.
     const lector=blob.stream().pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader();
     let resto="",meta,total=0;
@@ -76,11 +82,18 @@ async function guardarCopia(automatica){
     await cache.delete(fallo);
     return {fecha:meta.guardado};
   }catch{
+    if(control.signal.reason==="consulta")return {fecha,reintentar:60000};
     await cache.put(fallo,new Response("",{headers:{"X-Intento":String(Date.now())}}));
     return {fecha,error:true};
-  }
+  }finally{clearTimeout(plazo);controlAutomatico=undefined}
 }
 self.addEventListener("message",e=>{
+  if(e.data?.tipo==="prioridad-consulta"){
+    // La transferencia se comparte entre pestañas. Nunca interrumpir un guardado manual.
+    if(controlAutomatico)controlAutomatico.abort("consulta");
+    esperarHasta=Math.max(esperarHasta,Date.now()+(controlAutomatico?60000:8000));
+    return;
+  }
   if(e.data?.tipo!=="guardar-catalogo"||!e.ports[0])return;
   enCurso??=guardarCopia(e.data.automatica).finally(()=>{enCurso=undefined});
   e.waitUntil(enCurso.then(r=>e.ports[0].postMessage(r),()=>e.ports[0].postMessage({error:true})));

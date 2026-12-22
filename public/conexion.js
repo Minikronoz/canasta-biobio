@@ -10,7 +10,15 @@
   function pausada(){
     try{return !!localStorage.getItem(pausa)}catch{return true}
   }
-  const limitada=()=>navigator.connection?.saveData||["slow-2g","2g"].includes(navigator.connection?.effectiveType);
+  function limitada(){
+    const red=navigator.connection;
+    return red&&(red.saveData||["slow-2g","2g","3g"].includes(red.effectiveType)||
+      (red.downlink>0&&red.downlink<1.5)||red.rtt>=350);
+  }
+  let pendiente,esperarHasta=0,consultas=0;
+  function aplazar(){
+    return ocupado||document.hidden||!navigator.onLine||limitada()||pausada()||consultas>0||Date.now()<esperarHasta;
+  }
   const leerFecha=()=>caches.match("/api/descarga",{cacheName:"canasta-datos-1"}).then(r=>{
     fecha=Number(r?.headers.get("X-Guardado"))||0;
     pintar();
@@ -21,7 +29,7 @@
     caja.hidden=false;
     caja.classList.toggle("local",local);
     texto.textContent=aviso||(fecha?(local?"Usando copia del ":"Copia disponible del ")+new Date(local?fechaEnUso:fecha).toLocaleString("es-CL",{dateStyle:"medium",timeStyle:"short"}):
-      !navigator.onLine?"Sin conexión. Aún no hay copia.":pausada()?"Guardado automático desactivado.":limitada()?"Descarga pausada para ahorrar datos.":"El catálogo se guardará automáticamente para usarlo sin conexión.");
+      !navigator.onLine?"Sin conexión. Aún no hay copia.":pausada()?"Guardado automático desactivado.":limitada()?"Guardado automático en pausa por la conexión. Puedes guardar manualmente.":"El catálogo se guardará automáticamente para usarlo sin conexión.");
     guardar.textContent=ocupado?"Descargando…":fecha?"Actualizar copia":"Guardar sin conexión";
     guardar.disabled=ocupado||!navigator.onLine;
     volver.hidden=!fecha||ocupado;
@@ -57,6 +65,9 @@
       if(!await registro)throw Error();
       const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,fallar)=>setTimeout(fallar,30000))]);
       const respuesta=await new Promise((ok,fallar)=>{
+        if(automatica&&(consultas||Date.now()<esperarHasta||limitada()||pausada()||document.hidden||!navigator.onLine)){
+          ok({fecha});return;
+        }
         const canal=new MessageChannel();
         const plazo=setTimeout(()=>{canal.port1.close();fallar()},145000);
         canal.port1.onmessage=e=>{clearTimeout(plazo);canal.port1.close();ok(e.data)};
@@ -64,6 +75,10 @@
       });
       if(respuesta.error)throw Error();
       fecha=respuesta.fecha;
+      if(respuesta.reintentar){
+        programar(respuesta.reintentar);
+        if(!fecha)aviso="Guardado aplazado para dar prioridad a tus búsquedas.";
+      }
       if(respuesta.pausa&&!fecha)aviso="Descarga pendiente. Puedes reintentar manualmente.";
       if(!automatica)localStorage.removeItem(pausa);
       if(window.copiaLocal&&!automatica)location.reload();
@@ -74,22 +89,33 @@
   const exclusiva=fn=>navigator.locks?navigator.locks.request("canasta-descarga",fn):fn();
   guardar.onclick=()=>exclusiva(()=>descargar(false));
   async function actualizar(){
-    if(ocupado||document.hidden||!navigator.onLine||limitada()||pausada())return;
+    if(aplazar())return;
     await exclusiva(async()=>{
       await leerFecha();
-      if(pausada()||limitada())return;
+      if(aplazar())return;
       if(!fecha||Date.now()-fecha>=12*3600000)await descargar(true);
     });
   }
-  let pendiente;
-  function programar(){
+  function programar(demora=0){
     clearTimeout(pendiente);
-    pendiente=setTimeout(()=>actualizar().catch(()=>{}),1200);
+    // En navegadores sin información de red dejamos más tiempo para la primera búsqueda.
+    const reposo=navigator.connection?8000:15000;
+    esperarHasta=Math.max(esperarHasta,Date.now()+Math.max(reposo,demora));
+    pendiente=setTimeout(()=>actualizar().catch(()=>{}),esperarHasta-Date.now()+10);
   }
-  inicio.then(programar);
-  addEventListener("online",programar);
-  document.addEventListener("visibilitychange",programar);
-  navigator.connection?.addEventListener?.("change",programar);
+  function prioridad(){
+    programar();
+    navigator.serviceWorker.controller?.postMessage({tipo:"prioridad-consulta"});
+  }
+  inicio.then(()=>programar());
+  addEventListener("online",()=>programar());
+  document.addEventListener("visibilitychange",()=>programar());
+  document.addEventListener("input",prioridad,true);
+  navigator.connection?.addEventListener?.("change",()=>{
+    if(limitada())prioridad();
+    else programar();
+    if(!ocupado)pintar();
+  });
   volver.onclick=()=>{
     if(window.copiaLocal)sessionStorage.removeItem("usar-copia");
     else sessionStorage.setItem("usar-copia","1");
@@ -106,6 +132,12 @@
   };
   for(const evento of ["online","offline"])addEventListener(evento,()=>pintar());
   window.consultarCanasta=async(url,opciones={})=>{
+    if(/[?&]buscar=[^&]/.test(url))prioridad();
+    consultas++;
+    try{return await consultar(url,opciones)}
+    finally{consultas--;programar()}
+  };
+  async function consultar(url,opciones){
     await inicio;
     if(!fecha)return fetch(url,opciones);
     if(!window.copiaLocal&&navigator.onLine&&sessionStorage.getItem("usar-copia")!=="1"){
