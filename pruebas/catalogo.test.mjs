@@ -380,6 +380,34 @@ test("A igual precio se prefiere una sola tienda y luego el retiro",()=>{
   assert.equal(r.individual.total,300);
 });
 
+const ventanaLista={};
+const {costosVigentes,textoAlcance}=runInNewContext(readFileSync(new URL("../public/canasta.js",import.meta.url),"utf8")+"\n({costosVigentes,textoAlcance})",
+  {window:ventanaLista,publicadoConPrecio:p=>["disponible","publicado"].includes(p?.disponibilidad)&&Number.isFinite(p.precio)});
+const lecturaLista=(precio,antiguedad,disponibilidad="publicado")=>({precio,antiguedad,disponibilidad});
+const plano=x=>JSON.parse(JSON.stringify(x));
+test("Un precio de ayer completa la lista solo si ninguna tienda tiene el de hoy",()=>{
+  const vigentes=(ofertas,n=1)=>plano(costosVigentes(ofertas,canalesPlan,n));
+  assert.deepEqual(vigentes([lecturaLista(900,1),lecturaLista(1000,0),null],2),{costos:[null,2000,null],ayer:false});
+  assert.deepEqual(vigentes([lecturaLista(900,1),null,lecturaLista(800,2)],2),{costos:[1800,null,null],ayer:true});
+  assert.deepEqual(vigentes([lecturaLista(900,1),lecturaLista(1000,0,"agotado"),null]),{costos:[900,null,null],ayer:true});
+  assert.deepEqual(vigentes([lecturaLista(900,2),lecturaLista(0,1),null]),{costos:[null,null,null],ayer:false});
+  // Un canal inactivo no aporta precios ni bloquea el de ayer.
+  assert.deepEqual(plano(costosVigentes([lecturaLista(900,1),null,lecturaLista(700,0)],canalesPlan.slice(0,2),1)),{costos:[900,null,null],ayer:true});
+});
+test("La recomendación combina productos de hoy y de ayer e identifica cuáles son",()=>{
+  const lineas=[["Huevos",[lecturaLista(4390,1),null,null]],["Bebida",[lecturaLista(2500,0),lecturaLista(2000,0),null]]]
+    .map(([nombre,ofertas])=>({nombre,cantidad:1,...costosVigentes(ofertas,canalesPlan,1)}));
+  const {mejor}=planificar(lineas,canalesPlan,2);
+  assert.equal(mejor.total,6390);
+  assert.deepEqual(plano(mejor.tiendas.flatMap(t=>t.productos.map(p=>[t.tienda,p.nombre,p.ayer]))),[["Local A","Huevos",true],["Local B","Bebida",false]]);
+  assert.match(textoAlcance(lineas),/Incluye 1 precio de ayer/);
+  assert.equal(textoAlcance(lineas.slice(1)),"Solo sumamos precios web de hoy.");
+  assert.match(textoAlcance(lineas.slice(0,1)),/^Estimación con precios web de ayer/);
+  ventanaLista.copiaLocal="20-12-2026";
+  assert.equal(textoAlcance(lineas),"Estimación con la copia del 20-12-2026. Incluye 1 precio anterior a la copia. Confirma los precios en tienda.");
+  delete ventanaLista.copiaLocal;
+});
+
 test("El detector usa los 30 días anteriores, sin el día evaluado ni días sin precio",()=>{
   const dia="2026-12-14";
   const serie=[{dia,precio:600},{dia:"2026-11-13",precio:100},{dia:"2026-11-14",precio:900},

@@ -377,7 +377,11 @@ body:has(#explorar[open]){overflow:hidden}
 .importe{display:flex;align-items:center;gap:4px;background:white;border:1px solid #97ae9f;border-radius:10px;width:46%;padding:0 10px}
 .importe:focus-within{outline:2px solid var(--pino)}
 #presupuesto{font-size:16px;text-align:right;width:100%;border:0;padding:9px 0;outline:0}
-.fila-gasto{margin-top:14px;font-size:14px;flex-wrap:wrap}
+.fila-gasto{font-size:14px;flex-wrap:wrap}
+#tiendas-lista{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
+#tiendas-lista li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+#vigencia-lista:not([hidden]),.precio-ayer:not([hidden]){display:block;font-size:12px;font-weight:600;color:#775008;margin-top:3px}
+#presupuesto-lista .fila-limite{margin-top:12px;border-top:1px solid #d3dfce;padding-top:12px}
 #gasto-lista{font-size:21px;overflow-wrap:anywhere}
 #avance-lista{accent-color:#258259;display:block;height:10px;width:100%;margin:6px 0}
 #avance-lista[hidden]{display:none}

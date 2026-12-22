@@ -129,7 +129,11 @@ function dibujarLineas(lista) {
       foto.src = imagen;
       producto.append(foto);
     }
-    producto.append(nodo("span", linea.nombre));
+    const nombre = nodo("span", linea.nombre), aviso = nodo("small");
+    aviso.className = "precio-ayer";
+    aviso.hidden = true;
+    nombre.append(aviso);
+    producto.append(nombre);
     item.append(producto, cantidad, quitar);
     lista.append(item);
   }
@@ -138,6 +142,36 @@ function dibujarLineas(lista) {
     (siguiente?.querySelector("input") ?? el("cerrar-canasta")).focus();
   }
 }
+
+// Cada producto usa los precios de hoy. Solo si ninguna tienda lo tiene hoy
+// se recurre a los de ayer, y nunca a lecturas más antiguas. Así las tiendas
+// siempre se comparan con precios del mismo día para un mismo producto.
+function costosVigentes(ofertas, canales, cantidad) {
+  const conEdad = edad => canales.filter(({i}) => {
+    const p = ofertas[i];
+    return publicadoConPrecio(p) && p.precio > 0 && (p.antiguedad ?? 0) === edad;
+  });
+  const hoy = conEdad(0), usados = hoy.length ? hoy : conEdad(1);
+  const costos = ofertas.map(() => null);
+  for (const {i} of usados) costos[i] = ofertas[i].precio * cantidad;
+  return {costos, ayer: !hoy.length && usados.length > 0};
+}
+
+function marcarPreciosDeAyer(lineas) {
+  const filas = el("lineas-canasta").children;
+  lineas.forEach((linea, j) => {
+    const aviso = filas[j]?.querySelector(".precio-ayer");
+    if (!aviso) return;
+    aviso.hidden = !linea.ayer;
+    aviso.textContent = linea.ayer ? avisoLinea() : "";
+  });
+}
+
+const textoAyer = n => window.copiaLocal
+  ? n + (n === 1 ? " precio anterior" : " precios anteriores") + " a la copia"
+  : n + (n === 1 ? " precio" : " precios") + " de ayer";
+
+const avisoLinea = () => window.copiaLocal ? "Precio anterior a la copia" : "Precio de ayer";
 
 function dibujarTotales() {
   limpiarAlternativas();
@@ -154,18 +188,12 @@ function dibujarTotales() {
   const activos = new Set([...el("tiendas").querySelectorAll("input")].map(c=>c.value));
   const canales = tiendas.map((tienda,i)=>({tienda, i, web:origenes[i].endsWith("-web")}))
     .filter(c => activos.has(origenes[c.i]));
-  const lecturas=lineasCanasta.flatMap(l=>ofertasPorId.get(l.id)??[]);
-  const usarAyer=!lecturas.some(disponible)&&lecturas.some(p=>publicadoConPrecio(p)&&p.antiguedad===1);
-  if(usarAyer&&!window.copiaLocal)resumen.append(nodo("small","Estimación con precios de ayer"));
   const lineas = lineasCanasta.map(linea=>{
-    const ofertas = ofertasPorId.get(linea.id);
-    const costos = tiendas.map((_,i)=>{
-      const p = ofertas?.[i];
-      if (!publicadoConPrecio(p) || (p.antiguedad??0)!==(usarAyer?1:0) || p.precio <= 0) return null;
-      return p.precio * linea.cantidad;
-    });
-    return {...linea, costos,ofertas:ofertas??[]};
+    const ofertas = ofertasPorId.get(linea.id) ?? [];
+    const completas = tiendas.map((_,i) => ofertas[i] ?? null);
+    return {...linea, ...costosVigentes(completas, canales, linea.cantidad), ofertas};
   });
+  marcarPreciosDeAyer(lineas);
   // Comprobar el límite antes de sumar o comparar precios en pesos enteros.
   const maximo = lineas.reduce((s,l)=>s + Math.max(0,...l.costos.filter(v=>v!=null)),0);
   if (!Number.isSafeInteger(maximo)) {
@@ -175,15 +203,16 @@ function dibujarTotales() {
     resumen.append(nodo("p","Revisa las cantidades. El total supera el límite de cálculo."));
     return;
   }
-  dibujarPlan(lineas, canales, usarAyer);
+  dibujarPlan(lineas, canales);
   const visibles = canales.map(({tienda,i,web})=>{
     const faltantes = lineas.filter(l => l.costos[i] == null).map(l => l.nombre);
     const total = lineas.reduce((s,l)=>s + (l.costos[i] ?? 0),0);
-    return {tienda, total, faltantes, web};
+    const deAyer = lineas.filter(l => l.ayer && l.costos[i] != null).length;
+    return {tienda, total, faltantes, web, deAyer};
   });
   const completos = visibles.filter(r => !r.faltantes.length);
   const minimo = Math.min(...completos.map(r => r.total));
-  for (const {tienda,total,faltantes,web} of visibles) {
+  for (const {tienda,total,faltantes,deAyer} of visibles) {
     const seccion = nodo("section");
     seccion.append(nodo("h3", tienda));
     const cubiertos = lineasCanasta.length - faltantes.length;
@@ -196,6 +225,7 @@ function dibujarTotales() {
       seccion.className = "mejor-total";
       seccion.append(nodo("small", "Menor gasto estimado"));
     }
+    if (deAyer) seccion.append(nodo("small", "Incluye " + textoAyer(deAyer)));
     resumen.append(seccion);
   }
 }
@@ -224,7 +254,7 @@ function planificarCompra(lineas, canales, limite) {
       if (!compras.has(elegido)) compras.set(elegido, {...elegido, subtotal:0, productos:[]});
       const compra = compras.get(elegido);
       compra.subtotal += costo;
-      compra.productos.push({id:linea.id,nombre:linea.nombre, cantidad:linea.cantidad, costo});
+      compra.productos.push({id:linea.id,nombre:linea.nombre, cantidad:linea.cantidad, costo, ayer:!!linea.ayer});
     }
     const tiendas = [...compras.values()];
     const webs = tiendas.filter(t => t.web).length;
@@ -245,16 +275,27 @@ function planificarCompra(lineas, canales, limite) {
   return {mejor, individual, faltantes};
 }
 
-function dibujarPlan(lineas, canales, usarAyer) {
+function textoAlcance(lineas) {
+  const n = lineas.filter(l => l.ayer).length;
+  if (window.copiaLocal) return "Estimación con la copia del " + window.copiaLocal + "." +
+    (n ? " Incluye " + textoAyer(n) + "." : "") + " Confirma los precios en tienda.";
+  if (!n) return "Solo sumamos precios web de hoy.";
+  if (n === lineas.length) return "Estimación con precios web de ayer. Confirma los valores en la tienda.";
+  return "Precios web de hoy. Incluye " + textoAyer(n) + ", porque ninguna tienda " +
+    (n === 1 ? "lo" : "los") + " ha publicado hoy. Confirma " + (n === 1 ? "ese valor" : "esos valores") + " en la tienda.";
+}
+
+function dibujarPlan(lineas, canales) {
   const salida = el("resultado-plan");
   const abierto = salida.querySelector("details")?.open;
   salida.replaceChildren();
-  el("alcance-plan").textContent = window.copiaLocal?"Estimación con la copia del "+window.copiaLocal+". Confirma los precios en tienda.":usarAyer?"Estimación con precios web de ayer. Confirma los valores en la tienda.":"Solo sumamos precios web de hoy.";
+  el("alcance-plan").textContent = textoAlcance(lineas);
   const limite = el("plan-limite").value === "todas" ? canales.length : 2;
   const {mejor, individual, faltantes} = planificarCompra(lineas, canales, limite);
   actualizarPresupuesto(mejor);
-  escaparate.resumir(mejor,individual,usarAyer);
-  if(!usarAyer)void sugerirMarcas(lineas,canales,limite,mejor);
+  const deAyer = lineas.filter(l => l.ayer).length;
+  escaparate.resumir(mejor,individual,deAyer);
+  if(deAyer<lineas.length)void sugerirMarcas(lineas,canales,limite,mejor);
   if (!mejor) {
     if (faltantes.length) {
       salida.append(nodo("b", "Faltan precios para completar tu compra"));
@@ -286,7 +327,7 @@ function dibujarPlan(lineas, canales, usarAyer) {
     detalle.append(titulo);
     for (const producto of compra.productos) {
       const fila = nodo("div");
-      fila.append(nodo("span", producto.cantidad + " × " + producto.nombre), nodo("span", moneda.format(producto.costo)));
+      fila.append(nodo("span", producto.cantidad + " × " + producto.nombre + (producto.ayer ? " · " + avisoLinea() : "")), nodo("span", moneda.format(producto.costo)));
       detalle.append(fila);
     }
   }

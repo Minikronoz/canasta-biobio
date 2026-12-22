@@ -186,10 +186,12 @@ const escaparate=(()=>{
       barra.dataset.cat=c;barra.hidden=false;navegacion(barra,pista);
     }).catch(()=>{});
   }
-  function resumir(plan,individual,ayer=false){
+  function resumir(plan,individual,deAyer=0){
     const aside=el("resumen-fijo"),movil=el("resumen-movil");
     const n=totalUnidades();aside.hidden=movil.hidden=!n;
     if(!n){aside.replaceChildren();return}
+    const ayer=deAyer>0&&deAyer===lineasCanasta.length;
+    const parcial=plan&&deAyer&&!ayer?textoAyer(deAyer):"";
     const monto=plan?moneda.format(plan.total):"Faltan precios";
     const boton=nodo("button","Comparar mi lista →");
     boton.onclick=()=>el("abrir-canasta").click();
@@ -198,7 +200,7 @@ const escaparate=(()=>{
     const limite=leerPresupuesto(el("presupuesto").value);
     const texto=n+" "+(n===1?"unidad":"unidades");
     const unidades=nodo("small",texto);
-    movil.replaceChildren(nodo("span","Mi lista · "+texto),nodo("b",monto+(ayer?" ayer":"")+" →"));
+    movil.replaceChildren(nodo("span",parcial?"Mi lista · "+parcial:"Mi lista · "+texto),nodo("b",monto+(ayer?" ayer":"")+" →"));
     const items=nodo("div");items.className="mini-lineas";
     for(const l of lineasCanasta){
       const fila=nodo("div"),imagen=nodo("img"),p=ofertasPorId.get(l.id)?.find(p=>p?.imagen);
@@ -209,7 +211,7 @@ const escaparate=(()=>{
     const anterior=aside.querySelector(".mini-lineas");
     const posicion=anterior?.scrollTop??0;
     const foco=[...aside.querySelectorAll(".control-cantidad button")].indexOf(document.activeElement);
-    aside.replaceChildren(nombre,unidades,items,nodo("small",window.copiaLocal?"Estimación · copia del "+window.copiaLocal:ayer?"Estimación de ayer":"Estimación de hoy"),total);
+    aside.replaceChildren(nombre,unidades,items,nodo("small",window.copiaLocal?"Estimación · copia del "+window.copiaLocal:ayer?"Estimación de ayer":"Estimación de hoy"+(parcial?" · "+parcial:"")),total);
     if(plan){
       aside.append(nodo("p",plan.tiendas.map(t=>t.tienda).join(" + ")));
       if(individual?.total>plan.total)aside.append(nodo("b","Ahorras "+moneda.format(individual.total-plan.total)+" al combinar"));

@@ -2,7 +2,7 @@
 
 **Ámbito.** El proyecto nació como comparador del Biobío. Hoy compara precios web de Jumbo, Santa Isabel, Unimarc, aCuenta y Alvi en CLP. Retiro histórico y precios web se mantienen separados. Líder y Tottus permanecen experimentales. No inferir disponibilidad por comuna.
 
-**Vigencia.** Usar America/Santiago. Identificar cada ficha por cadena y URL y cada observación por producto, alcance, sucursal y día. La lectura de tarde puede actualizar la de mañana. Identificar ayer y fechas anteriores en pantalla. Agotado o desconocido nunca vale $0. En un informe por fecha no completar huecos con otros días.
+**Vigencia.** Usar America/Santiago. Identificar cada ficha por cadena y URL y cada observación por producto, alcance, sucursal y día. La lectura de tarde puede actualizar la de mañana. Identificar ayer y fechas anteriores en pantalla. Agotado o desconocido nunca vale $0. En un informe por fecha no completar huecos con otros días. En Mis listas, usar el precio de ayer de un producto solo si ninguna tienda lo tiene hoy, e indicarlo en la línea, el total y lo que se comparte. Nunca usar lecturas más antiguas. Decisión del propietario del 22 de diciembre de 2026.
 
 **Comparación.** Unificar únicamente con marca, contenido, unidades, envase y variedad compatibles. Distinguir retornables, sin azúcar, Light, sabor, graduación, reserva y multipacks. Una etiqueta ambigua o un tamaño contradictorio requiere revisión. Conservar enlaces, IDs, historial y favoritos. La agrupación visual no borra documentos. Alternativas de otra marca son sugerencias separadas.
 
