@@ -33,7 +33,8 @@ function claveGaseosa(p:Identidad,marca:string,nombre:string,formato:string){
   if(/\b(retornable|returnable|retorn|ret|vidrio|envase|pack|recarga)\b/.test(retorno))return;
   if(ficha.ml!==3000&&!/\b(desechable|no retor)\b/.test(retorno))return;
   const contenido=(" "+n+" ").replace(" "+base+" "," ").replace(/\b(?:bebida|gaseosa|botella|no retornable|desechable)\b/g," ")
-    .replace(/\bsin azucar(?:es)?\b/g,"zero").replace(new RegExp("\\b"+ficha.ml+"ml\\b")," ").trim().replace(/\s+/g," ");
+    .replace(/\b(?:sin azucar(?:es)?|cero azucar(?:es)?|zero azucar(?:es)?)\b(?!\s+(?:anadid|agregad))/g,"zero")
+    .replace(new RegExp("\\b"+ficha.ml+"ml\\b")," ").trim().replace(/\s+/g," ");
   // Mantener sabores, cafeína, Light y Zero separados, incluso con la misma marca.
   if(base==="coca cola"&&!/^(original|zero|light)$/.test(contenido))return;
   return {id:["gaseosa",base,formato,contenido].join("|"),nombre:p.nombre};
@@ -46,6 +47,24 @@ export function familia(categoria:string){
   if(["despensa","snacks","panaderia"].includes(categoria))return "secos";
   if(["lacteos","refrigerados","postres","huevos"].includes(categoria))return "frio";
   return categoria;
+}
+
+// Normalizar únicamente denominaciones equivalentes sin eliminar la variante.
+function normalizarVariante(tipo:string){
+  let t=tipo;
+  if(/\b(?:leche|yogur)\b/.test(t)){
+    t=t.replace(/\bsemi descremad([oa])\b/g,"semidescremad$1")
+      .replace(/\blibre de lactosa\b/g,"sin lactosa");
+  }
+  if(/\barroz\b/.test(t)){
+    t=t.replace(/\bgrado\s*([12])\b/g,"grado $1");
+  }
+  return t;
+}
+
+function variantes(tipo:string){
+  const atributos=tipo.match(/\b(?:sin lactosa|sin azucar(?:es)?(?: anadid[oa]s?| agregad[oa]s?)?|sin cafeina|sin gluten|sin alcohol|sin gas|con gas|grado [12]|semidescremad[oa]|descremad[oa]|enter[oa]|integral|original|zero|light|vainilla|chocolate|frutilla|frambuesa|natural)\b/g)??[];
+  return atributos.sort().join(",");
 }
 
 function equivalencias(tipo:string,categoria:string){
@@ -80,7 +99,9 @@ export function claveProducto(p:Identidad,formato:string,verificado?:string,ampl
   if(tipo.endsWith(" "+marca))tipo=tipo.slice(0,-marca.length).trim();
   tipo=tipo.replace(/\byogh?urt?\b/g,"yogur").replace(/\bg([12])\b/g,"grado $1")
     .replace(/\bdetergente en polvo\b/,"detergente polvo");
+  tipo=normalizarVariante(tipo);
   if(ampliar)tipo=equivalencias(tipo,p.categoria);
+  const variante=variantes(tipo);
   // Equivalencias acotadas a presentaciones revisadas en las cinco cadenas.
   if(marca==="maggi" && /^sopa\b/.test(tipo) && ["g:14","g:68","g:76"].includes(formato)){
     tipo=tipo.replace(/\b5 porciones\b/,"").replace(/\bsabor\b/,"");
@@ -97,6 +118,6 @@ export function claveProducto(p:Identidad,formato:string,verificado?:string,ampl
   if(!palabras.some(t=>/^[a-z]{3}/.test(t)))return;
   // Ordenar palabras no debe intercambiar "sin azúcar con gas" y "sin gas con azúcar".
   const restricciones=tipo.match(/\b(?:sin|con|no)\s+\w+/g)??[];
-  const id=[marca,formato,restricciones.sort().join(","),palabras.sort().join(" ")].join("|");
+  const id=[marca,formato,variante,restricciones.sort().join(","),palabras.sort().join(" ")].join("|");
   return {id,nombre:nombre.includes(marca)?p.nombre:p.nombre+" · "+p.marca};
 }

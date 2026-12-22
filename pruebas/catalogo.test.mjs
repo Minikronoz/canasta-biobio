@@ -1165,6 +1165,52 @@ test("Coca-Cola 3 L conserva un precio por tienda y no cruza retornables, packs 
   assert.deepEqual(ids.sort(),["adg","beh","cf","i","j","k","l","m"]);
 });
 
+test("Coca-Cola 3 L reconoce denominaciones Zero sin mezclar otras recetas",()=>{
+  const bebida=(id,nombre,marca="Coca-Cola")=>({...producto(id,2500,marca,nombre),categoria:"bebidas"});
+  const grupos=agrupar([
+    [bebida("a","Bebida Coca-Cola Zero 3 L")],
+    [bebida("b","Bebida Coca Cola Cero Azúcar 3000 ml","Coca Cola")],
+    [bebida("c","Bebida CocaCola Zero Azúcar 3 L","CocaCola")],
+    [bebida("d","Bebida Coca-Cola Sin Azúcar Añadida 3 L")],
+    [bebida("e","Bebida Coca-Cola Zero sin cafeína 3 L")]
+  ]);
+  assert.deepEqual(grupos.map(g=>g.ofertas.filter(Boolean).map(p=>p.id).join("")).sort(),["abc","d","e"]);
+});
+
+test("Lácteos y despensa comparan marca, medida y variante entre cadenas",()=>{
+  const casos=[
+    ["lacteos","Sur","Leche Entera Sur 1 L","Leche entera 1000 ml","Leche entera sin lactosa 1 L"],
+    ["lacteos","Sur","Leche semidescremada 1 L","Leche semi descremada 1000 ml","Leche descremada 1 L"],
+    ["lacteos","Sur","Leche entera sin lactosa 1 L","Leche entera libre de lactosa 1000 ml","Leche semidescremada sin lactosa 1 L"],
+    ["lacteos","Sur","Yogur frutilla 125 g","Yoghurt sabor frutilla pote 125 gr","Yogur vainilla 125 g"],
+    ["lacteos","Sur","Yogur chocolate 125 g","Yogurt chocolate 125 g","Yogur chocolate light 125 g"],
+    ["despensa","Campo","Arroz grado 1 1 kg","Arroz G1 bolsa 1000 g","Arroz grado 2 1 kg"],
+    ["despensa","Campo","Fideos espagueti 400 g","Fideo espagueti bolsa 400 gr","Fideos espagueti integral 400 g"],
+    ["despensa","Campo","Galletas chocolate 200 g","Galleta chocolate bolsa 0,2 kg","Galletas chocolate sin azúcar 200 g"]
+  ];
+  for(const [categoria,marca,a,b,c] of casos){
+    const ficha=(id,nombre,m=marca)=>({...producto(id,1000,m,nombre),categoria});
+    const grupos=agrupar([[ficha("a",a)],[ficha("b",b,marca.toUpperCase())],[ficha("c",c)],[ficha("d",a,"Otra")]]);
+    const ids=grupos.map(g=>g.ofertas.filter(Boolean).map(p=>p.id).join("")).sort();
+    assert.deepEqual(ids,["ab","c","d"],a+" / "+b+" / "+c);
+  }
+});
+
+test("Las variantes conservan restricciones, tamaños y presentaciones incompatibles",()=>{
+  for(const [categoria,a,b] of [
+    ["lacteos","Leche entera 1 L","Leche entera 500 ml"],
+    ["lacteos","Leche semidescremada 1 L","Pack 2 x 500 ml leche semidescremada"],
+    ["lacteos","Yogur natural 125 g","Yogur vainilla 125 g"],
+    ["despensa","Arroz grado 1 1 kg","Arroz grado 1 500 g"],
+    ["despensa","Fideos 400 g","Fideos sin gluten 400 g"],
+    ["bebidas","Jugo naranja sin azúcar 1 L","Jugo naranja sin azúcar añadida 1 L"],
+    ["bebidas","Agua mineral con gas 1 L","Agua mineral sin gas 1 L"]
+  ]){
+    const grupos=agrupar([a,b].map((nombre,i)=>[{...producto(String(i),1000,"Sur",nombre),categoria}]));
+    assert.equal(grupos.length,2,a+" / "+b);
+  }
+});
+
 import {validarPaginaAlvi} from "../src/alvi.ts";
 test("Alvi admite una variación mínima y rechaza listados parciales",()=>{
   assert.doesNotThrow(()=>validarPaginaAlvi(31,30,30));
