@@ -55,7 +55,10 @@ body:has(#lateral #opciones[open]):not(:has(dialog:modal)){overflow:auto}
 .producto-web .rebaja-real{background:#165846;color:white}
 .producto-web .acciones{margin-top:auto;padding-top:10px;grid-template-columns:minmax(0,1fr) minmax(90px,1fr);gap:6px}
 .producto-web .acciones button{font-size:12px;padding:0 3px}
-.producto-web .control-cantidad{min-width:0}
+.producto-web .control-cantidad{min-width:0;width:100%;max-width:116px;justify-self:end}
+.producto-web .control-cantidad button{min-width:32px}
+.producto-web .acciones>button:first-child{overflow-wrap:anywhere}
+@media(max-width:700px){.comparaciones:not(.vertical) .producto-web .control-cantidad{max-width:none}}
 #ampliar{display:block;margin:24px auto 10px;border-radius:24px;font-weight:700;padding:10px 25px}
 #seleccion,.es-portada #destacados .panel-precio,#oportunidades:not([hidden]){
   display:grid;grid-template-columns:1fr auto auto;align-items:center;column-gap:12px;row-gap:9px;
@@ -110,7 +113,8 @@ body:has(#lateral #opciones[open]):not(:has(dialog:modal)){overflow:auto}
  #resumen-movil:not([hidden]){display:flex;justify-content:space-between;align-items:center;position:fixed;bottom:calc(79px + env(safe-area-inset-bottom));left:4%;right:4%;z-index:5;border-radius:16px;padding:10px 16px;min-height:48px;box-shadow:0 4px 14px #113e3524;font-size:14px}
  #resumen-movil b{color:#dbfb86}
  body:has(#resumen-movil:not([hidden])) #confirmacion:not(:empty){bottom:calc(138px + env(safe-area-inset-bottom))}
- body:has(#resumen-movil:not([hidden])){padding-bottom:145px}
+ body:has(#resumen-movil:not([hidden])){padding-bottom:calc(145px + env(safe-area-inset-bottom))}
+ .inicio:has(#resumen-movil:not([hidden])) #subir{bottom:calc(138px + env(safe-area-inset-bottom))}
 }
 @media(max-width:700px){
  #seleccion,.es-portada #destacados .panel-precio,#oportunidades:not([hidden]){margin:12px 0;padding:11px;gap:6px}

@@ -229,7 +229,7 @@ html:has(.inicio){scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))
 .panel-precio .ver-mas,#cargar-extra{width:100%;margin:4px 0 9px;background:#eaf4e5;border:0;font-size:14px;font-weight:650}
 .ver-mas span{margin-left:5px}
 body:has(#explorar[open]){overflow:hidden}
-#explorar{width:min(650px,96vw);max-width:96vw;height:min(780px,92dvh);max-height:94dvh;color:var(--pino);border:none;border-radius:20px;padding:0 18px 12px;overscroll-behavior:contain}
+#explorar{width:min(650px,96vw);max-width:96vw;height:auto;min-height:min(420px,70dvh);max-height:94dvh;color:var(--pino);border:none;border-radius:20px;padding:0 18px 12px;overscroll-behavior:contain}
 #explorar::backdrop{background:#102f2880}
 .cabecera-explorar{position:sticky;top:0;background:white;padding-top:14px}
 .cabecera-explorar>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
